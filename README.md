@@ -1,7 +1,7 @@
-# thurry-client
+# Thurry-client
 
-## Getting Started
+### Getting Started
 
-## Learn More
+### Learn More
 
-## Deploy on Vercel
+### Deploy on Vercel
