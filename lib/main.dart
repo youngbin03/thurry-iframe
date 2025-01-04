@@ -1,13 +1,16 @@
 import 'package:flutter/material.dart';
 import 'package:kakao_flutter_sdk_user/kakao_flutter_sdk_user.dart';
 import 'package:provider/provider.dart';
-import 'package:rethurry/screens/kakao_profile.dart';
 import 'package:rethurry/model/kakao_login.dart';
 import 'package:rethurry/screens/login_page.dart';
+import 'package:firebase_core/firebase_core.dart';
+import 'firebase_options.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-
+  await Firebase.initializeApp(
+  options: DefaultFirebaseOptions.currentPlatform,
+  );
   // 카카오 로그인 초기화
   KakaoSdk.init(
     nativeAppKey: '378b566f1b3108f667a1459fbee4d0f9',

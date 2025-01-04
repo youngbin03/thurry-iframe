@@ -2,12 +2,43 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:rethurry/main.dart';
 import 'package:rethurry/screens/useridentity.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flutter/foundation.dart';
 
 class LoginPage extends StatefulWidget {
   const LoginPage({super.key});
 
   @override
   State<LoginPage> createState() => _LoginPageState();
+}
+
+Future<void> signInWithApple(BuildContext context) async {
+  try {
+    final appleProvider = AppleAuthProvider();
+    UserCredential userCredential;
+
+    if (kIsWeb) {
+      userCredential = await FirebaseAuth.instance.signInWithPopup(appleProvider);
+    } else {
+      userCredential = await FirebaseAuth.instance.signInWithProvider(appleProvider);
+    }
+
+    // 로그인 성공 시 페이지 전환
+    if (userCredential.user != null) {
+      Navigator.pushReplacement(
+        context,
+        MaterialPageRoute(
+          builder: (context) => const Useridentity(), // 이동할 페이지
+        ),
+      );
+    }
+  } catch (e) {
+    // 로그인 실패 시 에러 메시지 출력
+    print('Apple Sign-In Error: $e');
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text('Apple 로그인에 실패했습니다. 다시 시도해주세요.')),
+    );
+  }
 }
 
 class _LoginPageState extends State<LoginPage> {
@@ -27,9 +58,6 @@ class _LoginPageState extends State<LoginPage> {
                 left: 20,
                 top: 650,
                 child: GestureDetector(
-                  /*onTap: () {
-                    context.read<UserController>().kakaoLogin();
-                  },*/
                   onTap: () async {
                     // 카카오 로그인 실행
                     bool loginSuccess =
@@ -40,8 +68,7 @@ class _LoginPageState extends State<LoginPage> {
                       Navigator.pushReplacement(
                         context,
                         MaterialPageRoute(
-                          builder: (context) =>
-                              const Useridentity(), // 로그인 성공 후 이동할 페이지
+                          builder: (context) => const Useridentity(),
                         ),
                       );
                     }
@@ -52,8 +79,7 @@ class _LoginPageState extends State<LoginPage> {
                     decoration: BoxDecoration(
                       borderRadius: BorderRadius.circular(10),
                       image: const DecorationImage(
-                        image: AssetImage(
-                            'asset/images/Kakaologin.png'), // 카카오 버튼 이미지 경로
+                        image: AssetImage('asset/images/Kakaologin.png'),
                         fit: BoxFit.cover,
                       ),
                     ),
@@ -67,7 +93,7 @@ class _LoginPageState extends State<LoginPage> {
                 top: 720,
                 child: GestureDetector(
                   onTap: () {
-                    // 애플 버튼을 눌렀을 때 실행할 동작
+                    signInWithApple(context); // context 전달
                   },
                   child: Container(
                     width: 390,
@@ -116,7 +142,7 @@ class _LoginPageState extends State<LoginPage> {
               // 개인정보 처리방침 위치
               const Positioned(
                 left: 168,
-                top: 880, // 원래 865이었으나, 약간 아래로 조정했습니다.
+                top: 880,
                 child: Text(
                   '개인정보처리방침',
                   style: TextStyle(
@@ -130,10 +156,9 @@ class _LoginPageState extends State<LoginPage> {
                 ),
               ),
 
-              // 개인정보 아이콘 위치
               Positioned(
                 left: 148,
-                top: 866, // 원래 868이었으나, 약간 아래로 조정했습니다.
+                top: 866,
                 child: Container(
                   width: 19,
                   height: 19,
