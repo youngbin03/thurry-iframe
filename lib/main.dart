@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:provider/provider.dart';
+import 'package:kakao_flutter_sdk_user/kakao_flutter_sdk_user.dart';
+
 import 'core/services/firebase_auth_service.dart';
 import 'features/auth/views/login_view.dart';
 import 'features/auth/views/register_view.dart';
@@ -12,9 +14,20 @@ import 'features/customer/store_page/views/store_page_view.dart';
 import 'features/customer/payment/views/payment_view.dart';
 import 'features/customer/reservation/views/reservation_view.dart';
 
+import 'package:rethurry/features/auth/services/kakao_login.dart';
+import 'package:firebase_core/firebase_core.dart';
+import 'firebase_options.dart';
+
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  await Firebase.initializeApp(); // Firebase 초기화
+  await Firebase.initializeApp(
+    options: DefaultFirebaseOptions.currentPlatform,
+  );
+  // 카카오 로그인 초기화
+  KakaoSdk.init(
+    nativeAppKey: '378b566f1b3108f667a1459fbee4d0f9',
+    javaScriptAppKey: '60e09c6f0c783bd9b764111bdfff636b',
+  );
   runApp(const MyApp());
 }
 
@@ -40,15 +53,15 @@ class MyApp extends StatelessWidget {
         initialRoute: '/login', // 앱 시작 라우트 설정
         routes: {
           '/login': (context) => const LoginView(),
-          '/register': (context) => const RegisterView(),
-          '/owner/store_management': (context) => const StoreManagementView(),
-          '/owner/product_management': (context) =>
-              const ProductManagementView(),
-          '/owner/reservation_list': (context) => const ReservationListView(),
-          '/customer/store_list': (context) => const StoreListView(),
-          '/customer/store_page': (context) => const StorePageView(),
-          '/customer/payment': (context) => const PaymentView(),
-          '/customer/reservation': (context) => const ReservationView(),
+          // '/register': (context) => const RegisterView(),
+          // '/owner/store_management': (context) => const StoreManagementView(),
+          // '/owner/product_management': (context) =>
+          //     const ProductManagementView(),
+          // '/owner/reservation_list': (context) => const ReservationListView(),
+          // '/customer/store_list': (context) => const StoreListView(),
+          // '/customer/store_page': (context) => const StorePageView(),
+          // '/customer/payment': (context) => const PaymentView(),
+          // '/customer/reservation': (context) => const ReservationView(),
         },
       ),
     );
