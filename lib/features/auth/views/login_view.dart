@@ -60,7 +60,7 @@ class LoginView extends StatelessWidget {
                   child: GestureDetector(
                     onTap: () async {
                       try {
-                        await authService.signInWithApple(context);
+                        await authService.signInWithApple();
 
                         // 로그인 성공 시 페이지 전환
                         Navigator.pushReplacement(
