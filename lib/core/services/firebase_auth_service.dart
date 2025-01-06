@@ -4,57 +4,53 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:firebase_auth/firebase_auth.dart' as firebase_auth;
-import 'package:kakao_flutter_sdk_user/kakao_flutter_sdk_user.dart'
-    as kakao_sdk;
+import 'package:kakao_flutter_sdk_user/kakao_flutter_sdk_user.dart' as kakao_sdk;
 
 class FirebaseAuthService extends ChangeNotifier {
   final firebase_auth.FirebaseAuth _firebaseAuth =
       firebase_auth.FirebaseAuth.instance;
 
   //애플로그인
-  Future<void> signInWithApple(BuildContext context) async {
-    try {
-      final appleProvider = AppleAuthProvider();
-      UserCredential userCredential;
+  Future<User?> signInWithApple() async {
+  try {
+    final appleProvider = AppleAuthProvider();
+    UserCredential userCredential;
 
-      if (kIsWeb) {
-        userCredential =
-            await FirebaseAuth.instance.signInWithPopup(appleProvider);
-      } else {
-        userCredential =
-            await FirebaseAuth.instance.signInWithProvider(appleProvider);
-      }
-
-      // 로그인 성공 시
-      if (userCredential.user != null) {
-        final user = userCredential.user!; // 로그인한 사용자 정보 가져오기
-
-        final database = FirebaseDatabase.instance;
-        final userRef = database.ref("users/${user.uid}");
-
-        // UID 존재 여부 확인
-        final snapshot = await userRef.get();
-        if (!snapshot.exists) {
-          // UID가 존재하지 않을 경우 새로 등록
-          await userRef.set({
-            "uid": user.uid,
-            "email": user.email,
-            "displayName": user.displayName ?? "Anonymous",
-            "photoURL": user.photoURL ?? "",
-          });
-          print("New user registered: ${user.uid}");
-        } else {
-          print("User already exists: ${user.uid}");
-        }
-      }
-    } catch (e) {
-      // 로그인 실패 시 에러 메시지 출력
-      print('Apple Sign-In Error: $e');
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Apple 로그인에 실패했습니다. 다시 시도해주세요.')),
-      );
+    if (kIsWeb) {
+      userCredential =
+          await FirebaseAuth.instance.signInWithPopup(appleProvider);
+    } else {
+      userCredential =
+          await FirebaseAuth.instance.signInWithProvider(appleProvider);
     }
+
+    // 로그인 성공 시 사용자 반환
+    final user = userCredential.user;
+    if (user != null) {
+      final database = FirebaseDatabase.instance;
+      final userRef = database.ref("users/${user.uid}");
+
+      // UID 존재 여부 확인 및 등록
+      final snapshot = await userRef.get();
+      if (!snapshot.exists) {
+        await userRef.set({
+          "uid": user.uid,
+          "email": user.email,
+          "displayName": user.displayName ?? "Anonymous",
+          "photoURL": user.photoURL ?? "",
+        });
+      }
+      return user;
+    } else {
+      // 사용자 정보가 null인 경우 null 반환
+      print("Apple Sign-In returned null user.");
+      return null;
+    }
+  } catch (e) {
+    print('Apple Sign-In Error: $e');
+    return null; // 오류 발생 시 null 반환
   }
+}
 
   /// 카카오 로그인 및 Firebase 익명 로그인
   Future<void> signInWithKakaoAndFirebase() async {
