@@ -51,8 +51,7 @@ class DefaultFirebaseOptions {
     appId: '1:473310657344:web:80a4b99e271ba20a6818a5',
     messagingSenderId: '473310657344',
     projectId: 'thurry-a244e',
-    databaseURL:
-        'https://thurry-a244e-default-rtdb.asia-southeast1.firebasedatabase.app/',
+    databaseURL:'https://thurry-a244e-default-rtdb.asia-southeast1.firebasedatabase.app/',
     authDomain: 'thurry-a244e.firebaseapp.com',
     storageBucket: 'thurry-a244e.firebasestorage.app',
     measurementId: 'G-5NTTX5870B',
@@ -62,6 +61,7 @@ class DefaultFirebaseOptions {
     apiKey: 'AIzaSyC7RfmPVhxmOzfV3KVH0cZIuopMa80WY4Y',
     appId: '1:473310657344:android:6951abd2f7bb3fa46818a5',
     messagingSenderId: '473310657344',
+    databaseURL:'https://thurry-a244e-default-rtdb.asia-southeast1.firebasedatabase.app/',
     projectId: 'thurry-a244e',
     databaseURL:
         'https://thurry-a244e-default-rtdb.asia-southeast1.firebasedatabase.app/',
@@ -71,6 +71,7 @@ class DefaultFirebaseOptions {
   static const FirebaseOptions ios = FirebaseOptions(
     apiKey: 'AIzaSyAWOSBePvay1o2Fqohukygt-IwAs5rO3Xk',
     appId: '1:473310657344:ios:03fda19ba3cd87236818a5',
+    databaseURL:'https://thurry-a244e-default-rtdb.asia-southeast1.firebasedatabase.app/',
     messagingSenderId: '473310657344',
     projectId: 'thurry-a244e',
     databaseURL:
