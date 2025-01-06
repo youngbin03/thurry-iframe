@@ -11,19 +11,17 @@ class LoginView extends StatelessWidget {
     final authService = Provider.of<FirebaseAuthService>(context);
 
     return Scaffold(
-      body: Column(
-        children: [
-          Container(
-            width: 430,
-            height: 932,
-            clipBehavior: Clip.antiAlias,
-            decoration: const BoxDecoration(color: Colors.white),
+      body: SafeArea(
+        child: SingleChildScrollView(
+          child: SizedBox(
+            width: MediaQuery.of(context).size.width,
+            height: MediaQuery.of(context).size.height,
             child: Stack(
               children: [
                 // 카카오 로그인 버튼
                 Positioned(
                   left: 20,
-                  top: 650,
+                  top: MediaQuery.of(context).size.height * 0.7,
                   child: GestureDetector(
                     onTap: () async {
                       try {
@@ -40,7 +38,7 @@ class LoginView extends StatelessWidget {
                       }
                     },
                     child: Container(
-                      width: 390,
+                      width: MediaQuery.of(context).size.width * 0.9,
                       height: 50,
                       decoration: BoxDecoration(
                         borderRadius: BorderRadius.circular(10),
@@ -56,11 +54,11 @@ class LoginView extends StatelessWidget {
                 // 애플 로그인 버튼
                 Positioned(
                   left: 20,
-                  top: 720,
+                  top: MediaQuery.of(context).size.height * 0.8,
                   child: GestureDetector(
                     onTap: () async {
                       try {
-                        await authService.signInWithApple(context);
+                        await authService.signInWithApple();
 
                         // 로그인 성공 시 페이지 전환
                         Navigator.pushReplacement(
@@ -73,7 +71,7 @@ class LoginView extends StatelessWidget {
                       }
                     },
                     child: Container(
-                      width: 390,
+                      width: MediaQuery.of(context).size.width * 0.9,
                       height: 50,
                       decoration: BoxDecoration(
                         borderRadius: BorderRadius.circular(10),
@@ -88,11 +86,11 @@ class LoginView extends StatelessWidget {
 
                 // 로고
                 Positioned(
-                  left: 61,
-                  top: 150,
+                  left: MediaQuery.of(context).size.width * 0.15,
+                  top: MediaQuery.of(context).size.height * 0.2,
                   child: Container(
-                    width: 308,
-                    height: 324,
+                    width: MediaQuery.of(context).size.width * 0.7,
+                    height: MediaQuery.of(context).size.width * 0.7,
                     decoration: const BoxDecoration(
                       image: DecorationImage(
                         image: AssetImage('asset/images/Thurry_Logo.png'),
@@ -102,10 +100,11 @@ class LoginView extends StatelessWidget {
                   ),
                 ),
 
-                const Positioned(
-                  left: 110,
-                  top: 420,
-                  child: Text(
+                // 앱 이름
+                Positioned(
+                  left: MediaQuery.of(context).size.width * 0.25,
+                  top: MediaQuery.of(context).size.height * 0.45,
+                  child: const Text(
                     '베이커리 마감할인앱',
                     style: TextStyle(
                       color: Colors.black,
@@ -118,10 +117,10 @@ class LoginView extends StatelessWidget {
                 ),
 
                 // 개인정보 처리방침
-                const Positioned(
-                  left: 168,
-                  top: 880,
-                  child: Text(
+                Positioned(
+                  left: MediaQuery.of(context).size.width * 0.4,
+                  top: MediaQuery.of(context).size.height * 0.95 - 50,
+                  child: const Text(
                     '개인정보처리방침',
                     style: TextStyle(
                       color: Color(0xFF666666),
@@ -129,28 +128,28 @@ class LoginView extends StatelessWidget {
                       fontFamily: 'Pretendard',
                       fontWeight: FontWeight.w400,
                       decoration: TextDecoration.none,
-                      height: 0.09,
+                      height: 1.5,
                     ),
                   ),
                 ),
-                Positioned(
-                  left: 148,
-                  top: 866,
-                  child: Container(
-                    width: 19,
-                    height: 19,
-                    decoration: const BoxDecoration(
-                      image: DecorationImage(
-                        image: AssetImage('asset/images/Info.png'),
-                        fit: BoxFit.contain,
-                      ),
-                    ),
-                  ),
-                ),
+                // Positioned(
+                //   left: MediaQuery.of(context).size.width * 0.37,
+                //   top: MediaQuery.of(context).size.height * 0.95 - 70,
+                //   child: Container(
+                //     width: 19,
+                //     height: 19,
+                //     decoration: const BoxDecoration(
+                //       image: DecorationImage(
+                //         image: AssetImage('asset/images/Info.png'),
+                //         fit: BoxFit.contain,
+                //       ),
+                //     ),
+                //   ),
+                // ),
               ],
             ),
           ),
-        ],
+        ),
       ),
     );
   }

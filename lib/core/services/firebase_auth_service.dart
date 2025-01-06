@@ -4,7 +4,8 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:firebase_auth/firebase_auth.dart' as firebase_auth;
-import 'package:kakao_flutter_sdk_user/kakao_flutter_sdk_user.dart' as kakao_sdk;
+import 'package:kakao_flutter_sdk_user/kakao_flutter_sdk_user.dart'
+    as kakao_sdk;
 
 class FirebaseAuthService extends ChangeNotifier {
   final firebase_auth.FirebaseAuth _firebaseAuth =
@@ -12,45 +13,64 @@ class FirebaseAuthService extends ChangeNotifier {
 
   //애플로그인
   Future<User?> signInWithApple() async {
-  try {
-    final appleProvider = AppleAuthProvider();
-    UserCredential userCredential;
+    try {
+      final appleProvider = AppleAuthProvider();
+      UserCredential userCredential;
 
-    if (kIsWeb) {
-      userCredential =
-          await FirebaseAuth.instance.signInWithPopup(appleProvider);
-    } else {
-      userCredential =
-          await FirebaseAuth.instance.signInWithProvider(appleProvider);
-    }
-
-    // 로그인 성공 시 사용자 반환
-    final user = userCredential.user;
-    if (user != null) {
-      final database = FirebaseDatabase.instance;
-      final userRef = database.ref("users/${user.uid}");
-
-      // UID 존재 여부 확인 및 등록
-      final snapshot = await userRef.get();
-      if (!snapshot.exists) {
-        await userRef.set({
-          "uid": user.uid,
-          "email": user.email,
-          "displayName": user.displayName ?? "Anonymous",
-          "photoURL": user.photoURL ?? "",
-        });
+      if (kIsWeb) {
+        userCredential =
+            await FirebaseAuth.instance.signInWithPopup(appleProvider);
+      } else {
+        userCredential =
+            await FirebaseAuth.instance.signInWithProvider(appleProvider);
       }
-      return user;
-    } else {
-      // 사용자 정보가 null인 경우 null 반환
-      print("Apple Sign-In returned null user.");
+
+      // 로그인 성공 시 사용자 반환
+      final user = userCredential.user;
+      if (user != null) {
+        final database = FirebaseDatabase.instance;
+        final userRef = database.ref("users/${user.uid}");
+
+        // UID 존재 여부 확인 및 등록
+        final snapshot = await userRef.get().catchError((error) {
+          print("Database read error: $error");
+          throw Exception("Failed to read data from the database");
+        });
+
+        if (!snapshot.exists) {
+          await userRef.set({
+            "uid": user.uid,
+            "email": user.email,
+            "displayName": user.displayName ?? "Anonymous",
+            "photoURL": user.photoURL ?? "",
+          }).catchError((error) {
+            print("Database write error: $error");
+            throw Exception("Failed to write data to the database");
+          });
+        } else {
+          await userRef.update({
+            "email": user.email,
+            "displayName": user.displayName ?? "Anonymous",
+            "photoURL": user.photoURL ?? "",
+          }).catchError((error) {
+            print("Database update error: $error");
+            throw Exception("Failed to update data in the database");
+          });
+        }
+        return user;
+      } else {
+        // 사용자 정보가 null인 경우 null 반환
+        print("Apple Sign-In returned null user.");
+        return null;
+      }
+    } on FirebaseException catch (e) {
+      print("Firebase error: ${e.message}");
+      return null;
+    } on Exception catch (e) {
+      print("General error: $e");
       return null;
     }
-  } catch (e) {
-    print('Apple Sign-In Error: $e');
-    return null; // 오류 발생 시 null 반환
   }
-}
 
   /// 카카오 로그인 및 Firebase 익명 로그인
   Future<void> signInWithKakaoAndFirebase() async {

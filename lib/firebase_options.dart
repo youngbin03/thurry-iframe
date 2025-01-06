@@ -63,6 +63,8 @@ class DefaultFirebaseOptions {
     appId: '1:473310657344:android:6951abd2f7bb3fa46818a5',
     messagingSenderId: '473310657344',
     projectId: 'thurry-a244e',
+    databaseURL:
+        'https://thurry-a244e-default-rtdb.asia-southeast1.firebasedatabase.app/',
     storageBucket: 'thurry-a244e.firebasestorage.app',
   );
 
@@ -71,6 +73,8 @@ class DefaultFirebaseOptions {
     appId: '1:473310657344:ios:03fda19ba3cd87236818a5',
     messagingSenderId: '473310657344',
     projectId: 'thurry-a244e',
+    databaseURL:
+        'https://thurry-a244e-default-rtdb.asia-southeast1.firebasedatabase.app/',
     storageBucket: 'thurry-a244e.firebasestorage.app',
     iosBundleId: 'com.example.rethurry',
   );
