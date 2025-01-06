@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
-import 'package:provider/provider.dart';
-import 'package:rethurry/main.dart';
 import 'package:rethurry/screens/useridentity.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
+import 'package:rethurry/model/kakao_login.dart'; // signInWithKakaoAndFirebase 함수가 포함된 파일 import
+import 'package:firebase_database/firebase_database.dart';
 
 class LoginPage extends StatefulWidget {
   const LoginPage({super.key});
@@ -23,9 +23,30 @@ Future<void> signInWithApple(BuildContext context) async {
       userCredential = await FirebaseAuth.instance.signInWithProvider(appleProvider);
     }
 
-    // 로그인 성공 시 페이지 전환
+    // 로그인 성공 시
     if (userCredential.user != null) {
-      Navigator.pushReplacement(
+      final user = userCredential.user!; // 로그인한 사용자 정보 가져오기
+
+      final database = FirebaseDatabase.instance;
+      final userRef = database.ref("users/${user.uid}");
+
+      // UID 존재 여부 확인
+      final snapshot = await userRef.get();
+      if (!snapshot.exists) {
+        // UID가 존재하지 않을 경우 새로 등록
+        await userRef.set({
+          "uid": user.uid,
+          "email": user.email,
+          "displayName": user.displayName ?? "Anonymous",
+          "photoURL": user.photoURL ?? "",
+        });
+        print("New user registered: ${user.uid}");
+      } else {
+        print("User already exists: ${user.uid}");
+      }
+
+      // 페이지 전환
+      Navigator.pushReplacement( 
         context,
         MaterialPageRoute(
           builder: (context) => const Useridentity(), // 이동할 페이지
@@ -40,6 +61,7 @@ Future<void> signInWithApple(BuildContext context) async {
     );
   }
 }
+
 
 class _LoginPageState extends State<LoginPage> {
   @override
@@ -59,16 +81,24 @@ class _LoginPageState extends State<LoginPage> {
                 top: 650,
                 child: GestureDetector(
                   onTap: () async {
-                    // 카카오 로그인 실행
-                    bool loginSuccess =
-                        await context.read<UserController>().kakaoLogin();
+                    // 카카오 로그인 실행 (signInWithKakaoAndFirebase 호출)
+                    KakaoFirebaseAuth kakaoFirebaseAuth = KakaoFirebaseAuth();
 
-                    // 로그인 성공 시 페이지 전환
-                    if (loginSuccess) {
+                    try {
+                      await kakaoFirebaseAuth.signInWithKakaoAndFirebase();
+
+                      // 로그인 성공 시 페이지 전환
                       Navigator.pushReplacement(
                         context,
                         MaterialPageRoute(
                           builder: (context) => const Useridentity(),
+                        ),
+                      );
+                    } catch (e) {
+                      print('카카오 로그인 실패: $e');
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(
+                          content: Text('카카오 로그인에 실패했습니다. 다시 시도해주세요.'),
                         ),
                       );
                     }
