@@ -1,0 +1,4 @@
+dependencies: \
+  /Users/kse/Documents/thurryApp/thurry-client/thurry/build/macos/Build/Intermediates.noindex/Pods.build/Debug/PromisesObjC.build/module.modulemap \
+  /Users/kse/Documents/thurryApp/thurry-client/thurry/macos/Pods/PromisesObjC/Sources/FBLPromises/FBLPromiseError.m \
+  /Users/kse/Documents/thurryApp/thurry-client/thurry/macos/Pods/PromisesObjC/Sources/FBLPromises/include/FBLPromiseError.h
