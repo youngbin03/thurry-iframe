@@ -1,9 +1,11 @@
 import 'package:flutter/services.dart';
 import 'package:firebase_auth/firebase_auth.dart' as firebase_auth;
-import 'package:kakao_flutter_sdk_user/kakao_flutter_sdk_user.dart' as kakao_sdk;
+import 'package:kakao_flutter_sdk_user/kakao_flutter_sdk_user.dart'
+    as kakao_sdk;
 
 class KakaoFirebaseAuth {
-  final firebase_auth.FirebaseAuth _firebaseAuth = firebase_auth.FirebaseAuth.instance;
+  final firebase_auth.FirebaseAuth _firebaseAuth =
+      firebase_auth.FirebaseAuth.instance;
 
   Future<void> signInWithKakaoAndFirebase() async {
     try {
@@ -74,4 +76,3 @@ class KakaoLoginApi {
     }
   }
 }
-

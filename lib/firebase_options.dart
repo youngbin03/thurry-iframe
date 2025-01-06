@@ -51,7 +51,8 @@ class DefaultFirebaseOptions {
     appId: '1:473310657344:web:80a4b99e271ba20a6818a5',
     messagingSenderId: '473310657344',
     projectId: 'thurry-a244e',
-    databaseURL: 'https://thurry-a244e-default-rtdb.asia-southeast1.firebasedatabase.app/',
+    databaseURL:
+        'https://thurry-a244e-default-rtdb.asia-southeast1.firebasedatabase.app/',
     authDomain: 'thurry-a244e.firebaseapp.com',
     storageBucket: 'thurry-a244e.firebasestorage.app',
     measurementId: 'G-5NTTX5870B',
