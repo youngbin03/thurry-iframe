@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:kakao_flutter_sdk_user/kakao_flutter_sdk_user.dart';
-import 'package:rethurry/features/auth/services/kakao_login_api.dart';
+import 'package:Thurry/features/auth/services/kakao_login_api.dart';
 
 class UserController with ChangeNotifier {
   User? _user;

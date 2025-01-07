@@ -14,7 +14,7 @@ import 'features/customer/store_page/views/store_page_view.dart';
 import 'features/customer/payment/views/payment_view.dart';
 import 'features/customer/reservation/views/reservation_view.dart';
 
-import 'package:rethurry/features/auth/services/kakao_login.dart';
+import 'package:Thurry/features/auth/services/kakao_login.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'firebase_options.dart';
 

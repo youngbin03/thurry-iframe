@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import 'package:rethurry/features/auth/viewmodels/user_controller.dart';
+import 'package:Thurry/features/auth/viewmodels/user_controller.dart';
 
 class KakaoProfileView extends StatelessWidget {
   const KakaoProfileView({super.key});

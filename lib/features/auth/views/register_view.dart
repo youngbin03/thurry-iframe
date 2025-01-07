@@ -1,1 +1,418 @@
+import 'dart:io';
+import 'package:flutter/material.dart';
 
+class StoreResisterPage extends StatefulWidget {
+  const StoreResisterPage({super.key});
+
+  @override
+  State<StoreResisterPage> createState() => _StoreResisterPageState();
+}
+
+class _StoreResisterPageState extends State<StoreResisterPage> {
+  String shopname = '';
+  String BossName = '';
+  String BossNum = '';
+  String BossEmail = '';
+  String StoreLocation = '';
+  String BossBank = '';
+  String BossBankNum = '';
+  String storeResNum = '';
+  bool allAgreementsChecked = false; // Controls "약관 전체 동의하기"
+  bool serviceAgreementChecked = false; // (필수) 서비스 이용약관 동의
+  bool personalInfoChecked = false; // (필수) 개인정보 수집 및 이용 동의
+  bool thirdPartyInfoChecked = false; // (필수) 개인정보 제 3자 제공 동의
+  bool optionalMarketingChecked = false; // (선택) 이메일 및 SMS 동의
+
+  final TextEditingController emailController = TextEditingController();
+  final TextEditingController phoneController = TextEditingController();
+  final TextEditingController accountController = TextEditingController();
+
+  String? selectedBank; // Selected bank
+  bool isEmailValid = false;
+  bool isPhoneValid = false;
+  bool isAccountNumberValid = false;
+
+  // 은행 리스트
+  final List<String> bankList = [
+    "KDB산업은행",
+    "IBK기업은행",
+    "KB국민은행",
+    "하나은행",
+    "수협중앙회",
+    "NH농협은행",
+    "우리은행",
+    "SC제일은행",
+    "신한은행",
+    "한국씨티은행",
+    "iM뱅크",
+    "부산은행",
+    "광주은행",
+    "새마을금고",
+    "케이뱅크",
+    "카카오뱅크",
+    "토스뱅크",
+  ];
+  void toggleAllAgreements(bool? value) {
+    setState(() {
+      allAgreementsChecked = value ?? false;
+      serviceAgreementChecked = allAgreementsChecked;
+      personalInfoChecked = allAgreementsChecked;
+      thirdPartyInfoChecked = allAgreementsChecked;
+      optionalMarketingChecked =
+          allAgreementsChecked; // Optional gets checked as well
+    });
+  }
+
+  void validateInput() {
+    // Validate email format
+    String email = emailController.text.trim();
+    String phone = phoneController.text.trim();
+
+    setState(() {
+      isEmailValid = RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(email);
+      isPhoneValid = RegExp(r'^010-\d{4}-\d{4}$').hasMatch(phone);
+      isAccountNumberValid =
+          RegExp(r'^\d{10,14}$').hasMatch(accountController.text);
+    });
+  }
+
+  void goToNextPage() {
+    if (isPhoneValid &&
+        isEmailValid &&
+        selectedBank != null &&
+        isAccountNumberValid &&
+        serviceAgreementChecked &&
+        personalInfoChecked &&
+        thirdPartyInfoChecked) {
+      // Navigate to next page or perform the required action
+      print("Name: $BossName");
+      print("Phone: ${phoneController.text}");
+      print("Email: ${emailController.text}");
+      print("Bank: $selectedBank");
+      print("Account Number: ${accountController.text}");
+    } else if (!(serviceAgreementChecked &&
+        personalInfoChecked &&
+        thirdPartyInfoChecked)) {
+      showDialog(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: const Text("동의 필요"),
+          content: const Text("필수 약관에 모두 동의해야 합니다."),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text("확인"),
+            ),
+          ],
+        ),
+      );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: Colors.white,
+      appBar: AppBar(
+        backgroundColor: Colors.white,
+        centerTitle: true,
+        title: const Text(
+          "회원가입",
+          style: TextStyle(
+            color: Colors.black,
+            fontSize: 24,
+            fontWeight: FontWeight.bold,
+          ),
+        ),
+      ),
+      body: Padding(
+        padding: const EdgeInsets.all(20.0),
+        child: SingleChildScrollView(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              TextField(
+                style: const TextStyle(fontSize: 16, color: Colors.black),
+                textAlign: TextAlign.left,
+                decoration: const InputDecoration(
+                  hintText: ' 이름',
+                  hintStyle: TextStyle(
+                    color: Colors.grey,
+                    fontWeight: FontWeight.w300,
+                    fontSize: 16,
+                  ),
+                ),
+                onChanged: (String str) {
+                  setState(() => BossName = str);
+                },
+              ),
+              const SizedBox(height: 5),
+              TextField(
+                controller: phoneController,
+                style: const TextStyle(fontSize: 16, color: Colors.black),
+                textAlign: TextAlign.left,
+                decoration: InputDecoration(
+                  hintText: ' 전화번호 (010-xxxx-xxxx)',
+                  hintStyle: const TextStyle(
+                    color: Colors.grey,
+                    fontWeight: FontWeight.w300,
+                    fontSize: 16,
+                  ),
+                  errorText: isPhoneValid ? null : '전화번호 형식이 올바르지 않습니다.',
+                ),
+                onChanged: (String num) {
+                  setState(() => BossNum = num);
+                  validateInput();
+                },
+              ),
+              const SizedBox(height: 5),
+              TextField(
+                controller: emailController,
+                style: const TextStyle(fontSize: 16, color: Colors.black),
+                textAlign: TextAlign.left,
+                decoration: InputDecoration(
+                  hintText: ' 이메일',
+                  hintStyle: const TextStyle(
+                    color: Colors.grey,
+                    fontWeight: FontWeight.w300,
+                    fontSize: 16,
+                  ),
+                  errorText: isEmailValid ? null : '이메일 형식이 올바르지 않습니다.',
+                ),
+                onChanged: (String email) {
+                  setState(() => BossEmail = email);
+                  validateInput();
+                },
+              ),
+              const SizedBox(height: 16),
+              TextField(
+                style: const TextStyle(fontSize: 16, color: Colors.black),
+                textAlign: TextAlign.left,
+                decoration: const InputDecoration(
+                  hintText: ' 매장명',
+                  hintStyle: TextStyle(
+                    color: Colors.grey,
+                    fontWeight: FontWeight.w300,
+                    fontSize: 16,
+                  ),
+                ),
+                onChanged: (String str) {
+                  setState(() => shopname = str);
+                },
+              ),
+              const SizedBox(height: 5),
+              TextField(
+                style: const TextStyle(fontSize: 16, color: Colors.black),
+                textAlign: TextAlign.left,
+                decoration: const InputDecoration(
+                  hintText: ' 매장 주소',
+                  hintStyle: TextStyle(
+                    color: Colors.grey,
+                    fontWeight: FontWeight.w300,
+                    fontSize: 16,
+                  ),
+                ),
+                onChanged: (String str) {
+                  setState(() => StoreLocation = str);
+                },
+              ),
+              const SizedBox(height: 5),
+              TextField(
+                style: const TextStyle(fontSize: 16, color: Colors.black),
+                textAlign: TextAlign.left,
+                decoration: const InputDecoration(
+                  hintText: ' 사업자등록번호',
+                  hintStyle: TextStyle(
+                    color: Colors.grey,
+                    fontWeight: FontWeight.w300,
+                  ),
+                ),
+                onChanged: (String str) {
+                  setState(() => storeResNum = str);
+                },
+              ),
+              const SizedBox(height: 20),
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(
+                    flex: 1,
+                    child: DropdownButtonFormField<String>(
+                      value: selectedBank,
+                      decoration: const InputDecoration(
+                        labelText: " 은행",
+                        border: OutlineInputBorder(),
+                      ),
+                      items: bankList.map((String bank) {
+                        return DropdownMenuItem<String>(
+                          value: bank,
+                          child: Text(bank),
+                        );
+                      }).toList(),
+                      onChanged: (String? value) {
+                        setState(() => selectedBank = value);
+                      },
+                    ),
+                  ),
+                  const SizedBox(
+                    width: 8,
+                  ),
+                  Expanded(
+                    flex: 2,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        TextField(
+                          controller: accountController,
+                          keyboardType: TextInputType.number,
+                          style: const TextStyle(
+                              fontSize: 16, color: Colors.black),
+                          decoration: InputDecoration(
+                            labelText: "계좌번호",
+                            border: const OutlineInputBorder(),
+                            errorText: isAccountNumberValid
+                                ? null
+                                : null, // Prevents errorText from shifting the box
+                          ),
+                          onChanged: (value) => validateInput(),
+                        ),
+                        const SizedBox(height: 4),
+                        // Error message with reserved space
+                        SizedBox(
+                          height: 16, // Reserve height for the error message
+                          child: isAccountNumberValid
+                              ? null
+                              : const Text(
+                                  "계좌번호는 10~14자리 숫자여야 합니다.",
+                                  style: TextStyle(
+                                    color: Colors.red,
+                                    fontSize: 12,
+                                  ),
+                                ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(
+                width: 8,
+              ),
+              CheckboxListTile(
+                value: allAgreementsChecked,
+                onChanged: toggleAllAgreements,
+                title: const Text(
+                  "약관 전체 동의하기",
+                  style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12),
+                ),
+                controlAffinity: ListTileControlAffinity.leading,
+              ),
+              const Divider(),
+              // 필수: 서비스 이용약관 동의
+              CheckboxListTile(
+                value: serviceAgreementChecked,
+                onChanged: (value) {
+                  setState(() {
+                    serviceAgreementChecked = value ?? false;
+                    if (!value!)
+                      allAgreementsChecked =
+                          false; // Uncheck "전체 동의" if unchecked
+                  });
+                },
+                title: const Text(
+                  "(필수) 서비스 이용약관 관련 전체 동의",
+                  style: TextStyle(
+                    fontSize: 12,
+                  ),
+                ),
+                controlAffinity: ListTileControlAffinity.leading,
+              ),
+              // 필수: 개인정보 수집 및 이용 동의
+              CheckboxListTile(
+                value: personalInfoChecked,
+                onChanged: (value) {
+                  setState(() {
+                    personalInfoChecked = value ?? false;
+                    if (!value!)
+                      allAgreementsChecked =
+                          false; // Uncheck "전체 동의" if unchecked
+                  });
+                },
+                title: const Text(
+                  "(필수) 개인정보 수집 및 이용 동의",
+                  style: TextStyle(
+                    fontSize: 12,
+                  ),
+                ),
+                controlAffinity: ListTileControlAffinity.leading,
+              ),
+              // 필수: 개인정보 제 3자 제공 동의
+              CheckboxListTile(
+                value: thirdPartyInfoChecked,
+                onChanged: (value) {
+                  setState(() {
+                    thirdPartyInfoChecked = value ?? false;
+                    if (!value!)
+                      allAgreementsChecked =
+                          false; // Uncheck "전체 동의" if unchecked
+                  });
+                },
+                title: const Text(
+                  "(필수) 개인정보 제 3자 제공 동의",
+                  style: TextStyle(
+                    fontSize: 12,
+                  ),
+                ),
+                controlAffinity: ListTileControlAffinity.leading,
+              ),
+              // 선택: 이메일 및 SMS 동의
+              CheckboxListTile(
+                value: optionalMarketingChecked,
+                onChanged: (value) {
+                  setState(() {
+                    optionalMarketingChecked = value ?? false;
+                    if (!value!)
+                      allAgreementsChecked =
+                          false; // Uncheck "전체 동의" if unchecked
+                  });
+                },
+                title: const Text(
+                  "(선택) 이메일 및 SMS 광고성 정보 수신 동의",
+                  style: TextStyle(
+                    fontSize: 12,
+                  ),
+                ),
+                controlAffinity: ListTileControlAffinity.leading,
+              ),
+              const SizedBox(height: 32),
+              Center(
+                child: ElevatedButton(
+                  onPressed: (isPhoneValid &&
+                          isEmailValid &&
+                          selectedBank != null &&
+                          isAccountNumberValid &&
+                          serviceAgreementChecked &&
+                          personalInfoChecked &&
+                          thirdPartyInfoChecked)
+                      ? goToNextPage
+                      : null,
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: (isPhoneValid &&
+                            isEmailValid &&
+                            selectedBank != null &&
+                            isAccountNumberValid)
+                        ? Colors.black
+                        : Colors.grey,
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 50, vertical: 15),
+                  ),
+                  child: const Text('다음'),
+                ),
+              )
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
