@@ -1,5 +1,5 @@
-import 'dart:io';
 import 'package:flutter/material.dart';
+import 'package:Thurry/features/auth/views/check_role_view.dart';
 
 class StoreResisterPage extends StatefulWidget {
   const StoreResisterPage({super.key});
@@ -111,22 +111,38 @@ class _StoreResisterPageState extends State<StoreResisterPage> {
 
   @override
   Widget build(BuildContext context) {
+    final size = MediaQuery.of(context).size;
+    final double screenWidth = size.width;
+    final double screenHeight = size.height;
+
     return Scaffold(
       backgroundColor: Colors.white,
       appBar: AppBar(
         backgroundColor: Colors.white,
         centerTitle: true,
-        title: const Text(
+        leading: IconButton(
+          icon: const Icon(Icons.arrow_back, color: Colors.black),
+          onPressed: () {
+            Navigator.pushAndRemoveUntil(
+              context,
+              MaterialPageRoute(
+                builder: (context) => const Useridentity(),
+              ),
+              (route) => false, // 모든 이전 라우트를 제거
+            );
+          },
+        ),
+        title: Text(
           "회원가입",
           style: TextStyle(
             color: Colors.black,
-            fontSize: 24,
+            fontSize: screenWidth * 0.06,
             fontWeight: FontWeight.bold,
           ),
         ),
       ),
       body: Padding(
-        padding: const EdgeInsets.all(20.0),
+        padding: EdgeInsets.all(screenWidth * 0.05),
         child: SingleChildScrollView(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -236,8 +252,9 @@ class _StoreResisterPageState extends State<StoreResisterPage> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Expanded(
-                    flex: 1,
+                    flex: 2,
                     child: DropdownButtonFormField<String>(
+                      isExpanded: true,
                       value: selectedBank,
                       decoration: const InputDecoration(
                         labelText: " 은행",
@@ -246,7 +263,10 @@ class _StoreResisterPageState extends State<StoreResisterPage> {
                       items: bankList.map((String bank) {
                         return DropdownMenuItem<String>(
                           value: bank,
-                          child: Text(bank),
+                          child: Text(
+                            bank,
+                            overflow: TextOverflow.ellipsis,
+                          ),
                         );
                       }).toList(),
                       onChanged: (String? value) {
@@ -254,11 +274,9 @@ class _StoreResisterPageState extends State<StoreResisterPage> {
                       },
                     ),
                   ),
-                  const SizedBox(
-                    width: 8,
-                  ),
+                  SizedBox(width: screenWidth * 0.02),
                   Expanded(
-                    flex: 2,
+                    flex: 3,
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
@@ -306,86 +324,87 @@ class _StoreResisterPageState extends State<StoreResisterPage> {
                   style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12),
                 ),
                 controlAffinity: ListTileControlAffinity.leading,
+                contentPadding: EdgeInsets.zero,
+                dense: true,
+                visualDensity: VisualDensity(horizontal: 0, vertical: -4),
+                activeColor: const Color(0xFFFF5F33),
               ),
               const Divider(),
-              // 필수: 서비스 이용약관 동의
               CheckboxListTile(
                 value: serviceAgreementChecked,
                 onChanged: (value) {
                   setState(() {
                     serviceAgreementChecked = value ?? false;
-                    if (!value!)
-                      allAgreementsChecked =
-                          false; // Uncheck "전체 동의" if unchecked
+                    if (!value!) allAgreementsChecked = false;
                   });
                 },
                 title: const Text(
                   "(필수) 서비스 이용약관 관련 전체 동의",
-                  style: TextStyle(
-                    fontSize: 12,
-                  ),
+                  style: TextStyle(fontSize: 12),
                 ),
                 controlAffinity: ListTileControlAffinity.leading,
+                contentPadding: EdgeInsets.zero,
+                dense: true,
+                visualDensity: VisualDensity(horizontal: 0, vertical: -4),
+                activeColor: const Color(0xFFFF5F33),
               ),
-              // 필수: 개인정보 수집 및 이용 동의
               CheckboxListTile(
                 value: personalInfoChecked,
                 onChanged: (value) {
                   setState(() {
                     personalInfoChecked = value ?? false;
-                    if (!value!)
-                      allAgreementsChecked =
-                          false; // Uncheck "전체 동의" if unchecked
+                    if (!value!) allAgreementsChecked = false;
                   });
                 },
                 title: const Text(
                   "(필수) 개인정보 수집 및 이용 동의",
-                  style: TextStyle(
-                    fontSize: 12,
-                  ),
+                  style: TextStyle(fontSize: 12),
                 ),
                 controlAffinity: ListTileControlAffinity.leading,
+                contentPadding: EdgeInsets.zero,
+                dense: true,
+                visualDensity: VisualDensity(horizontal: 0, vertical: -4),
+                activeColor: const Color(0xFFFF5F33),
               ),
-              // 필수: 개인정보 제 3자 제공 동의
               CheckboxListTile(
                 value: thirdPartyInfoChecked,
                 onChanged: (value) {
                   setState(() {
                     thirdPartyInfoChecked = value ?? false;
-                    if (!value!)
-                      allAgreementsChecked =
-                          false; // Uncheck "전체 동의" if unchecked
+                    if (!value!) allAgreementsChecked = false;
                   });
                 },
                 title: const Text(
                   "(필수) 개인정보 제 3자 제공 동의",
-                  style: TextStyle(
-                    fontSize: 12,
-                  ),
+                  style: TextStyle(fontSize: 12),
                 ),
                 controlAffinity: ListTileControlAffinity.leading,
+                contentPadding: EdgeInsets.zero,
+                dense: true,
+                visualDensity: VisualDensity(horizontal: 0, vertical: -4),
+                activeColor: const Color(0xFFFF5F33),
               ),
-              // 선택: 이메일 및 SMS 동의
               CheckboxListTile(
                 value: optionalMarketingChecked,
                 onChanged: (value) {
                   setState(() {
                     optionalMarketingChecked = value ?? false;
-                    if (!value!)
-                      allAgreementsChecked =
-                          false; // Uncheck "전체 동의" if unchecked
+                    if (!value!) allAgreementsChecked = false;
                   });
                 },
                 title: const Text(
                   "(선택) 이메일 및 SMS 광고성 정보 수신 동의",
-                  style: TextStyle(
-                    fontSize: 12,
-                  ),
+                  style: TextStyle(fontSize: 12),
                 ),
                 controlAffinity: ListTileControlAffinity.leading,
+                contentPadding: EdgeInsets.zero,
+                dense: true,
+                visualDensity: VisualDensity(horizontal: 0, vertical: -4),
+                activeColor: const Color(0xFFFF5F33),
               ),
-              const SizedBox(height: 32),
-              Center(
+              SizedBox(height: screenHeight * 0.03),
+              Container(
+                width: double.infinity,
                 child: ElevatedButton(
                   onPressed: (isPhoneValid &&
                           isEmailValid &&
@@ -400,15 +419,37 @@ class _StoreResisterPageState extends State<StoreResisterPage> {
                     backgroundColor: (isPhoneValid &&
                             isEmailValid &&
                             selectedBank != null &&
-                            isAccountNumberValid)
-                        ? Colors.black
-                        : Colors.grey,
-                    padding: const EdgeInsets.symmetric(
-                        horizontal: 50, vertical: 15),
+                            isAccountNumberValid &&
+                            serviceAgreementChecked &&
+                            personalInfoChecked &&
+                            thirdPartyInfoChecked)
+                        ? const Color(0xFFFF5F33)
+                        : const Color(0xFFEFEFEF),
+                    padding: EdgeInsets.symmetric(
+                      vertical: screenHeight * 0.02,
+                    ),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(8),
+                    ),
                   ),
-                  child: const Text('다음'),
+                  child: Text(
+                    '다음',
+                    style: TextStyle(
+                      fontSize: screenWidth * 0.04,
+                      color: (isPhoneValid &&
+                              isEmailValid &&
+                              selectedBank != null &&
+                              isAccountNumberValid &&
+                              serviceAgreementChecked &&
+                              personalInfoChecked &&
+                              thirdPartyInfoChecked)
+                          ? Colors.white
+                          : const Color(0xFF8D8D8D),
+                    ),
+                  ),
                 ),
-              )
+              ),
+              SizedBox(height: screenHeight * 0.02),
             ],
           ),
         ),

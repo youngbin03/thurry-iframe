@@ -1,7 +1,8 @@
+import 'package:Thurry/features/auth/views/register_view.dart';
+import 'package:Thurry/features/owner/views/store_management_view.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_database/firebase_database.dart';
 import 'package:flutter/material.dart';
-import 'register_view.dart';
 
 class Useridentity extends StatefulWidget {
   const Useridentity({super.key});
@@ -229,16 +230,16 @@ class _UseridentityState extends State<Useridentity> {
                     if (selectedOption == 0) {
                       // 고객 선택한 경우
                       _updateUserRole('고객');
-                      // Navigator.pushReplacement(
-                      //   context,
-                      //   MaterialPageRoute(
-                      //     builder: (context) => const (),
-                      //   ),
-                      // );
+                      Navigator.pushReplacement(
+                        context,
+                        MaterialPageRoute(
+                          builder: (context) => const ShopPage(),
+                        ),
+                      );
                     } else if (selectedOption == 1) {
                       // 가게 사장님 선택한 경우
                       _updateUserRole('사장님');
-                      Navigator.pushReplacement(
+                      Navigator.push(
                         context,
                         MaterialPageRoute(
                           builder: (context) => const StoreResisterPage(),

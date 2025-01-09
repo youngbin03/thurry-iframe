@@ -1,22 +1,33 @@
 library;
 
-import 'package:firebase_data_connect/firebase_data_connect.dart';
 import 'dart:convert';
+import 'package:firebase_database/firebase_database.dart';
+
+class ConnectorConfig {
+  final String region;
+  final String environment;
+  final String client;
+
+  ConnectorConfig(this.region, this.environment, this.client);
+}
 
 class DefaultConnector {
-  static ConnectorConfig connectorConfig = ConnectorConfig(
+  static final ConnectorConfig connectorConfig = ConnectorConfig(
     'us-central1',
     'default',
     'thurry-client',
   );
 
-  DefaultConnector({required this.dataConnect});
-  static DefaultConnector get instance {
-    return DefaultConnector(
-        dataConnect: FirebaseDataConnect.instanceFor(
-            connectorConfig: connectorConfig,
-            sdkType: CallerSDKType.generated));
-  }
+  final DatabaseReference dataReference;
 
-  FirebaseDataConnect dataConnect;
+  DefaultConnector._({required this.dataReference});
+
+  static DefaultConnector? _instance;
+
+  static DefaultConnector get instance {
+    _instance ??= DefaultConnector._(
+        dataReference: FirebaseDatabase.instance.ref().child(connectorConfig
+            .client)); // 예시로 client 이름을 사용하여 DatabaseReference를 설정
+    return _instance!;
+  }
 }

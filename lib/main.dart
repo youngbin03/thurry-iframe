@@ -5,17 +5,6 @@ import 'package:kakao_flutter_sdk_user/kakao_flutter_sdk_user.dart';
 
 import 'core/services/firebase_auth_service.dart';
 import 'features/auth/views/login_view.dart';
-import 'features/auth/views/register_view.dart';
-import 'features/owner/store_management/views/store_management_view.dart';
-import 'features/owner/product_management/views/product_management_view.dart';
-import 'features/owner/reservation_list/views/reservation_list_view.dart';
-import 'features/customer/store_list/views/store_list_view.dart';
-import 'features/customer/store_page/views/store_page_view.dart';
-import 'features/customer/payment/views/payment_view.dart';
-import 'features/customer/reservation/views/reservation_view.dart';
-
-import 'package:Thurry/features/auth/services/kakao_login.dart';
-import 'package:firebase_core/firebase_core.dart';
 import 'firebase_options.dart';
 import 'package:firebase_auth/firebase_auth.dart' as firebase_auth;
 
@@ -23,7 +12,6 @@ void main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
   await Firebase.initializeApp(
-    name: 'rethurry',
     options: DefaultFirebaseOptions.currentPlatform,
   );
 
@@ -62,7 +50,8 @@ class MyApp extends StatelessWidget {
           primarySwatch: Colors.blue,
           visualDensity: VisualDensity.adaptivePlatformDensity,
         ),
-        initialRoute: loggedIn ? 'customer/store_list' : '/login', // 앱 시작 라우트 설정
+        initialRoute:
+            loggedIn ? 'customer/store_list' : '/login', // 앱 시작 라우트 설정
         routes: {
           '/login': (context) => const LoginView(),
           // '/register': (context) => const RegisterView(),
