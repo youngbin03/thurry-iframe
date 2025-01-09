@@ -45,6 +45,7 @@ class MyApp extends StatelessWidget {
         // ChangeNotifierProvider(create: (_) => ProductManagementViewModel()),
       ],
       child: MaterialApp(
+        debugShowCheckedModeBanner: false,
         title: '마감할인 앱',
         theme: ThemeData(
           primarySwatch: Colors.blue,

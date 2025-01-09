@@ -4,14 +4,14 @@ import '../models/menu_item.dart';
 import '../data/menu_data.dart';
 import '../data/shop_data.dart';
 
-class ShopPage extends StatefulWidget {
-  const ShopPage({super.key});
+class StoreEditView extends StatefulWidget {
+  const StoreEditView({super.key});
 
   @override
-  State<ShopPage> createState() => _ShopPageState();
+  State<StoreEditView> createState() => _StoreEditViewState();
 }
 
-class _ShopPageState extends State<ShopPage> {
+class _StoreEditViewState extends State<StoreEditView> {
   final PageController _pageController = PageController();
   int _currentPage = 0;
 
