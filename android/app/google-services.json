@@ -1,21 +1,16 @@
 {
   "project_info": {
     "project_number": "473310657344",
+    "firebase_url": "https://thurry-a244e-default-rtdb.asia-southeast1.firebasedatabase.app",
     "project_id": "thurry-a244e",
     "storage_bucket": "thurry-a244e.firebasestorage.app"
   },
   "client": [
     {
       "client_info": {
-<<<<<<< HEAD
-        "mobilesdk_app_id": "1:473310657344:android:db9c73ae06aa87c66818a5",
-        "android_client_info": {
-          "package_name": "com.thurry.app"
-=======
         "mobilesdk_app_id": "1:473310657344:android:6951abd2f7bb3fa46818a5",
         "android_client_info": {
           "package_name": "com.example.rethurry"
->>>>>>> feature/firebase
         }
       },
       "oauth_client": [],

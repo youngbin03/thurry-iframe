@@ -17,22 +17,34 @@ import 'features/customer/reservation/views/reservation_view.dart';
 import 'package:Thurry/features/auth/services/kakao_login.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'firebase_options.dart';
+import 'package:firebase_auth/firebase_auth.dart' as firebase_auth;
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
+
   await Firebase.initializeApp(
+    name: 'rethurry',
     options: DefaultFirebaseOptions.currentPlatform,
   );
-  // 카카오 로그인 초기화
+
   KakaoSdk.init(
     nativeAppKey: '378b566f1b3108f667a1459fbee4d0f9',
     javaScriptAppKey: '60e09c6f0c783bd9b764111bdfff636b',
   );
-  runApp(const MyApp());
+
+  firebase_auth.User? user = firebase_auth.FirebaseAuth.instance.currentUser;
+  if (user != null) {
+    print("자동 로그인: ${user.email}");
+    runApp(const MyApp(loggedIn: true));
+  } else {
+    print("로그인 필요");
+    runApp(const MyApp(loggedIn: false));
+  }
 }
 
 class MyApp extends StatelessWidget {
-  const MyApp({super.key});
+  final bool loggedIn;
+  const MyApp({Key? key, required this.loggedIn}) : super(key: key);
 
   @override
   Widget build(BuildContext context) {
@@ -50,7 +62,7 @@ class MyApp extends StatelessWidget {
           primarySwatch: Colors.blue,
           visualDensity: VisualDensity.adaptivePlatformDensity,
         ),
-        initialRoute: '/login', // 앱 시작 라우트 설정
+        initialRoute: loggedIn ? 'customer/store_list' : '/login', // 앱 시작 라우트 설정
         routes: {
           '/login': (context) => const LoginView(),
           // '/register': (context) => const RegisterView(),

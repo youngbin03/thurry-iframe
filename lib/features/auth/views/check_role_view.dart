@@ -1,3 +1,5 @@
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:firebase_database/firebase_database.dart';
 import 'package:flutter/material.dart';
 import 'register_view.dart';
 
@@ -10,6 +12,24 @@ class Useridentity extends StatefulWidget {
 
 class _UseridentityState extends State<Useridentity> {
   int? selectedOption;
+
+  Future<void> _updateUserRole(String role) async {
+    // Firebase에서 현재 사용자 정보를 가져옵니다.
+    User? user = FirebaseAuth.instance.currentUser;
+
+    if (user != null) {
+      final database = FirebaseDatabase.instance;
+      final userRef = database.ref("users/${user.uid}");
+
+      // 현재 사용자 정보를 업데이트합니다.
+      await userRef.update({
+        "role": role,
+      });
+      print("Firebase에 role: $role 업데이트 완료");
+    } else {
+      print("로그인된 사용자가 없습니다.");
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -208,6 +228,7 @@ class _UseridentityState extends State<Useridentity> {
                   if (selectedOption != null) {
                     if (selectedOption == 0) {
                       // 고객 선택한 경우
+                      _updateUserRole('고객');
                       // Navigator.pushReplacement(
                       //   context,
                       //   MaterialPageRoute(
@@ -216,6 +237,7 @@ class _UseridentityState extends State<Useridentity> {
                       // );
                     } else if (selectedOption == 1) {
                       // 가게 사장님 선택한 경우
+                      _updateUserRole('사장님');
                       Navigator.pushReplacement(
                         context,
                         MaterialPageRoute(
