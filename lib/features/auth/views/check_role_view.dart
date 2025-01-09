@@ -1,5 +1,5 @@
 import 'package:Thurry/features/auth/views/register_view.dart';
-import 'package:Thurry/features/owner/views/store_management_view.dart';
+import 'package:Thurry/features/owner/views/store_edit_view.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_database/firebase_database.dart';
 import 'package:flutter/material.dart';
@@ -233,7 +233,7 @@ class _UseridentityState extends State<Useridentity> {
                       Navigator.pushReplacement(
                         context,
                         MaterialPageRoute(
-                          builder: (context) => const ShopPage(),
+                          builder: (context) => const StoreEditView(),
                         ),
                       );
                     } else if (selectedOption == 1) {
