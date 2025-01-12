@@ -54,8 +54,7 @@ class MyApp extends StatelessWidget {
           primarySwatch: Colors.blue,
           visualDensity: VisualDensity.adaptivePlatformDensity,
         ),
-        initialRoute:
-            loggedIn ? 'customer/store_list' : '/login', // 앱 시작 라우트 설정
+        initialRoute: loggedIn ? '/login' : '/login', // 앱 시작 라우트 설정
         routes: {
           '/login': (context) => const LoginView(),
           // '/register': (context) => const RegisterView(),
