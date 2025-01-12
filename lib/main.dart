@@ -8,6 +8,9 @@ import 'features/auth/views/login_view.dart';
 import 'firebase_options.dart';
 import 'package:firebase_auth/firebase_auth.dart' as firebase_auth;
 
+// Test
+import 'shared/widgets/product_widget1.dart';
+
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
@@ -32,7 +35,7 @@ void main() async {
 
 class MyApp extends StatelessWidget {
   final bool loggedIn;
-  const MyApp({Key? key, required this.loggedIn}) : super(key: key);
+  const MyApp({super.key, required this.loggedIn});
 
   @override
   Widget build(BuildContext context) {
@@ -65,6 +68,7 @@ class MyApp extends StatelessWidget {
           // '/customer/payment': (context) => const PaymentView(),
           // '/customer/reservation': (context) => const ReservationView(),
         },
+        home: ProductListScreen(),
       ),
     );
   }
