@@ -1,0 +1,57 @@
+import 'package:provider/provider.dart';
+import 'package:flutter/material.dart';
+import '../theme/foundation/app_theme.dart';
+import '../theme/light_theme.dart';
+
+class ThemeService with ChangeNotifier {
+  ThemeService({
+    AppTheme? theme,
+  }) : theme = theme ?? LightTheme();
+
+  /// 현재 테마
+  AppTheme theme;
+
+  /// 테마 변경
+  /// Material ThemeData 커스텀
+  ThemeData get themeData {
+    return ThemeData(
+      /// Scaffold
+      scaffoldBackgroundColor: theme.color.surface,
+
+      /// AppBar
+      appBarTheme: AppBarTheme(
+        backgroundColor: Colors.transparent,
+        elevation: 0,
+        centerTitle: false,
+        iconTheme: IconThemeData(
+          color: theme.color.text,
+        ),
+        titleTextStyle: theme.typo.headline2.copyWith(
+          color: theme.color.text,
+        ),
+      ),
+
+      /// Input Decoration
+      inputDecorationTheme: InputDecorationTheme(
+        focusedBorder: UnderlineInputBorder(
+          borderSide: BorderSide(color: theme.color.primary),
+        ),
+        focusColor: theme.color.primary,
+      ),
+
+      /// Primary Swatch
+      primaryColor: theme.color.primary,
+      colorScheme: ColorScheme.fromSwatch().copyWith(
+        primary: theme.color.primary,
+      ),
+    );
+  }
+}
+
+extension ThemeServiceExt on BuildContext {
+  ThemeService get themeService => watch<ThemeService>();
+  AppTheme get theme => themeService.theme;
+  AppColor get color => theme.color;
+  AppDeco get deco => theme.deco;
+  AppTypo get typo => theme.typo;
+}
