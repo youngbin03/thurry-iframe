@@ -17,8 +17,8 @@ void main() async {
   );
 
   KakaoSdk.init(
-    nativeAppKey: '378b566f1b3108f667a1459fbee4d0f9',
-    javaScriptAppKey: '60e09c6f0c783bd9b764111bdfff636b',
+    nativeAppKey: '55222ace9e1d39f1e42c974e33c9d7c3',
+    javaScriptAppKey: '3603235ce533a9b3b7a8192bf07c5908',
   );
 
   firebase_auth.User? user = firebase_auth.FirebaseAuth.instance.currentUser;
@@ -52,8 +52,7 @@ class MyApp extends StatelessWidget {
           title: '마감할인 앱',
           // ThemeService의 themeData 사용
           theme: context.watch<ThemeService>().themeData,
-          initialRoute:
-              loggedIn ? 'customer/store_list' : '/login', // 앱 시작 라우트 설정
+          initialRoute: loggedIn ? '/login' : '/login', // 앱 시작 라우트 설정
           routes: {
             '/login': (context) => const LoginView(),
             // '/register': (context) => const RegisterView(),
