@@ -1,5 +1,7 @@
+import 'package:firebase_database/firebase_database.dart';
 import 'package:flutter/material.dart';
 import 'package:Thurry/features/auth/views/check_role_view.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 
 class StoreResisterPage extends StatefulWidget {
   const StoreResisterPage({super.key});
@@ -76,7 +78,54 @@ class _StoreResisterPageState extends State<StoreResisterPage> {
     });
   }
 
-  void goToNextPage() {
+  Future<void> updateUserDetails(String uid, String name, String phone, String email) async {
+    try {
+      final database = FirebaseDatabase.instance;
+      final userRef = database.ref("users/$uid");
+
+      // UID 존재 여부 확인 및 업데이트
+      final snapshot = await userRef.get();
+      if (snapshot.exists) {
+        await userRef.update({
+          "name": name,
+          "phone": phone,
+          "email": email,
+        });
+      }
+    } catch (e) {
+      print("Error updating user data: \$e");
+    }
+  }
+
+  Future<void> createStore(String uid) async {
+    try{
+      final database = FirebaseDatabase.instance;
+      final storesRef = database.ref("stores");
+      final newStoreRef = storesRef.push();
+      final storeId = newStoreRef.key;
+
+      if(storeId != null){
+        await newStoreRef.set({
+          "storeName": shopname,
+          "address": StoreLocation,
+          "businessNumber": storeResNum,
+          "storeImages": [],
+          "bankAccount": {
+            "bankName": selectedBank ?? "",
+            "accountNumber": accountController.text
+          },
+          "closingDiscountTime": "00:00",
+          "menu": {},
+          "staffs": [uid]
+        });
+        print("Store created with ID: \$storeId");
+      }
+    }catch(e){
+      print("Error creating store: \$e");
+    }
+  }
+
+  Future<void> goToNextPage() async {
     if (isPhoneValid &&
         isEmailValid &&
         selectedBank != null &&
@@ -84,12 +133,24 @@ class _StoreResisterPageState extends State<StoreResisterPage> {
         serviceAgreementChecked &&
         personalInfoChecked &&
         thirdPartyInfoChecked) {
-      // Navigate to next page or perform the required action
-      print("Name: $BossName");
-      print("Phone: ${phoneController.text}");
-      print("Email: ${emailController.text}");
-      print("Bank: $selectedBank");
-      print("Account Number: ${accountController.text}");
+      try {
+        final user = FirebaseAuth.instance.currentUser;
+        if (user != null) {
+          await updateUserDetails(user.uid, BossName, phoneController.text, emailController.text);
+          await createStore(user.uid);
+        }
+
+        // Navigate to the next page
+        Navigator.pushAndRemoveUntil(
+          context,
+          MaterialPageRoute(
+            builder: (context) => const Useridentity(),//useridentity 말고 매장관리 화면으로 넘어가야됨됨
+          ),
+          (route) => false,
+        );
+      } catch (e) {
+        print("Error navigating to next page: \$e");
+      }
     } else if (!(serviceAgreementChecked &&
         personalInfoChecked &&
         thirdPartyInfoChecked)) {
@@ -347,8 +408,7 @@ class _StoreResisterPageState extends State<StoreResisterPage> {
                 dense: true,
                 visualDensity: VisualDensity(horizontal: 0, vertical: -4),
                 activeColor: const Color(0xFFFF5F33),
-              ),
-              CheckboxListTile(
+              ),              CheckboxListTile(
                 value: personalInfoChecked,
                 onChanged: (value) {
                   setState(() {
@@ -389,7 +449,6 @@ class _StoreResisterPageState extends State<StoreResisterPage> {
                 onChanged: (value) {
                   setState(() {
                     optionalMarketingChecked = value ?? false;
-                    if (!value!) allAgreementsChecked = false;
                   });
                 },
                 title: const Text(
@@ -457,3 +516,4 @@ class _StoreResisterPageState extends State<StoreResisterPage> {
     );
   }
 }
+

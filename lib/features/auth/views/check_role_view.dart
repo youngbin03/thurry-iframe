@@ -229,7 +229,7 @@ class _UseridentityState extends State<Useridentity> {
                   if (selectedOption != null) {
                     if (selectedOption == 0) {
                       // 고객 선택한 경우
-                      _updateUserRole('고객');
+                      _updateUserRole('customer');
                       Navigator.pushReplacement(
                         context,
                         MaterialPageRoute(
@@ -238,7 +238,7 @@ class _UseridentityState extends State<Useridentity> {
                       );
                     } else if (selectedOption == 1) {
                       // 가게 사장님 선택한 경우
-                      _updateUserRole('사장님');
+                      _updateUserRole('manager');
                       Navigator.push(
                         context,
                         MaterialPageRoute(

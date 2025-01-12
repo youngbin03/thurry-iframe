@@ -13,8 +13,7 @@ class LoginView extends StatelessWidget {
     final screenHeight = MediaQuery.of(context).size.height;
 
     return Scaffold(
-      backgroundColor: Colors.white, // 배경색을 흰색으로 설정
-
+      backgroundColor: Colors.white,
       body: SafeArea(
         child: Container(
           width: screenWidth,
@@ -36,33 +35,23 @@ class LoginView extends StatelessWidget {
               ),
               SizedBox(height: screenHeight * 0.03),
 
-              // 앱 이름
-              // const Text(
-              //   '마감할인서비스 떠리',
-              //   style: TextStyle(
-              //     color: Colors.black,
-              //     fontSize: 22,
-              //     fontFamily: 'Pretendard',
-              //     fontWeight: FontWeight.w700,
-              //     decoration: TextDecoration.none,
-              //   ),
-              // ),
               SizedBox(height: screenHeight * 0.1),
 
               // 카카오 로그인 버튼
               GestureDetector(
                 onTap: () async {
-                  try {
-                    await authService.signInWithKakaoAndFirebase();
-
-                    // 로그인 성공 시 페이지 전환
+                  final success = await authService.signInWithKakaoAndFirebase();
+                  if (success) {
                     Navigator.pushReplacement(
                       context,
                       MaterialPageRoute(
                           builder: (context) => const Useridentity()),
                     );
-                  } catch (e) {
-                    // 실패 시 스낵바는 FirebaseAuthService에서 처리
+                  } else {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(
+                          content: Text('카카오 로그인에 실패했습니다. 다시 시도해주세요.')),
+                    );
                   }
                 },
                 child: Container(
@@ -82,17 +71,18 @@ class LoginView extends StatelessWidget {
               // 애플 로그인 버튼
               GestureDetector(
                 onTap: () async {
-                  try {
-                    await authService.signInWithApple();
-
-                    // 로그인 성공 시 페이지 전환
+                  final user = await authService.signInWithApple();
+                  if (user != null) {
                     Navigator.pushReplacement(
                       context,
                       MaterialPageRoute(
                           builder: (context) => const Useridentity()),
                     );
-                  } catch (e) {
-                    // 실패 시 스낵바는 FirebaseAuthService에서 처리
+                  } else {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(
+                          content: Text('애플 로그인에 실패했습니다. 다시 시도해주세요.')),
+                    );
                   }
                 },
                 child: Container(
