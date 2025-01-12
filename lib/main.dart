@@ -68,7 +68,6 @@ class MyApp extends StatelessWidget {
           // '/customer/payment': (context) => const PaymentView(),
           // '/customer/reservation': (context) => const ReservationView(),
         },
-        home: ProductListScreen(),
       ),
     );
   }
