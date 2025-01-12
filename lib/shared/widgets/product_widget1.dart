@@ -1,39 +1,6 @@
 // 소비자가 + 버튼을 누르고, 수량을 조절할 수 있는 상품 위젯
 import 'package:flutter/material.dart';
 
-class ProductListScreen extends StatelessWidget {
-  const ProductListScreen({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        title: Text('Product List'),
-      ),
-      body: ListView(
-        padding: EdgeInsets.all(16),
-        children: [
-          ProductCard(
-            imageUrl: 'asset/images/menu_image.png',
-            productName: '소금빵',
-            price: 2800,
-            stock: 4,
-            discount: '20%',
-          ),
-          SizedBox(height: 16),
-          ProductCard(
-            imageUrl: 'asset/images/menu_image2.png',
-            productName: '생크림 크로와상',
-            price: 2800,
-            stock: 4,
-            discount: '20%',
-          ),
-        ],
-      ),
-    );
-  }
-}
-
 class ProductCard extends StatefulWidget {
   final String imageUrl;
   final String productName;
