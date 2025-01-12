@@ -7,9 +7,7 @@ import 'core/services/firebase_auth_service.dart';
 import 'features/auth/views/login_view.dart';
 import 'firebase_options.dart';
 import 'package:firebase_auth/firebase_auth.dart' as firebase_auth;
-
-// Test
-import 'shared/widgets/product_widget1.dart';
+import 'services/theme_service.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -41,32 +39,34 @@ class MyApp extends StatelessWidget {
   Widget build(BuildContext context) {
     return MultiProvider(
       providers: [
-        // Firebase Auth 상태 관리 Provider
+        // ThemeService Provider 추가
+        ChangeNotifierProvider(create: (_) => ThemeService()),
         ChangeNotifierProvider(create: (_) => FirebaseAuthService()),
         // 필요한 ViewModel 추가 (예시)
         // ChangeNotifierProvider(create: (_) => StoreManagementViewModel()),
         // ChangeNotifierProvider(create: (_) => ProductManagementViewModel()),
       ],
-      child: MaterialApp(
-        debugShowCheckedModeBanner: false,
-        title: '마감할인 앱',
-        theme: ThemeData(
-          primarySwatch: Colors.blue,
-          visualDensity: VisualDensity.adaptivePlatformDensity,
+      child: Builder(
+        builder: (context) => MaterialApp(
+          debugShowCheckedModeBanner: false,
+          title: '마감할인 앱',
+          // ThemeService의 themeData 사용
+          theme: context.watch<ThemeService>().themeData,
+          initialRoute:
+              loggedIn ? 'customer/store_list' : '/login', // 앱 시작 라우트 설정
+          routes: {
+            '/login': (context) => const LoginView(),
+            // '/register': (context) => const RegisterView(),
+            // '/owner/store_management': (context) => const StoreManagementView(),
+            // '/owner/product_management': (context) =>
+            //     const ProductManagementView(),
+            // '/owner/reservation_list': (context) => const ReservationListView(),
+            // '/customer/store_list': (context) => const StoreListView(),
+            // '/customer/store_page': (context) => const StorePageView(),
+            // '/customer/payment': (context) => const PaymentView(),
+            // '/customer/reservation': (context) => const ReservationView(),
+          },
         ),
-        initialRoute: loggedIn ? '/login' : '/login', // 앱 시작 라우트 설정
-        routes: {
-          '/login': (context) => const LoginView(),
-          // '/register': (context) => const RegisterView(),
-          // '/owner/store_management': (context) => const StoreManagementView(),
-          // '/owner/product_management': (context) =>
-          //     const ProductManagementView(),
-          // '/owner/reservation_list': (context) => const ReservationListView(),
-          // '/customer/store_list': (context) => const StoreListView(),
-          // '/customer/store_page': (context) => const StorePageView(),
-          // '/customer/payment': (context) => const PaymentView(),
-          // '/customer/reservation': (context) => const ReservationView(),
-        },
       ),
     );
   }
