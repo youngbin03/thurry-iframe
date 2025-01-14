@@ -33,7 +33,7 @@ class ThemeService with ChangeNotifier {
         elevation: 0,
         centerTitle: false,
         iconTheme: IconThemeData(
-          color: theme.color.primary,
+          color: theme.color.subtext,
         ),
         titleTextStyle: theme.typo.headline2.copyWith(
           color: theme.color.text,

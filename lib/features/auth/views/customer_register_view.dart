@@ -1,10 +1,12 @@
 import 'dart:async';
 
 import 'package:Thurry/core/services/auth_service.dart';
+import 'package:Thurry/features/auth/views/check_role_view.dart';
 import 'package:Thurry/features/customer/views/customer_main_view.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_svg/svg.dart';
 import 'package:fluttertoast/fluttertoast.dart';
 import 'package:provider/provider.dart';
 import '../../../services/theme_service.dart';
@@ -175,10 +177,50 @@ class _CustomerRegisterViewState extends State<CustomerRegisterView> {
   Widget build(BuildContext context) {
     final typo = context.typo;
     final color = context.color;
+    final theme = context.watch<ThemeService>().theme;
 
     return GestureDetector(
       onTap: () => FocusScope.of(context).unfocus(),
       child: Scaffold(
+        appBar: AppBar(
+          leading: IconButton(
+            icon: Transform.scale(
+              scaleX: -1,
+              child: SvgPicture.asset(
+                'assets/icons/chevron-right.svg',
+                colorFilter: ColorFilter.mode(
+                  theme.color.subtext,
+                  BlendMode.srcIn,
+                ),
+                width: 32,
+                height: 32,
+              ),
+            ),
+            onPressed: () => Navigator.pushReplacement(
+              context,
+              PageRouteBuilder(
+                pageBuilder: (context, animation, secondaryAnimation) =>
+                    CheckRoleView(
+                  loginType: widget.loginType,
+                ),
+                transitionsBuilder:
+                    (context, animation, secondaryAnimation, child) {
+                  const begin = Offset(-1.0, 0.0);
+                  const end = Offset.zero;
+                  const curve = Curves.easeInOut;
+                  var tween = Tween(begin: begin, end: end)
+                      .chain(CurveTween(curve: curve));
+                  var offsetAnimation = animation.drive(tween);
+                  return SlideTransition(
+                      position: offsetAnimation, child: child);
+                },
+                transitionDuration: const Duration(milliseconds: 200),
+              ),
+            ),
+          ),
+          backgroundColor: Colors.transparent,
+          elevation: 0,
+        ),
         resizeToAvoidBottomInset: false,
         body: SafeArea(
           child: SingleChildScrollView(
@@ -188,7 +230,7 @@ class _CustomerRegisterViewState extends State<CustomerRegisterView> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  SizedBox(height: 64),
+                  SizedBox(height: 32),
                   Text('회원정보를\n입력해주세요', style: typo.headline1),
                   SizedBox(height: 16),
                   Text(
