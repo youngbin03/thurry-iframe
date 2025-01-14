@@ -1,6 +1,6 @@
 import 'package:Thurry/core/services/auth_service.dart';
 import 'package:Thurry/features/auth/views/check_role_view.dart';
-import 'package:Thurry/features/manager/views/manager_main_view.dart';
+import 'package:Thurry/features/manager/views/store_register_view.dart';
 import 'package:Thurry/theme/foundation/app_theme.dart';
 import 'package:Thurry/widgets/bank_selection_sheet.dart';
 import 'package:firebase_auth/firebase_auth.dart';
@@ -45,6 +45,7 @@ class _ManagerRegisterViewState extends State<ManagerRegisterView> {
   bool personalInfoChecked = false;
   bool thirdPartyInfoChecked = false;
   bool optionalMarketingChecked = false;
+  bool _isLoading = false;
 
   final List<String> bankList = [
     "KDB산업은행",
@@ -164,6 +165,8 @@ class _ManagerRegisterViewState extends State<ManagerRegisterView> {
       return;
     }
 
+    setState(() => _isLoading = true);
+
     try {
       final firebaseAuth =
           Provider.of<FirebaseAuthService>(context, listen: false);
@@ -192,13 +195,23 @@ class _ManagerRegisterViewState extends State<ManagerRegisterView> {
         "updatedAt": DateTime.now().toIso8601String(),
       });
 
-      Navigator.pushReplacement(
-        context,
-        MaterialPageRoute(builder: (context) => const ManagerMainView()),
-      );
+      if (mounted) {
+        Navigator.pushReplacement(
+          context,
+          MaterialPageRoute(
+            builder: (context) => StoreRegisterView(
+              user: widget.user,
+              storeName: _storeNameController.text,
+              storeAddress: _storeAddressController.text,
+            ),
+          ),
+        );
+      }
     } catch (e) {
       print('회원가입 에러: $e');
       Fluttertoast.showToast(msg: '회원가입에 실패했습니다.');
+    } finally {
+      setState(() => _isLoading = false);
     }
   }
 
@@ -309,249 +322,271 @@ class _ManagerRegisterViewState extends State<ManagerRegisterView> {
     final typo = context.typo;
     final color = context.color;
 
-    return GestureDetector(
-      onTap: () => FocusScope.of(context).unfocus(),
-      child: Scaffold(
-        resizeToAvoidBottomInset: false,
-        appBar: AppBar(
-          leading: IconButton(
-            icon: Transform.scale(
-              scaleX: -1,
-              child: SvgPicture.asset(
-                'assets/icons/chevron-right.svg',
-                colorFilter: ColorFilter.mode(
-                  color.subtext,
-                  BlendMode.srcIn,
+    return Stack(
+      children: [
+        GestureDetector(
+          onTap: () => FocusScope.of(context).unfocus(),
+          child: Scaffold(
+            resizeToAvoidBottomInset: false,
+            appBar: AppBar(
+              leading: IconButton(
+                icon: Transform.scale(
+                  scaleX: -1,
+                  child: SvgPicture.asset(
+                    'assets/icons/chevron-right.svg',
+                    colorFilter: ColorFilter.mode(
+                      color.subtext,
+                      BlendMode.srcIn,
+                    ),
+                    width: 32,
+                    height: 32,
+                  ),
                 ),
-                width: 32,
-                height: 32,
+                onPressed: () => Navigator.pushReplacement(
+                  context,
+                  PageRouteBuilder(
+                    pageBuilder: (context, animation, secondaryAnimation) =>
+                        CheckRoleView(
+                      loginType: widget.loginType,
+                    ),
+                    transitionsBuilder:
+                        (context, animation, secondaryAnimation, child) {
+                      const begin = Offset(-1.0, 0.0);
+                      const end = Offset.zero;
+                      const curve = Curves.easeInOut;
+                      var tween = Tween(begin: begin, end: end)
+                          .chain(CurveTween(curve: curve));
+                      var offsetAnimation = animation.drive(tween);
+                      return SlideTransition(
+                          position: offsetAnimation, child: child);
+                    },
+                    transitionDuration: const Duration(milliseconds: 200),
+                  ),
+                ),
+              ),
+              backgroundColor: Colors.transparent,
+              elevation: 0,
+            ),
+            body: SafeArea(
+              child: SingleChildScrollView(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
+                child: Form(
+                  key: _formKey,
+                  autovalidateMode: AutovalidateMode.disabled,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const SizedBox(height: 16),
+                      Text('사장님 정보를\n입력해주세요', style: typo.headline1),
+                      const SizedBox(height: 16),
+                      Text(
+                        '가게 정보는 나중에 수정할 수 있어요 👍',
+                        style: typo.headline4
+                            .copyWith(color: color.onHintContainer),
+                      ),
+                      const SizedBox(height: 48),
+
+                      // 개인 정보 섹션
+                      Text('사장님 정보', style: typo.headline4),
+                      const SizedBox(height: 24),
+                      CustomTextField(
+                        controller: _nameController,
+                        hintText: '이름',
+                      ),
+                      const SizedBox(height: 24),
+                      CustomTextField(
+                        controller: _phoneController,
+                        hintText: '휴대폰 번호',
+                        keyboardType: TextInputType.number,
+                        inputFormatters: [
+                          FilteringTextInputFormatter.digitsOnly,
+                          LengthLimitingTextInputFormatter(11),
+                          PhoneNumberFormatter(),
+                        ],
+                        validator: _validatePhoneNumber,
+                      ),
+                      const SizedBox(height: 24),
+                      CustomTextField(
+                        controller: _emailController,
+                        hintText: '이메일',
+                        keyboardType: TextInputType.emailAddress,
+                        validator: _validateEmail,
+                      ),
+                      const SizedBox(height: 40),
+
+                      // 가게 정보 섹션
+                      Text('매장 정보', style: typo.headline4),
+                      const SizedBox(height: 24),
+                      CustomTextField(
+                        controller: _storeNameController,
+                        hintText: '매장 이름',
+                      ),
+                      const SizedBox(height: 24),
+                      CustomTextField(
+                        controller: _storeAddressController,
+                        hintText: '매장 주소',
+                      ),
+                      const SizedBox(height: 24),
+                      CustomTextField(
+                        controller: _businessNumberController,
+                        hintText: '사업자 등록번호',
+                        keyboardType: TextInputType.number,
+                        inputFormatters: [
+                          FilteringTextInputFormatter.digitsOnly,
+                          LengthLimitingTextInputFormatter(10),
+                        ],
+                        validator: _validateBusinessNumber,
+                      ),
+                      const SizedBox(height: 40),
+                      Text('계좌 정보', style: typo.subtitle1),
+                      const SizedBox(height: 24),
+                      _buildBankSelection(color, typo),
+                      const SizedBox(height: 24),
+                      CustomTextField(
+                        controller: _accountNumberController,
+                        hintText: '계좌번호',
+                        keyboardType: TextInputType.number,
+                        inputFormatters: [
+                          FilteringTextInputFormatter.digitsOnly
+                        ],
+                        validator: _validateAccountNumber,
+                      ),
+
+                      const SizedBox(height: 40),
+
+                      // 약관 동의 섹션 개선
+                      Container(
+                        decoration: BoxDecoration(
+                          color: color.background,
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: Column(
+                          children: [
+                            // 약관 전체 동의
+                            CheckboxListTile(
+                              value: allAgreementsChecked,
+                              onChanged: _toggleAllAgreements,
+                              title: Text(
+                                '약관 전체 동의',
+                                style: typo.headline4
+                                    .copyWith(fontWeight: typo.semiBold),
+                              ),
+                              controlAffinity: ListTileControlAffinity.leading,
+                              contentPadding:
+                                  const EdgeInsets.symmetric(horizontal: 16),
+                              activeColor: color.primary,
+                              side: BorderSide(
+                                color: color.onHintContainer,
+                                width: 2,
+                              ),
+                              checkboxShape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(4),
+                              ),
+                            ),
+                            Divider(
+                                color: color.secondary.withOpacity(0.5),
+                                height: 1),
+
+                            // 필수 약관들
+                            Padding(
+                              padding: const EdgeInsets.symmetric(vertical: 8),
+                              child: Column(
+                                children: [
+                                  _buildAgreementTile(
+                                    context,
+                                    '서비스 이용약관 동의',
+                                    serviceAgreementChecked,
+                                    (value) {
+                                      setState(() {
+                                        serviceAgreementChecked =
+                                            value ?? false;
+                                        if (!value!)
+                                          allAgreementsChecked = false;
+                                      });
+                                    },
+                                    isRequired: true,
+                                  ),
+                                  _buildAgreementTile(
+                                    context,
+                                    '개인정보 수집 및 이용 동의',
+                                    personalInfoChecked,
+                                    (value) {
+                                      setState(() {
+                                        personalInfoChecked = value ?? false;
+                                        if (!value!)
+                                          allAgreementsChecked = false;
+                                      });
+                                    },
+                                    isRequired: true,
+                                  ),
+                                  _buildAgreementTile(
+                                    context,
+                                    '개인정보 제3자 제공 동의',
+                                    thirdPartyInfoChecked,
+                                    (value) {
+                                      setState(() {
+                                        thirdPartyInfoChecked = value ?? false;
+                                        if (!value!)
+                                          allAgreementsChecked = false;
+                                      });
+                                    },
+                                    isRequired: true,
+                                  ),
+                                  _buildAgreementTile(
+                                    context,
+                                    '마케팅 정보 수신 동의',
+                                    optionalMarketingChecked,
+                                    (value) {
+                                      setState(() {
+                                        optionalMarketingChecked =
+                                            value ?? false;
+                                        if (!value!)
+                                          allAgreementsChecked = false;
+                                      });
+                                    },
+                                    isRequired: false,
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+
+                      const SizedBox(height: 100),
+                    ],
+                  ),
+                ),
               ),
             ),
-            onPressed: () => Navigator.pushReplacement(
-              context,
-              PageRouteBuilder(
-                pageBuilder: (context, animation, secondaryAnimation) =>
-                    CheckRoleView(
-                  loginType: widget.loginType,
-                ),
-                transitionsBuilder:
-                    (context, animation, secondaryAnimation, child) {
-                  const begin = Offset(-1.0, 0.0);
-                  const end = Offset.zero;
-                  const curve = Curves.easeInOut;
-                  var tween = Tween(begin: begin, end: end)
-                      .chain(CurveTween(curve: curve));
-                  var offsetAnimation = animation.drive(tween);
-                  return SlideTransition(
-                      position: offsetAnimation, child: child);
-                },
-                transitionDuration: const Duration(milliseconds: 200),
-              ),
+            floatingActionButtonLocation:
+                FloatingActionButtonLocation.centerDocked,
+            floatingActionButton: BottomButton(
+              text: '등록하기',
+              onPressed: _handleRegistration,
+              isEnabled: _nameController.text.isNotEmpty &&
+                  _phoneController.text.isNotEmpty &&
+                  _emailController.text.isNotEmpty &&
+                  _storeNameController.text.isNotEmpty &&
+                  _storeAddressController.text.isNotEmpty &&
+                  _businessNumberController.text.isNotEmpty &&
+                  _accountNumberController.text.isNotEmpty &&
+                  selectedBank != null &&
+                  serviceAgreementChecked &&
+                  personalInfoChecked &&
+                  thirdPartyInfoChecked,
             ),
           ),
-          backgroundColor: Colors.transparent,
-          elevation: 0,
         ),
-        body: SafeArea(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
-            child: Form(
-              key: _formKey,
-              autovalidateMode: AutovalidateMode.disabled,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const SizedBox(height: 16),
-                  Text('사장님 정보를\n입력해주세요', style: typo.headline1),
-                  const SizedBox(height: 16),
-                  Text(
-                    '가게 정보는 나중에 수정할 수 있어요 👍',
-                    style:
-                        typo.headline4.copyWith(color: color.onHintContainer),
-                  ),
-                  const SizedBox(height: 48),
-
-                  // 개인 정보 섹션
-                  Text('사장님 정보', style: typo.headline4),
-                  const SizedBox(height: 24),
-                  CustomTextField(
-                    controller: _nameController,
-                    hintText: '이름',
-                  ),
-                  const SizedBox(height: 24),
-                  CustomTextField(
-                    controller: _phoneController,
-                    hintText: '휴대폰 번호',
-                    keyboardType: TextInputType.number,
-                    inputFormatters: [
-                      FilteringTextInputFormatter.digitsOnly,
-                      LengthLimitingTextInputFormatter(11),
-                      PhoneNumberFormatter(),
-                    ],
-                    validator: _validatePhoneNumber,
-                  ),
-                  const SizedBox(height: 24),
-                  CustomTextField(
-                    controller: _emailController,
-                    hintText: '이메일',
-                    keyboardType: TextInputType.emailAddress,
-                    validator: _validateEmail,
-                  ),
-                  const SizedBox(height: 40),
-
-                  // 가게 정보 섹션
-                  Text('매장 정보', style: typo.headline4),
-                  const SizedBox(height: 24),
-                  CustomTextField(
-                    controller: _storeNameController,
-                    hintText: '매장 이름',
-                  ),
-                  const SizedBox(height: 24),
-                  CustomTextField(
-                    controller: _storeAddressController,
-                    hintText: '매장 주소',
-                  ),
-                  const SizedBox(height: 24),
-                  CustomTextField(
-                    controller: _businessNumberController,
-                    hintText: '사업자 등록번호',
-                    keyboardType: TextInputType.number,
-                    inputFormatters: [
-                      FilteringTextInputFormatter.digitsOnly,
-                      LengthLimitingTextInputFormatter(10),
-                    ],
-                    validator: _validateBusinessNumber,
-                  ),
-                  const SizedBox(height: 40),
-                  Text('계좌 정보', style: typo.subtitle1),
-                  const SizedBox(height: 24),
-                  _buildBankSelection(color, typo),
-                  const SizedBox(height: 24),
-                  CustomTextField(
-                    controller: _accountNumberController,
-                    hintText: '계좌번호',
-                    keyboardType: TextInputType.number,
-                    inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                    validator: _validateAccountNumber,
-                  ),
-
-                  const SizedBox(height: 40),
-
-                  // 약관 동의 섹션 개선
-                  Container(
-                    decoration: BoxDecoration(
-                      color: color.background,
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: Column(
-                      children: [
-                        // 약관 전체 동의
-                        CheckboxListTile(
-                          value: allAgreementsChecked,
-                          onChanged: _toggleAllAgreements,
-                          title: Text(
-                            '약관 전체 동의',
-                            style: typo.headline4
-                                .copyWith(fontWeight: typo.semiBold),
-                          ),
-                          controlAffinity: ListTileControlAffinity.leading,
-                          contentPadding:
-                              const EdgeInsets.symmetric(horizontal: 16),
-                          activeColor: color.primary,
-                          side: BorderSide(
-                            color: color.onHintContainer,
-                            width: 2,
-                          ),
-                          checkboxShape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(4),
-                          ),
-                        ),
-                        Divider(
-                            color: color.secondary.withOpacity(0.5), height: 1),
-
-                        // 필수 약관들
-                        Padding(
-                          padding: const EdgeInsets.symmetric(vertical: 8),
-                          child: Column(
-                            children: [
-                              _buildAgreementTile(
-                                context,
-                                '서비스 이용약관 동의',
-                                serviceAgreementChecked,
-                                (value) {
-                                  setState(() {
-                                    serviceAgreementChecked = value ?? false;
-                                    if (!value!) allAgreementsChecked = false;
-                                  });
-                                },
-                                isRequired: true,
-                              ),
-                              _buildAgreementTile(
-                                context,
-                                '개인정보 수집 및 이용 동의',
-                                personalInfoChecked,
-                                (value) {
-                                  setState(() {
-                                    personalInfoChecked = value ?? false;
-                                    if (!value!) allAgreementsChecked = false;
-                                  });
-                                },
-                                isRequired: true,
-                              ),
-                              _buildAgreementTile(
-                                context,
-                                '개인정보 제3자 제공 동의',
-                                thirdPartyInfoChecked,
-                                (value) {
-                                  setState(() {
-                                    thirdPartyInfoChecked = value ?? false;
-                                    if (!value!) allAgreementsChecked = false;
-                                  });
-                                },
-                                isRequired: true,
-                              ),
-                              _buildAgreementTile(
-                                context,
-                                '마케팅 정보 수신 동의',
-                                optionalMarketingChecked,
-                                (value) {
-                                  setState(() {
-                                    optionalMarketingChecked = value ?? false;
-                                    if (!value!) allAgreementsChecked = false;
-                                  });
-                                },
-                                isRequired: false,
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-
-                  const SizedBox(height: 100),
-                ],
-              ),
+        if (_isLoading)
+          Container(
+            color: Colors.black.withOpacity(0.5),
+            child: const Center(
+              child: CircularProgressIndicator(),
             ),
           ),
-        ),
-        floatingActionButtonLocation: FloatingActionButtonLocation.centerDocked,
-        floatingActionButton: BottomButton(
-          text: '등록하기',
-          onPressed: _handleRegistration,
-          isEnabled: _nameController.text.isNotEmpty &&
-              _phoneController.text.isNotEmpty &&
-              _emailController.text.isNotEmpty &&
-              _storeNameController.text.isNotEmpty &&
-              _storeAddressController.text.isNotEmpty &&
-              _businessNumberController.text.isNotEmpty &&
-              _accountNumberController.text.isNotEmpty &&
-              selectedBank != null &&
-              serviceAgreementChecked &&
-              personalInfoChecked &&
-              thirdPartyInfoChecked,
-        ),
-      ),
+      ],
     );
   }
 }

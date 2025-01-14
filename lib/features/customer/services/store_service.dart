@@ -2,8 +2,9 @@ import 'package:Thurry/features/customer/models/product.dart';
 import 'package:flutter/material.dart';
 import '../models/store.dart';
 import 'cart_service.dart';
+import 'package:firebase_database/firebase_database.dart';
 
-class StoreService extends ChangeNotifier {
+class StoreService with ChangeNotifier {
   Store? _currentStore;
   Store? get currentStore => _currentStore;
 
@@ -21,6 +22,7 @@ class StoreService extends ChangeNotifier {
       closingTime: '21:00',
       remainingItems: 8,
       walkingTime: '도보 5분',
+      discountRate: 30,
       menuImages: [
         'assets/images/menu_image.png',
         'assets/images/menu_image2.png'
@@ -69,6 +71,7 @@ class StoreService extends ChangeNotifier {
       closingTime: '20:00',
       remainingItems: 12,
       walkingTime: '도보 3분',
+      discountRate: 30,
       menuImages: [
         'assets/images/menu_image3.png',
         'assets/images/menu_image4.png'
@@ -155,5 +158,42 @@ class StoreService extends ChangeNotifier {
       }
     }
     return null;
+  }
+
+  Future<void> updateStore(String storeId, Map<String, dynamic> updates) async {
+    // ... 업데이트 로직 ...
+    notifyListeners(); // 상태 변경 시 알림
+  }
+
+  final _database = FirebaseDatabase.instance;
+
+  Future<Store?> getStoreById(String storeId) async {
+    try {
+      final snapshot = await _database.ref('stores/$storeId').get();
+      if (snapshot.exists) {
+        final storeData = snapshot.value as Map<dynamic, dynamic>;
+        return Store.fromJson(storeData);
+      }
+      return null;
+    } catch (e) {
+      print('스토어 정보 조회 실패: $e');
+      return null;
+    }
+  }
+
+  Future<String?> getStoreIdByUserId(String userId) async {
+    try {
+      final snapshot =
+          await FirebaseDatabase.instance.ref('users/$userId').get();
+
+      if (snapshot.exists) {
+        final userData = snapshot.value as Map<dynamic, dynamic>;
+        return userData['storeId'] as String?;
+      }
+      return null;
+    } catch (e) {
+      print('스토어 ID 조회 실패: $e');
+      return null;
+    }
   }
 }

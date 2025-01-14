@@ -1,6 +1,5 @@
 import 'package:Thurry/features/auth/views/customer_register_view.dart';
 import 'package:Thurry/features/auth/views/manager_register_view.dart';
-import 'package:Thurry/features/auth/views/register_view.dart';
 import 'package:Thurry/features/customer/views/customer_main_view.dart';
 import 'package:Thurry/features/manager/views/manager_main_view.dart';
 import 'package:Thurry/theme/foundation/app_theme.dart';

@@ -1,7 +1,9 @@
 import 'package:Thurry/features/customer/models/store.dart';
 import 'package:Thurry/features/customer/services/cart_service.dart';
 import 'package:Thurry/features/customer/views/cart_veiw.dart';
+import 'package:Thurry/features/customer/views/customer_main_view.dart';
 import 'package:Thurry/features/customer/views/store_home_view.dart';
+import 'package:Thurry/features/manager/views/manager_main_view.dart';
 import 'package:flutter/material.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:provider/provider.dart';
@@ -13,6 +15,7 @@ import 'firebase_options.dart';
 import 'package:firebase_auth/firebase_auth.dart' as firebase_auth;
 import 'services/theme_service.dart';
 import 'features/customer/services/store_service.dart';
+import 'package:firebase_database/firebase_database.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -28,8 +31,20 @@ void main() async {
 
   firebase_auth.User? user = firebase_auth.FirebaseAuth.instance.currentUser;
   if (user != null) {
-    print("자동 로그인: ${user.email}");
-    runApp(const MyApp(loggedIn: true));
+    final database = FirebaseDatabase.instance;
+    final userRef = database.ref("users/${user.uid}");
+    final snapshot = await userRef.get();
+
+    if (snapshot.exists) {
+      final userData = snapshot.value as Map<dynamic, dynamic>;
+      final userRole = userData['role'] as String?;
+
+      print("자동 로그인: ${user.email} (${userRole ?? '역할 미지정'})");
+      runApp(MyApp(loggedIn: true, userRole: userRole));
+    } else {
+      print("사용자 정보 없음");
+      runApp(const MyApp(loggedIn: false));
+    }
   } else {
     print("로그인 필요");
     runApp(const MyApp(loggedIn: false));
@@ -38,7 +53,13 @@ void main() async {
 
 class MyApp extends StatelessWidget {
   final bool loggedIn;
-  const MyApp({super.key, required this.loggedIn});
+  final String? userRole;
+
+  const MyApp({
+    super.key,
+    required this.loggedIn,
+    this.userRole,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -65,10 +86,14 @@ class MyApp extends StatelessWidget {
             title: '마감할인 앱',
             // ThemeService의 themeData 사용
             theme: context.watch<ThemeService>().themeData,
-            initialRoute: loggedIn ? '/login' : '/login', // 앱 시작 라우트 설정
+            initialRoute: loggedIn
+                ? (userRole == 'manager' ? '/customer_main' : '/customer_main')
+                : '/login',
             routes: {
               '/login': (context) => const LoginView(),
               '/cart_view': (context) => const CartView(),
+              '/manager_main': (context) => const ManagerMainView(),
+              '/customer_main': (context) => const CustomerMainView(),
               '/store_detail_view': (context) => StoreHomeView(
                     storeName:
                         (ModalRoute.of(context)?.settings.arguments as Store)
