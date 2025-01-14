@@ -1,6 +1,8 @@
 import 'package:Thurry/features/customer/models/product.dart';
+import 'package:Thurry/features/customer/services/store_service.dart';
 import 'package:flutter/material.dart';
 import 'package:Thurry/theme/foundation/app_theme.dart';
+import 'package:provider/provider.dart';
 import '../../../features/customer/views/store_home_view.dart';
 import '../../../features/customer/models/store.dart';
 
@@ -30,11 +32,13 @@ class _StoreCardState extends State<StoreCard> {
       onTapUp: (_) => setState(() => _isPressed = false),
       onTapCancel: () => setState(() => _isPressed = false),
       onTap: () {
-        Navigator.push(
+        final storeService = context.read<StoreService>();
+        storeService.setCurrentStore(widget.store);
+
+        Navigator.pushNamed(
           context,
-          MaterialPageRoute(
-            builder: (context) => StoreHomeView(storeName: widget.store.name),
-          ),
+          '/store_detail_view',
+          arguments: widget.store,
         );
       },
       child: AnimatedContainer(

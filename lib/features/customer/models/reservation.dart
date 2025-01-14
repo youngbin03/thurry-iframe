@@ -8,6 +8,7 @@ class Reservation {
   final String paymentMethod;
   final String status;
   final DateTime createdAt;
+  final DateTime pickupTime;
 
   const Reservation({
     this.id = '',
@@ -19,6 +20,7 @@ class Reservation {
     required this.paymentMethod,
     this.status = 'pending',
     required this.createdAt,
+    required this.pickupTime,
   });
 
   factory Reservation.fromJson(Map<String, dynamic> json) {
@@ -34,6 +36,7 @@ class Reservation {
       paymentMethod: json['paymentMethod'] as String,
       status: json['status'] as String,
       createdAt: DateTime.parse(json['createdAt'] as String),
+      pickupTime: DateTime.parse(json['pickupTime'] as String),
     );
   }
 
@@ -48,6 +51,7 @@ class Reservation {
       'paymentMethod': paymentMethod,
       'status': status,
       'createdAt': createdAt.toIso8601String(),
+      'pickupTime': pickupTime.toIso8601String(),
     };
   }
 }

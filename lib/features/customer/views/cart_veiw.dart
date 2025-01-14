@@ -8,6 +8,7 @@ import '../models/cart_item.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:intl/intl.dart';
 import '../services/store_service.dart';
+import '../models/store.dart';
 
 final _paymentMethodKey = GlobalKey<_PaymentMethodSelectorState>();
 
@@ -153,40 +154,98 @@ class CartView extends StatelessWidget {
                 ),
               ),
               Expanded(
-                child: ListView.separated(
+                child: ListView.builder(
                   padding: const EdgeInsets.all(16),
-                  itemCount: cartService.cartItemList.length,
-                  separatorBuilder: (context, index) =>
-                      const SizedBox(height: 12),
-                  itemBuilder: (context, index) {
-                    final item = cartService.cartItemList[index];
-                    return _CartItemTile(
-                      item: item,
-                      onCountChanged: (count) {
-                        if (count == 0) {
-                          cartService.delete([item]);
-                        } else {
-                          final currentStock =
-                              cartService.getStock(item.product.name);
-                          final currentCartQuantity = item.count;
+                  itemCount:
+                      _groupItemsByStore(cartService.cartItemList).length,
+                  itemBuilder: (context, storeIndex) {
+                    final storeEntry =
+                        _groupItemsByStore(cartService.cartItemList)
+                            .entries
+                            .elementAt(storeIndex);
+                    final store = storeEntry.key;
+                    final storeItems = storeEntry.value;
 
-                          if (count > currentCartQuantity &&
-                              count > (currentStock + currentCartQuantity)) {
-                            return;
-                          }
-
-                          cartService.update(
-                            index,
-                            item.copyWith(count: count),
-                          );
-                        }
-                      },
-                      onSelectChanged: (selected) {
-                        cartService.update(
-                          index,
-                          item.copyWith(isSelected: selected),
-                        );
-                      },
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        if (storeIndex > 0) const SizedBox(height: 24),
+                        // 매장 정보 헤더
+                        InkWell(
+                          onTap: () {
+                            final newValue =
+                                !storeItems.every((item) => item.isSelected);
+                            for (var item in storeItems) {
+                              cartService.update(
+                                cartService.cartItemList.indexOf(item),
+                                item.copyWith(isSelected: newValue),
+                              );
+                            }
+                          },
+                          child: Container(
+                            padding: const EdgeInsets.all(12),
+                            decoration: BoxDecoration(
+                              color: theme.color.surface,
+                              borderRadius: BorderRadius.circular(12),
+                              border: Border.all(
+                                  color: theme.color.hint.withOpacity(0.3)),
+                            ),
+                            child: Row(
+                              children: [
+                                Checkbox(
+                                  value: storeItems
+                                      .every((item) => item.isSelected),
+                                  onChanged: (value) {
+                                    for (var item in storeItems) {
+                                      cartService.update(
+                                        cartService.cartItemList.indexOf(item),
+                                        item.copyWith(
+                                            isSelected: value ?? false),
+                                      );
+                                    }
+                                  },
+                                  activeColor: theme.color.primary,
+                                ),
+                                Text(store.name, style: theme.typo.headline3),
+                                const Spacer(),
+                                Text(
+                                  '${NumberFormat('#,###').format(storeItems.where((item) => item.isSelected).fold(0, (sum, item) => sum + (item.product.discountedPrice * item.count)))}원',
+                                  style: theme.typo.headline3.copyWith(
+                                    color: theme.color.primary,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 12),
+                        // 매장의 상품 목록
+                        ...storeItems
+                            .map((item) => Padding(
+                                  padding: const EdgeInsets.only(bottom: 12),
+                                  child: _CartItemTile(
+                                    item: item,
+                                    onCountChanged: (count) {
+                                      if (count == 0) {
+                                        cartService.delete([item]);
+                                      } else {
+                                        cartService.update(
+                                          cartService.cartItemList
+                                              .indexOf(item),
+                                          item.copyWith(count: count),
+                                        );
+                                      }
+                                    },
+                                    onSelectChanged: (selected) {
+                                      cartService.update(
+                                        cartService.cartItemList.indexOf(item),
+                                        item.copyWith(isSelected: selected),
+                                      );
+                                    },
+                                  ),
+                                ))
+                            .toList(),
+                      ],
                     );
                   },
                 ),
@@ -564,4 +623,16 @@ class _PaymentMethodButton extends StatelessWidget {
       ),
     );
   }
+}
+
+// 헬퍼 메서드 추가
+Map<Store, List<CartItem>> _groupItemsByStore(List<CartItem> items) {
+  final map = <Store, List<CartItem>>{};
+  for (final item in items) {
+    if (!map.containsKey(item.store)) {
+      map[item.store] = [];
+    }
+    map[item.store]!.add(item);
+  }
+  return map;
 }
