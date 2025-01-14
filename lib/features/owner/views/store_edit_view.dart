@@ -93,7 +93,7 @@ class _StoreEditViewState extends State<StoreEditView> {
                           Navigator.pushAndRemoveUntil(
                             context,
                             MaterialPageRoute(
-                              builder: (context) => const Useridentity(),
+                              builder: (context) => const CheckRoleView(),
                             ),
                             (route) => false, // 모든 이전 라우트를 제거
                           );

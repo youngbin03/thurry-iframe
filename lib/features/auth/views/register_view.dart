@@ -1,10 +1,16 @@
+import 'package:Thurry/features/customer/views/customer_main_view.dart';
 import 'package:firebase_database/firebase_database.dart';
 import 'package:flutter/material.dart';
 import 'package:Thurry/features/auth/views/check_role_view.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 
 class StoreResisterPage extends StatefulWidget {
-  const StoreResisterPage({super.key});
+  final String loginType;
+
+  const StoreResisterPage({
+    super.key,
+    required this.loginType,
+  });
 
   @override
   State<StoreResisterPage> createState() => _StoreResisterPageState();
@@ -78,7 +84,8 @@ class _StoreResisterPageState extends State<StoreResisterPage> {
     });
   }
 
-  Future<void> updateUserDetails(String uid, String name, String phone, String email) async {
+  Future<void> updateUserDetails(
+      String uid, String name, String phone, String email) async {
     try {
       final database = FirebaseDatabase.instance;
       final userRef = database.ref("users/$uid");
@@ -98,13 +105,13 @@ class _StoreResisterPageState extends State<StoreResisterPage> {
   }
 
   Future<void> createStore(String uid) async {
-    try{
+    try {
       final database = FirebaseDatabase.instance;
       final storesRef = database.ref("stores");
       final newStoreRef = storesRef.push();
       final storeId = newStoreRef.key;
 
-      if(storeId != null){
+      if (storeId != null) {
         await newStoreRef.set({
           "storeName": shopname,
           "address": StoreLocation,
@@ -120,7 +127,7 @@ class _StoreResisterPageState extends State<StoreResisterPage> {
         });
         print("Store created with ID: \$storeId");
       }
-    }catch(e){
+    } catch (e) {
       print("Error creating store: \$e");
     }
   }
@@ -136,7 +143,8 @@ class _StoreResisterPageState extends State<StoreResisterPage> {
       try {
         final user = FirebaseAuth.instance.currentUser;
         if (user != null) {
-          await updateUserDetails(user.uid, BossName, phoneController.text, emailController.text);
+          await updateUserDetails(
+              user.uid, BossName, phoneController.text, emailController.text);
           await createStore(user.uid);
         }
 
@@ -144,7 +152,7 @@ class _StoreResisterPageState extends State<StoreResisterPage> {
         Navigator.pushAndRemoveUntil(
           context,
           MaterialPageRoute(
-            builder: (context) => const Useridentity(),//useridentity 말고 매장관리 화면으로 넘어가야됨됨
+            builder: (context) => CheckRoleView(loginType: widget.loginType),
           ),
           (route) => false,
         );
@@ -187,7 +195,7 @@ class _StoreResisterPageState extends State<StoreResisterPage> {
             Navigator.pushAndRemoveUntil(
               context,
               MaterialPageRoute(
-                builder: (context) => const Useridentity(),
+                builder: (context) => const CheckRoleView(loginType: 'kakao'),
               ),
               (route) => false, // 모든 이전 라우트를 제거
             );
@@ -254,7 +262,7 @@ class _StoreResisterPageState extends State<StoreResisterPage> {
                     fontWeight: FontWeight.w300,
                     fontSize: 16,
                   ),
-                  errorText: isEmailValid ? null : '이메일 형식이 올바르지 않습니다.',
+                  errorText: isEmailValid ? null : '이메일 형식이 올바바르지 않습니다.',
                 ),
                 onChanged: (String email) {
                   setState(() => BossEmail = email);
@@ -408,7 +416,8 @@ class _StoreResisterPageState extends State<StoreResisterPage> {
                 dense: true,
                 visualDensity: VisualDensity(horizontal: 0, vertical: -4),
                 activeColor: const Color(0xFFFF5F33),
-              ),              CheckboxListTile(
+              ),
+              CheckboxListTile(
                 value: personalInfoChecked,
                 onChanged: (value) {
                   setState(() {
@@ -516,4 +525,3 @@ class _StoreResisterPageState extends State<StoreResisterPage> {
     );
   }
 }
-

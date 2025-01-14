@@ -2,6 +2,7 @@ import 'package:provider/provider.dart';
 import 'package:flutter/material.dart';
 import '../theme/foundation/app_theme.dart';
 import '../theme/light_theme.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 
 class ThemeService with ChangeNotifier {
   ThemeService({
@@ -15,16 +16,24 @@ class ThemeService with ChangeNotifier {
   /// Material ThemeData 커스텀
   ThemeData get themeData {
     return ThemeData(
+      /// Primary Color 설정
+      primaryColor: theme.color.surface,
+      colorScheme: ColorScheme.light(
+        primary: theme.color.surface,
+        surface: theme.color.surface,
+        background: theme.color.surface,
+      ),
+
       /// Scaffold
       scaffoldBackgroundColor: theme.color.surface,
 
       /// AppBar
       appBarTheme: AppBarTheme(
-        backgroundColor: Colors.transparent,
+        backgroundColor: theme.color.surface,
         elevation: 0,
         centerTitle: false,
         iconTheme: IconThemeData(
-          color: theme.color.text,
+          color: theme.color.primary,
         ),
         titleTextStyle: theme.typo.headline2.copyWith(
           color: theme.color.text,
@@ -37,12 +46,6 @@ class ThemeService with ChangeNotifier {
           borderSide: BorderSide(color: theme.color.primary),
         ),
         focusColor: theme.color.primary,
-      ),
-
-      /// Primary Swatch
-      primaryColor: theme.color.primary,
-      colorScheme: ColorScheme.fromSwatch().copyWith(
-        primary: theme.color.primary,
       ),
     );
   }

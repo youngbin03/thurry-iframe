@@ -1,15 +1,19 @@
+import 'package:Thurry/features/auth/views/check_role_view.dart';
+import 'package:Thurry/features/auth/views/customer_register_view.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:firebase_auth/firebase_auth.dart' as firebase_auth;
-import 'package:kakao_flutter_sdk_user/kakao_flutter_sdk_user.dart' as kakao_sdk;
+import 'package:kakao_flutter_sdk_user/kakao_flutter_sdk_user.dart'
+    as kakao_sdk;
 
 class FirebaseAuthService extends ChangeNotifier {
   final firebase_auth.FirebaseAuth _firebaseAuth =
       firebase_auth.FirebaseAuth.instance;
 
   // 애플 로그인
-  Future<User?> signInWithApple() async {
+  Future<User?> signInWithApple(BuildContext context) async {
     try {
       final appleProvider = AppleAuthProvider();
       UserCredential userCredential;
@@ -24,11 +28,15 @@ class FirebaseAuthService extends ChangeNotifier {
 
       final user = userCredential.user;
       if (user != null) {
+        Navigator.pushReplacement(
+          context,
+          MaterialPageRoute(
+            builder: (context) => CheckRoleView(loginType: 'apple'),
+          ),
+        );
         return user;
-      } else {
-        print("Apple Sign-In returned null user.");
-        return null;
       }
+      return null;
     } catch (e) {
       print('Apple Sign-In Error: $e');
       return null;
@@ -36,25 +44,23 @@ class FirebaseAuthService extends ChangeNotifier {
   }
 
   // 카카오 로그인 및 Firebase 익명 로그인
-  Future<bool> signInWithKakaoAndFirebase() async {
+  Future<bool> signInWithKakaoAndFirebase(BuildContext context) async {
     try {
       kakao_sdk.User? kakaoUser = await _signInWithKakao();
       if (kakaoUser != null) {
-        print('카카오 로그인 성공: ${kakaoUser.id}');
-
-        // Firebase 익명 로그인
         firebase_auth.UserCredential userCredential =
             await _firebaseAuth.signInAnonymously();
         final user = userCredential.user;
-        print('Firebase 익명 로그인 성공: ${user?.uid}');
 
         if (user != null) {
-          // Firebase 사용자 정보 업데이트 (카카오 이름 추가)
-          await user.updateDisplayName(
-            kakaoUser.properties?['nickname'] ?? 'Kakao User',
+          Navigator.pushReplacement(
+            context,
+            MaterialPageRoute(
+              builder: (context) => CheckRoleView(loginType: 'kakao'),
+            ),
           );
+          return true;
         }
-        return true;
       }
       return false;
     } catch (e) {
@@ -103,5 +109,28 @@ class FirebaseAuthService extends ChangeNotifier {
         return null;
       }
     }
+  }
+
+  // 사용자 정보 업데이트 메서드 추가
+  Future<void> updateUserProfile(String displayName) async {
+    try {
+      User? user = _firebaseAuth.currentUser;
+      if (user != null) {
+        await user.updateDisplayName(displayName);
+      }
+    } catch (e) {
+      print('사용자 정보 업데이트 실패: $e');
+      throw e;
+    }
+  }
+
+  // 현재 로그인된 사용자의 UID 가져오기
+  String? getCurrentUserUid() {
+    return _firebaseAuth.currentUser?.uid;
+  }
+
+  // 현재 로그인된 사용자 객체 가져오기
+  User? getCurrentUser() {
+    return _firebaseAuth.currentUser;
   }
 }

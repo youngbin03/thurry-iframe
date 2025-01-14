@@ -1,18 +1,32 @@
+import 'package:Thurry/features/auth/views/customer_register_view.dart';
 import 'package:Thurry/features/auth/views/register_view.dart';
-import 'package:Thurry/features/owner/views/store_edit_view.dart';
+import 'package:Thurry/features/customer/views/customer_main_view.dart';
+import 'package:Thurry/theme/foundation/app_theme.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_database/firebase_database.dart';
 import 'package:flutter/material.dart';
+import 'package:Thurry/services/theme_service.dart';
 
-class Useridentity extends StatefulWidget {
-  const Useridentity({super.key});
+class CheckRoleView extends StatefulWidget {
+  final String loginType; // 'kakao' 또는 'apple'
+
+  const CheckRoleView({
+    super.key,
+    required this.loginType,
+  });
 
   @override
-  State<Useridentity> createState() => _UseridentityState();
+  State<CheckRoleView> createState() => _CheckRoleViewState();
 }
 
-class _UseridentityState extends State<Useridentity> {
-  int? selectedOption;
+class _CheckRoleViewState extends State<CheckRoleView> {
+  String? selectedRole;
+
+  void _handleRoleSelection(String role) {
+    setState(() {
+      selectedRole = (selectedRole == role) ? null : role;
+    });
+  }
 
   Future<void> _updateUserRole(String role) async {
     // Firebase에서 현재 사용자 정보를 가져옵니다.
@@ -32,252 +46,199 @@ class _UseridentityState extends State<Useridentity> {
     }
   }
 
+  Future<void> _handleRoleSubmit() async {
+    if (selectedRole == 'manager') {
+      _updateUserRole('manager');
+      Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (context) => StoreResisterPage(loginType: widget.loginType),
+        ),
+      );
+    } else {
+      _updateUserRole('customer');
+      Navigator.pushReplacement(
+        context,
+        MaterialPageRoute(
+          builder: (context) => CustomerRegisterView(
+            loginType: widget.loginType,
+            user: FirebaseAuth.instance.currentUser!,
+          ),
+        ),
+      );
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
-    final size = MediaQuery.of(context).size;
-    final double screenWidth = size.width;
-    final double screenHeight = size.height;
+    final typo = context.typo;
+    final color = context.color;
 
     return Scaffold(
       body: SafeArea(
-        child: Column(
-          children: [
-            // 프로필 생성 텍스트
-            Padding(
-              padding: EdgeInsets.only(top: screenHeight * 0.02),
-              child: Text(
-                '프로필 생성',
-                style: TextStyle(
-                  color: Colors.black,
-                  fontSize: screenWidth * 0.056,
-                  fontFamily: 'Pretendard',
-                  fontWeight: FontWeight.w700,
-                ),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 24.0),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const SizedBox(height: 64),
+              Text(
+                '어떤 목적으로\n떠리를 가입하시나요?',
+                style: typo.headline1,
+                textAlign: TextAlign.start,
               ),
-            ),
-
-            // 구분선
-            Padding(
-              padding: EdgeInsets.only(top: screenHeight * 0.02),
-              child: Container(
-                width: screenWidth,
-                height: 2,
-                color: const Color(0xFFCECECE),
+              const SizedBox(height: 16),
+              Text(
+                '사용목적에 맞게 선택해주세요!',
+                style: typo.headline3.copyWith(color: color.onHintContainer),
+                textAlign: TextAlign.center,
               ),
-            ),
-
-            // 질문 텍스트
-            Padding(
-              padding: EdgeInsets.only(
-                left: screenWidth * 0.05,
-                top: screenHeight * 0.05,
-              ),
-              child: Align(
-                alignment: Alignment.centerLeft,
-                child: Text(
-                  '어떤 목적으로 떠리를 가입하시나요?',
-                  style: TextStyle(
-                    color: Colors.black,
-                    fontSize: screenWidth * 0.051,
-                    fontFamily: 'Pretendard',
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-              ),
-            ),
-
-            // 선택 옵션들
-            Expanded(
-              child: Padding(
-                padding: EdgeInsets.symmetric(horizontal: screenWidth * 0.05),
-                child: Column(
-                  children: [
-                    // 첫 번째 선택 옵션
-                    Padding(
-                      padding: EdgeInsets.only(top: screenHeight * 0.02),
-                      child: GestureDetector(
-                        onTap: () {
-                          setState(() {
-                            selectedOption = 0;
-                          });
-                        },
-                        child: Container(
-                          width: screenWidth * 0.9,
-                          height: screenHeight * 0.075,
-                          padding: EdgeInsets.symmetric(
-                            horizontal: screenWidth * 0.04,
-                            vertical: screenHeight * 0.012,
-                          ),
-                          decoration: ShapeDecoration(
-                            color: Colors.white,
-                            shape: RoundedRectangleBorder(
-                              side: BorderSide(
-                                width: 2,
-                                color: selectedOption == 0
-                                    ? const Color(0xFFFF5F33)
-                                    : const Color(0xFFE5E5E5),
-                              ),
-                              borderRadius: BorderRadius.circular(8),
-                            ),
-                          ),
-                          child: Row(
-                            children: [
-                              SizedBox(
-                                width: screenWidth * 0.08,
-                                height: screenWidth * 0.08,
-                                child: Image.asset(
-                                  selectedOption == 0
-                                      ? 'asset/images/UserProfile-2.png'
-                                      : 'asset/images/UserProfile.png',
-                                  fit: BoxFit.contain,
-                                ),
-                              ),
-                              SizedBox(width: screenWidth * 0.03),
-                              Expanded(
-                                child: Text(
-                                  '고객: 저렴하게 구매하고 싶어요',
-                                  style: TextStyle(
-                                    color: selectedOption == 0
-                                        ? const Color(0xFFFF5F33)
-                                        : const Color(0xFF8D8D8D),
-                                    fontSize: screenWidth * 0.042,
-                                    fontFamily: 'Pretendard',
-                                    fontWeight: FontWeight.w500,
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ),
-
-                    // 두 번째 선택 옵션
-                    Padding(
-                      padding: EdgeInsets.only(top: screenHeight * 0.02),
-                      child: GestureDetector(
-                        onTap: () {
-                          setState(() {
-                            selectedOption = 1;
-                          });
-                        },
-                        child: Container(
-                          width: screenWidth * 0.9,
-                          height: screenHeight * 0.075,
-                          padding: EdgeInsets.symmetric(
-                            horizontal: screenWidth * 0.04,
-                            vertical: screenHeight * 0.012,
-                          ),
-                          decoration: ShapeDecoration(
-                            color: Colors.white,
-                            shape: RoundedRectangleBorder(
-                              side: BorderSide(
-                                width: 2,
-                                color: selectedOption == 1
-                                    ? const Color(0xFFFF5F33)
-                                    : const Color(0xFFE5E5E5),
-                              ),
-                              borderRadius: BorderRadius.circular(8),
-                            ),
-                          ),
-                          child: Row(
-                            children: [
-                              SizedBox(
-                                width: screenWidth * 0.08,
-                                height: screenWidth * 0.08,
-                                child: Image.asset(
-                                  selectedOption == 1
-                                      ? 'asset/images/Shop-2.png'
-                                      : 'asset/images/Shop.png',
-                                  fit: BoxFit.contain,
-                                ),
-                              ),
-                              SizedBox(width: screenWidth * 0.03),
-                              Expanded(
-                                child: Text(
-                                  '가게 사장님: 남은 음식을 판매하고싶어요',
-                                  style: TextStyle(
-                                    color: selectedOption == 1
-                                        ? const Color(0xFFFF5F33)
-                                        : const Color(0xFF8D8D8D),
-                                    fontSize: screenWidth * 0.042,
-                                    fontFamily: 'Pretendard',
-                                    fontWeight: FontWeight.w500,
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-
-            // 하단 확인 버튼
-            Padding(
-              padding: EdgeInsets.only(
-                left: screenWidth * 0.05,
-                right: screenWidth * 0.05,
-                bottom: screenHeight * 0.05,
-              ),
-              child: GestureDetector(
-                onTap: () {
-                  // 선택된 옵션이 있을 때만 동작
-                  if (selectedOption != null) {
-                    if (selectedOption == 0) {
-                      // 고객 선택한 경우
-                      _updateUserRole('customer');
-                      Navigator.pushReplacement(
-                        context,
-                        MaterialPageRoute(
-                          builder: (context) => const StoreEditView(),
-                        ),
-                      );
-                    } else if (selectedOption == 1) {
-                      // 가게 사장님 선택한 경우
-                      _updateUserRole('manager');
-                      Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                          builder: (context) => const StoreResisterPage(),
-                        ),
-                      );
-                    }
-                  }
-                },
-                child: Container(
-                  width: screenWidth * 0.9,
-                  height: screenHeight * 0.062,
-                  decoration: ShapeDecoration(
-                    // 선택된 옵션이 있을 때만 버튼 활성화
-                    color: selectedOption != null
-                        ? const Color(0xFFFF5F33)
-                        : const Color(0xFFEFEFEF),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(8),
+              const Spacer(flex: 1),
+              Row(
+                children: [
+                  Expanded(
+                    child: _RoleSelectionButton(
+                      onTap: () => _handleRoleSelection('manager'),
+                      imagePath: 'assets/images/store.png',
+                      label: '사장님',
+                      typo: typo,
+                      color: color,
+                      isSelected: selectedRole == 'manager',
                     ),
                   ),
-                  child: Center(
+                  const SizedBox(width: 16),
+                  Expanded(
+                    child: _RoleSelectionButton(
+                      onTap: () => _handleRoleSelection('customer'),
+                      imagePath: 'assets/images/customer.png',
+                      label: '고객',
+                      typo: typo,
+                      color: color,
+                      isSelected: selectedRole == 'customer',
+                    ),
+                  ),
+                ],
+              ),
+              const Spacer(flex: 2),
+              Padding(
+                padding: const EdgeInsets.only(bottom: 32),
+                child: SizedBox(
+                  width: double.infinity,
+                  height: 60,
+                  child: ElevatedButton(
+                    onPressed: selectedRole != null ? _handleRoleSubmit : null,
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor:
+                          selectedRole != null ? color.primary : Colors.white,
+                      foregroundColor:
+                          selectedRole != null ? Colors.white : color.text,
+                      elevation: 0,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                    ),
                     child: Text(
-                      '확인',
-                      style: TextStyle(
-                        // 선택된 옵션이 있을 때만 텍스트 색상 변경
-                        color: selectedOption != null
-                            ? Colors.white
-                            : const Color(0xFF8D8D8D),
-                        fontSize: screenWidth * 0.047,
-                        fontFamily: 'Pretendard',
-                        fontWeight: FontWeight.w600,
+                      '선택하기',
+                      style: typo.headline3.copyWith(
+                        color:
+                            selectedRole != null ? Colors.white : color.subtext,
                       ),
                     ),
                   ),
                 ),
               ),
-            ),
-          ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _RoleSelectionButton extends StatefulWidget {
+  final VoidCallback onTap;
+  final String imagePath;
+  final String label;
+  final AppTypo typo;
+  final AppColor color;
+  final bool isSelected;
+
+  const _RoleSelectionButton({
+    required this.onTap,
+    required this.imagePath,
+    required this.label,
+    required this.typo,
+    required this.color,
+    required this.isSelected,
+  });
+
+  @override
+  State<_RoleSelectionButton> createState() => _RoleSelectionButtonState();
+}
+
+class _RoleSelectionButtonState extends State<_RoleSelectionButton> {
+  bool _isPressed = false;
+
+  void _handleTapDown(TapDownDetails details) {
+    setState(() => _isPressed = true);
+  }
+
+  void _handleTapUp(TapUpDetails details) {
+    setState(() => _isPressed = false);
+    widget.onTap();
+  }
+
+  void _handleTapCancel() {
+    setState(() => _isPressed = false);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final screenHeight = MediaQuery.of(context).size.height;
+    final buttonHeight = screenHeight * 0.25;
+    final imageSize = screenHeight * 0.15;
+
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTapDown: _handleTapDown,
+      onTapUp: _handleTapUp,
+      onTapCancel: _handleTapCancel,
+      child: Transform.scale(
+        scale: _isPressed ? 0.95 : 1.0,
+        alignment: Alignment.center,
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 100),
+          height: buttonHeight,
+          padding: EdgeInsets.all(screenHeight * 0.02),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(14),
+            color: widget.isSelected ? widget.color.secondary : Colors.white,
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withOpacity(_isPressed ? 0.05 : 0.1),
+                blurRadius: _isPressed ? 5 : 10,
+                offset: Offset(0, _isPressed ? 2 : 4),
+              ),
+            ],
+          ),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Image.asset(
+                widget.imagePath,
+                height: imageSize,
+                width: imageSize,
+                fit: BoxFit.contain,
+              ),
+              SizedBox(height: screenHeight * 0.015),
+              Text(
+                widget.label,
+                style: widget.typo.subtitle1.copyWith(
+                  color: widget.isSelected ? Colors.white : widget.color.text,
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );
