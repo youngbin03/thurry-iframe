@@ -138,12 +138,16 @@ class _CustomerRegisterViewState extends State<CustomerRegisterView> {
             Provider.of<FirebaseAuthService>(context, listen: false);
         await firebaseAuth.updateUserProfile(_nameController.text);
 
+        // 전화번호 ��식 정리 (하이픈 제거)
+        final cleanPhoneNumber =
+            _phoneController.text.replaceAll(RegExp(r'[^0-9]'), '');
+
         // Realtime Database에 사용자 정보 업데이트
         final database = FirebaseDatabase.instance;
         final userRef = database.ref("users/${widget.user.uid}");
         await userRef.update({
           "name": _nameController.text,
-          "phoneNumber": _phoneController.text,
+          "phoneNumber": cleanPhoneNumber, // 하나의 일관된 형식으로 저장
           "loginType": widget.loginType,
           "updatedAt": DateTime.now().toIso8601String(),
         });
@@ -152,7 +156,7 @@ class _CustomerRegisterViewState extends State<CustomerRegisterView> {
         print('=== 사용자 등록 완료 ===');
         print('Firebase Auth UID: ${widget.user.uid}');
         print('이름: ${_nameController.text}');
-        print('전화번호: ${_phoneController.text}');
+        print('전화번호: $cleanPhoneNumber');
         print('로그인 타입: ${widget.loginType}');
         print('=====================');
 
