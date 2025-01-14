@@ -1,3 +1,5 @@
+import 'package:Thurry/core/services/firebase_auth_service.dart';
+import 'package:Thurry/features/customer/services/reservation_service.dart';
 import 'package:Thurry/services/theme_service.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -5,6 +7,9 @@ import '../services/cart_service.dart';
 import '../models/cart_item.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:intl/intl.dart';
+import '../services/store_service.dart';
+
+final _paymentMethodKey = GlobalKey<_PaymentMethodSelectorState>();
 
 class CartView extends StatelessWidget {
   const CartView({super.key});
@@ -204,7 +209,7 @@ class CartView extends StatelessWidget {
                   children: [
                     Text('결제 수단', style: theme.typo.headline3),
                     const SizedBox(height: 12),
-                    _PaymentMethodSelector(),
+                    _PaymentMethodSelector(key: _paymentMethodKey),
                     const SizedBox(height: 16),
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -232,8 +237,37 @@ class CartView extends StatelessWidget {
                         ),
                         onPressed: cartService.selectedCartItemList.isEmpty
                             ? null
-                            : () {
-                                // TODO: 주문 처리 로직 구현
+                            : () async {
+                                try {
+                                  final reservationService = ReservationService(
+                                    context.read<FirebaseAuthService>(),
+                                  );
+
+                                  await reservationService.createReservations(
+                                    items: cartService.selectedCartItemList,
+                                    paymentMethod: _paymentMethodKey
+                                            .currentState?.selectedMethod ??
+                                        'card',
+                                  );
+
+                                  // 장바구니에서 선택된 항목 제거
+                                  cartService
+                                      .delete(cartService.selectedCartItemList);
+
+                                  // 성공 메시지 표시
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    const SnackBar(
+                                        content: Text('예약이 완료되었습니다.')),
+                                  );
+
+                                  // 예약 완료 후 이전 화면으로 이동
+                                  Navigator.pop(context);
+                                } catch (e) {
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    SnackBar(
+                                        content: Text('예약 중 오류가 발생했습니다: $e')),
+                                  );
+                                }
                               },
                         child: Text(
                           '${NumberFormat('#,###').format(cartService.selectedTotalAmount)}원 결제하기',
@@ -444,12 +478,16 @@ class _CartItemTile extends StatelessWidget {
 }
 
 class _PaymentMethodSelector extends StatefulWidget {
+  const _PaymentMethodSelector({Key? key}) : super(key: key);
+
   @override
   State<_PaymentMethodSelector> createState() => _PaymentMethodSelectorState();
 }
 
 class _PaymentMethodSelectorState extends State<_PaymentMethodSelector> {
   String _selectedMethod = 'card';
+
+  String get selectedMethod => _selectedMethod;
 
   @override
   Widget build(BuildContext context) {

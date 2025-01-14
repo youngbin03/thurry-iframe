@@ -4,8 +4,17 @@ import '../models/store.dart';
 import 'cart_service.dart';
 
 class StoreService extends ChangeNotifier {
+  Store? _currentStore;
+  Store? get currentStore => _currentStore;
+
+  void setCurrentStore(Store store) {
+    _currentStore = store;
+    notifyListeners();
+  }
+
   final List<Store> _stores = [
     Store(
+      id: 'store1',
       name: '파리바게트 강남역점',
       address: '서울특별시 강남구 강남대로 396',
       closingTime: '21:00',
@@ -52,6 +61,7 @@ class StoreService extends ChangeNotifier {
       ],
     ),
     Store(
+      id: 'store2',
       name: '한양 베이커리',
       address: '서울시 성동구 왕십리로 220 HIT 1층',
       closingTime: '20:00',

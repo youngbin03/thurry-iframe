@@ -1,6 +1,7 @@
 import 'package:Thurry/features/customer/models/product.dart';
 
 class Store {
+  final String id;
   final String name;
   final String address;
   final String closingTime;
@@ -10,6 +11,7 @@ class Store {
   final List<Product> products;
 
   const Store({
+    this.id = '',
     required this.name,
     required this.address,
     required this.closingTime,

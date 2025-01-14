@@ -117,13 +117,23 @@ class CartService with ChangeNotifier {
       if (quantity <= currentStock + existingItem.count) {
         update(
           existingItemIndex,
-          CartItem(product: product, count: quantity, isSelected: true),
+          CartItem(
+            product: product,
+            count: quantity,
+            isSelected: true,
+            store: _storeService.currentStore ?? _storeService.stores.first,
+          ),
         );
       }
     } else {
       if (quantity <= currentStock) {
         add(
-          CartItem(product: product, count: quantity, isSelected: true),
+          CartItem(
+            product: product,
+            count: quantity,
+            isSelected: true,
+            store: _storeService.currentStore ?? _storeService.stores.first,
+          ),
         );
       }
     }
@@ -145,6 +155,7 @@ class CartService with ChangeNotifier {
               ),
           count: 0,
           isSelected: true,
+          store: _storeService.currentStore ?? _storeService.stores.first,
         );
       },
     );
