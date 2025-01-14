@@ -1,4 +1,5 @@
 import 'package:Thurry/features/auth/views/customer_register_view.dart';
+import 'package:Thurry/features/auth/views/manager_register_view.dart';
 import 'package:Thurry/features/auth/views/register_view.dart';
 import 'package:Thurry/features/customer/views/customer_main_view.dart';
 import 'package:Thurry/features/manager/views/manager_main_view.dart';
@@ -48,12 +49,22 @@ class _CheckRoleViewState extends State<CheckRoleView> {
   }
 
   Future<void> _handleRoleSubmit() async {
+    final user = FirebaseAuth.instance.currentUser;
+    if (user == null) {
+      // 사용자가 로그인되어 있지 않은 경우 처리
+      print("로그인된 사용자가 없습니다.");
+      return;
+    }
+
     if (selectedRole == 'manager') {
       _updateUserRole('manager');
       Navigator.push(
         context,
         MaterialPageRoute(
-          builder: (context) => ManagerMainView(),
+          builder: (context) => ManagerRegisterView(
+            loginType: widget.loginType,
+            user: user,
+          ),
         ),
       );
     } else {
@@ -63,7 +74,7 @@ class _CheckRoleViewState extends State<CheckRoleView> {
         MaterialPageRoute(
           builder: (context) => CustomerRegisterView(
             loginType: widget.loginType,
-            user: FirebaseAuth.instance.currentUser!,
+            user: user,
           ),
         ),
       );

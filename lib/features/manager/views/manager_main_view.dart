@@ -18,7 +18,7 @@ class _ManagerMainViewState extends State<ManagerMainView> {
   int _selectedIndex = 0;
 
   final List<Widget> _screens = [
-    const StoreManagementView(),
+    StoreManagerView(storeName: '한양 베이커리'),
     const ManagerReceiptView(),
     const DiscountManagementView(),
   ];

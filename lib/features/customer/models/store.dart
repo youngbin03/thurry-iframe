@@ -9,7 +9,7 @@ class Store {
   final String walkingTime;
   final List<String> menuImages;
   final List<Product> products;
-
+  final String openingTime;
   const Store({
     this.id = '',
     required this.name,
@@ -19,5 +19,6 @@ class Store {
     required this.walkingTime,
     required this.menuImages,
     required this.products,
+    required this.openingTime,
   });
 }

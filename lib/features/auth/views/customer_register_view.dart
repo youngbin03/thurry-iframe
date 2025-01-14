@@ -131,6 +131,13 @@ class _CustomerRegisterViewState extends State<CustomerRegisterView> {
     return null;
   }
 
+  // 회이머 표시 식을 위한 헬퍼 메서드 추가
+  String _formatTimeLeft() {
+    final minutes = (_timeLeft / 60).floor();
+    final seconds = _timeLeft % 60;
+    return '${minutes.toString().padLeft(2, '0')}:${seconds.toString().padLeft(2, '0')}';
+  }
+
   // 회원가입 처리 함수 수정
   Future<void> _handleRegistration() async {
     if (_formKey.currentState!.validate()) {
@@ -140,7 +147,7 @@ class _CustomerRegisterViewState extends State<CustomerRegisterView> {
             Provider.of<FirebaseAuthService>(context, listen: false);
         await firebaseAuth.updateUserProfile(_nameController.text);
 
-        // 전화번호 ��식 정리 (하이픈 제거)
+        // 전화번호 정리 (하이픈 제거)
         final cleanPhoneNumber =
             _phoneController.text.replaceAll(RegExp(r'[^0-9]'), '');
 
@@ -249,7 +256,6 @@ class _CustomerRegisterViewState extends State<CustomerRegisterView> {
 
                   // 전화번호 입력 필드
                   Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Expanded(
                         flex: 7,
@@ -268,34 +274,56 @@ class _CustomerRegisterViewState extends State<CustomerRegisterView> {
                       if (_isVerificationCodeSent) ...[
                         SizedBox(width: 12),
                         Expanded(
-                          flex: 3,
-                          child: Padding(
-                            padding: EdgeInsets.only(top: 16),
-                            child: TextButton(
-                              onPressed: !_isRequestingVerification
-                                  ? _handleVerificationRequest
-                                  : null,
-                              style: TextButton.styleFrom(
-                                minimumSize: Size.zero,
-                                padding: EdgeInsets.symmetric(
-                                    horizontal: 6, vertical: 12),
-                                shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(8),
-                                  side: BorderSide(
-                                    color: color.primary,
-                                    width: 1.5,
+                          flex: 4,
+                          child: Column(
+                            children: [
+                              SizedBox(height: 8),
+                              Container(
+                                height: 48,
+                                child: ElevatedButton(
+                                  onPressed: !_isRequestingVerification &&
+                                          _timeLeft == 0
+                                      ? _handleVerificationRequest
+                                      : null,
+                                  style: ElevatedButton.styleFrom(
+                                    padding: EdgeInsets.symmetric(
+                                        horizontal: 16, vertical: 4),
+                                    backgroundColor: Colors.transparent,
+                                    disabledBackgroundColor: color.background,
+                                    elevation: 0,
+                                    shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(8),
+                                      side: BorderSide(
+                                        color: _timeLeft > 0
+                                            ? color.primary
+                                            : color.secondary,
+                                        width: 1.5,
+                                      ),
+                                    ),
+                                  ),
+                                  child: Column(
+                                    mainAxisAlignment: MainAxisAlignment.center,
+                                    children: [
+                                      Text(
+                                        '인증번호 재발송',
+                                        style: typo.body2.copyWith(
+                                          color: _timeLeft > 0
+                                              ? color.primary
+                                              : color.secondary,
+                                        ),
+                                      ),
+                                      if (_timeLeft > 0)
+                                        Text(
+                                          _formatTimeLeft(),
+                                          style: typo.body1.copyWith(
+                                            color: color.primary,
+                                          ),
+                                        ),
+                                    ],
                                   ),
                                 ),
                               ),
-                              child: Text(
-                                '인증번호 재발송',
-                                style: typo.body1.copyWith(
-                                  color: !_isRequestingVerification
-                                      ? color.primary
-                                      : color.onHintContainer,
-                                ),
-                              ),
-                            ),
+                            ],
                           ),
                         ),
                       ],
