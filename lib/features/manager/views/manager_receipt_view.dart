@@ -7,8 +7,10 @@ import '../../../services/theme_service.dart';
 import 'package:intl/intl.dart';
 import '../../../services/manager_reservation_service.dart';
 import 'package:intl/intl.dart';
+import 'package:collection/collection.dart';
+import '../../../widgets/reservation_card.dart';
 
-class ManagerReceiptView extends StatelessWidget {
+class ManagerReceiptView extends StatefulWidget {
   final String storeId;
 
   const ManagerReceiptView({
@@ -17,355 +19,387 @@ class ManagerReceiptView extends StatelessWidget {
   }) : super(key: key);
 
   @override
+  State<ManagerReceiptView> createState() => _ManagerReceiptViewState();
+}
+
+class _ManagerReceiptViewState extends State<ManagerReceiptView>
+    with SingleTickerProviderStateMixin {
+  late TabController _tabController;
+
+  @override
+  void initState() {
+    super.initState();
+    _tabController = TabController(length: 2, vsync: this);
+  }
+
+  @override
+  void dispose() {
+    _tabController.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
     final theme = context.watch<ThemeService>().theme;
     final managerReservationService =
         context.watch<ManagerReservationService>();
 
-    print('현재 매장 ID: $storeId');
-
     return Scaffold(
-      body: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.all(16.0),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text('오늘의 예약', style: theme.typo.headline2),
+      appBar: AppBar(
+        title: Text('예약 관리', style: theme.typo.headline2),
+        bottom: TabBar(
+          controller: _tabController,
+          labelStyle: theme.typo.subtitle1,
+          unselectedLabelStyle: theme.typo.subtitle1,
+          labelColor: theme.color.primary,
+          unselectedLabelColor: theme.color.hint,
+          indicatorColor: theme.color.primary,
+          indicatorWeight: 1.5,
+          indicatorSize: TabBarIndicatorSize.tab,
+          dividerColor: theme.color.hint.withOpacity(0.1),
+          tabs: const [
+            Tab(text: '대기중'),
+            Tab(text: '수락됨'),
+          ],
+        ),
+      ),
+      body: TabBarView(
+        controller: _tabController,
+        children: [
+          ReservationListTab(
+            storeId: widget.storeId,
+            status: 'pending',
+          ),
+          ReservationListTab(
+            storeId: widget.storeId,
+            status: 'ready',
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class ReservationListTab extends StatefulWidget {
+  final String storeId;
+  final String status;
+
+  const ReservationListTab({
+    Key? key,
+    required this.storeId,
+    required this.status,
+  }) : super(key: key);
+
+  @override
+  State<ReservationListTab> createState() => _ReservationListTabState();
+}
+
+class _ReservationListTabState extends State<ReservationListTab>
+    with AutomaticKeepAliveClientMixin {
+  String _sortBy = 'time';
+  DateTime? _selectedDate;
+
+  void _sortReservations(List<Reservation> reservations) {
+    switch (_sortBy) {
+      case 'time':
+        reservations.sort((a, b) => a.pickupTime.compareTo(b.pickupTime));
+        break;
+      case 'price_high':
+        reservations.sort((a, b) => b.totalAmount.compareTo(a.totalAmount));
+        break;
+      case 'price_low':
+        reservations.sort((a, b) => a.totalAmount.compareTo(b.totalAmount));
+        break;
+      case 'quantity_high':
+        reservations.sort((a, b) {
+          int aTotal = a.items.fold(0, (sum, item) => sum + item.quantity);
+          int bTotal = b.items.fold(0, (sum, item) => sum + item.quantity);
+          return bTotal.compareTo(aTotal);
+        });
+        break;
+      case 'quantity_low':
+        reservations.sort((a, b) {
+          int aTotal = a.items.fold(0, (sum, item) => sum + item.quantity);
+          int bTotal = b.items.fold(0, (sum, item) => sum + item.quantity);
+          return aTotal.compareTo(bTotal);
+        });
+        break;
+    }
+  }
+
+  Future<void> _selectDate(BuildContext context, AppTheme theme) async {
+    final DateTime? picked = await showDatePicker(
+      context: context,
+      initialDate: _selectedDate ?? DateTime.now(),
+      firstDate: DateTime(2024),
+      lastDate: DateTime.now(),
+      locale: const Locale('ko', 'KR'),
+      builder: (context, child) {
+        return Theme(
+          data: Theme.of(context).copyWith(
+            colorScheme: ColorScheme.light(
+              primary: theme.color.primary,
+              onPrimary: theme.color.onPrimary,
+              surface: theme.color.surface,
+              onSurface: theme.color.text,
+            ),
+          ),
+          child: child!,
+        );
+      },
+    );
+
+    if (picked != null && picked != _selectedDate) {
+      setState(() {
+        _selectedDate = picked;
+      });
+    }
+  }
+
+  @override
+  bool get wantKeepAlive => true;
+
+  Map<String, List<Reservation>> _groupReservationsByDate(
+      List<Reservation> reservations) {
+    return groupBy(reservations, (Reservation r) {
+      return DateFormat('yyyy년 MM월 dd일').format(r.pickupTime);
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    super.build(context);
+    final theme = context.watch<ThemeService>().theme;
+    final managerReservationService =
+        context.watch<ManagerReservationService>();
+
+    return SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.all(16.0),
+        child: Column(
+          children: [
+            if (widget.status == 'ready') ...[
+              Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      onPressed: () => _selectDate(context, theme),
+                      icon: Icon(
+                        Icons.calendar_today,
+                        color: theme.color.primary,
+                        size: 20,
+                      ),
+                      label: Text(
+                        _selectedDate == null
+                            ? '날짜 선택'
+                            : DateFormat('yyyy년 MM월 dd일')
+                                .format(_selectedDate!),
+                        style: theme.typo.body1.copyWith(
+                          color: theme.color.primary,
+                        ),
+                      ),
+                      style: OutlinedButton.styleFrom(
+                        padding: const EdgeInsets.symmetric(vertical: 12),
+                        side: BorderSide(color: theme.color.primary),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                      ),
+                    ),
+                  ),
+                  if (_selectedDate != null) ...[
+                    const SizedBox(width: 8),
+                    IconButton(
+                      onPressed: () => setState(() => _selectedDate = null),
+                      icon: Icon(
+                        Icons.close,
+                        color: theme.color.subtext,
+                      ),
+                      tooltip: '날짜 선택 초기화',
+                    ),
+                  ],
+                ],
+              ),
               const SizedBox(height: 16),
-              Expanded(
-                child: StreamBuilder<List<Reservation>>(
-                  stream:
-                      managerReservationService.getStoreReservations(storeId),
-                  builder: (context, snapshot) {
-                    print('스냅샷 상태: ${snapshot.connectionState}');
-                    print('스냅샷 데이터: ${snapshot.data}');
-                    print('스냅샷 에러: ${snapshot.error}');
+            ],
+            if (widget.status == 'pending') ...[
+              SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: Row(
+                  children: [
+                    _SortButton(
+                      label: '예약시간순',
+                      isSelected: _sortBy == 'time',
+                      onTap: () => setState(() => _sortBy = 'time'),
+                      theme: theme,
+                    ),
+                    const SizedBox(width: 8),
+                    _SortButton(
+                      label: '가격 높은순',
+                      isSelected: _sortBy == 'price_high',
+                      onTap: () => setState(() => _sortBy = 'price_high'),
+                      theme: theme,
+                    ),
+                    const SizedBox(width: 8),
+                    _SortButton(
+                      label: '수량 많은순',
+                      isSelected: _sortBy == 'quantity_high',
+                      onTap: () => setState(() => _sortBy = 'quantity_high'),
+                      theme: theme,
+                    ),
+                    const SizedBox(width: 8),
+                    _SortButton(
+                      label: '수량 적은순',
+                      isSelected: _sortBy == 'quantity_low',
+                      onTap: () => setState(() => _sortBy = 'quantity_low'),
+                      theme: theme,
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 16),
+            ],
+            Expanded(
+              child: StreamBuilder<List<Reservation>>(
+                stream: managerReservationService.getStoreReservationsByStatus(
+                  widget.storeId,
+                  widget.status,
+                ),
+                builder: (context, snapshot) {
+                  if (snapshot.connectionState == ConnectionState.waiting) {
+                    return const Center(child: CircularProgressIndicator());
+                  }
 
-                    if (snapshot.connectionState == ConnectionState.waiting) {
-                      return const Center(child: CircularProgressIndicator());
-                    }
+                  if (snapshot.hasError) {
+                    return Center(child: Text('에러가 발생했습니다: ${snapshot.error}'));
+                  }
 
-                    if (snapshot.hasError) {
-                      return Center(
-                          child: Text('에러가 발생했습니다: ${snapshot.error}'));
-                    }
+                  final reservations = snapshot.data ?? [];
+                  _sortReservations(reservations);
 
-                    final reservations = snapshot.data ?? [];
-                    print('예약 목록 길이: ${reservations.length}');
+                  final filteredReservations = _selectedDate == null
+                      ? reservations
+                      : reservations.where((r) {
+                          final reservationDate =
+                              DateFormat('yyyy-MM-dd').format(r.pickupTime);
+                          final selectedDate =
+                              DateFormat('yyyy-MM-dd').format(_selectedDate!);
+                          return reservationDate == selectedDate;
+                        }).toList();
 
-                    if (reservations.isEmpty) {
-                      return const Center(child: Text('예약이 없습니다.'));
-                    }
+                  if (filteredReservations.isEmpty) {
+                    return Center(
+                      child: Text(
+                        _selectedDate == null
+                            ? '수락된 예약이 없습니다.'
+                            : '${DateFormat('yyyy년 MM월 dd일').format(_selectedDate!)}에\n수락된 예약이 없습니다.',
+                        textAlign: TextAlign.center,
+                        style: theme.typo.body1,
+                      ),
+                    );
+                  }
+
+                  if (widget.status == 'ready') {
+                    final groupedReservations =
+                        _groupReservationsByDate(filteredReservations);
+                    final sortedDates = groupedReservations.keys.toList()
+                      ..sort((a, b) => DateFormat('yyyy년 MM월 dd일')
+                          .parse(b)
+                          .compareTo(DateFormat('yyyy년 MM월 dd일').parse(a)));
 
                     return ListView.builder(
-                      itemCount: reservations.length,
+                      itemCount: sortedDates.length,
                       itemBuilder: (context, index) {
-                        final reservation = reservations[index];
-                        return Card(
-                          elevation: 0,
-                          margin: const EdgeInsets.symmetric(
-                              vertical: 12, horizontal: 4),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(16),
-                            side: BorderSide(
-                              color: theme.color.secondary.withOpacity(0.3),
-                              width: 1,
+                        final date = sortedDates[index];
+                        final dateReservations = groupedReservations[date]!;
+
+                        return Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Padding(
+                              padding: const EdgeInsets.symmetric(vertical: 8),
+                              child: Text(
+                                date,
+                                style: theme.typo.headline4.copyWith(
+                                  color: theme.color.primary,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
                             ),
-                          ),
-                          child: Padding(
-                            padding: const EdgeInsets.all(20),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Row(
-                                  mainAxisAlignment:
-                                      MainAxisAlignment.spaceBetween,
-                                  children: [
-                                    Text(
-                                      '예약번호: ${reservation.reservationNum}',
-                                      style: theme.typo.headline4,
-                                    ),
-                                    Container(
-                                      padding: const EdgeInsets.symmetric(
-                                          horizontal: 12, vertical: 6),
-                                      decoration: BoxDecoration(
-                                        color: theme.color.primary
-                                            .withOpacity(0.1),
-                                        borderRadius: BorderRadius.circular(8),
-                                      ),
-                                      child: Row(
-                                        mainAxisSize: MainAxisSize.min,
-                                        children: [
-                                          Icon(
-                                            Icons.access_time,
-                                            size: 16,
-                                            color: theme.color.primary,
-                                          ),
-                                          const SizedBox(width: 4),
-                                          Text(
-                                            DateFormat('HH:mm')
-                                                .format(reservation.pickupTime),
-                                            style: theme.typo.body1.copyWith(
-                                              color: theme.color.primary,
-                                              fontWeight: FontWeight.bold,
-                                            ),
-                                          ),
-                                        ],
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                                const SizedBox(height: 20),
-                                Container(
-                                  padding: const EdgeInsets.all(16),
-                                  decoration: BoxDecoration(
-                                    color: Colors.white,
-                                    border: Border.all(
-                                      color: theme.color.hint.withOpacity(0.2),
-                                    ),
-                                    borderRadius: BorderRadius.circular(12),
-                                  ),
-                                  child: Column(
-                                    children: [
-                                      ...reservation.items.map((item) =>
-                                          Padding(
-                                            padding: const EdgeInsets.symmetric(
-                                                vertical: 8),
-                                            child: Row(
-                                              children: [
-                                                ClipRRect(
-                                                  borderRadius:
-                                                      BorderRadius.circular(10),
-                                                  child: Image.network(
-                                                    item.imageUrl,
-                                                    width: 70,
-                                                    height: 70,
-                                                    fit: BoxFit.cover,
-                                                  ),
-                                                ),
-                                                const SizedBox(width: 16),
-                                                Expanded(
-                                                  child: Column(
-                                                    crossAxisAlignment:
-                                                        CrossAxisAlignment
-                                                            .start,
-                                                    children: [
-                                                      const SizedBox(height: 8),
-                                                      Row(
-                                                        mainAxisAlignment:
-                                                            MainAxisAlignment
-                                                                .spaceBetween,
-                                                        children: [
-                                                          Expanded(
-                                                            child: Column(
-                                                              crossAxisAlignment:
-                                                                  CrossAxisAlignment
-                                                                      .start,
-                                                              children: [
-                                                                Text(
-                                                                  item.productName,
-                                                                  style: theme
-                                                                      .typo
-                                                                      .subtitle1
-                                                                      .copyWith(
-                                                                    fontWeight:
-                                                                        FontWeight
-                                                                            .bold,
-                                                                  ),
-                                                                ),
-                                                                const SizedBox(
-                                                                    height: 8),
-                                                                Text(
-                                                                  '${NumberFormat('#,###').format(item.price)}원',
-                                                                  style: theme
-                                                                      .typo
-                                                                      .body1
-                                                                      .copyWith(
-                                                                    color: theme
-                                                                        .color
-                                                                        .primary,
-                                                                    fontWeight:
-                                                                        FontWeight
-                                                                            .w600,
-                                                                  ),
-                                                                ),
-                                                              ],
-                                                            ),
-                                                          ),
-                                                          Container(
-                                                            padding:
-                                                                const EdgeInsets
-                                                                    .symmetric(
-                                                              horizontal: 12,
-                                                              vertical: 6,
-                                                            ),
-                                                            decoration:
-                                                                BoxDecoration(
-                                                              color: theme
-                                                                  .color.primary
-                                                                  .withOpacity(
-                                                                      0.1),
-                                                              borderRadius:
-                                                                  BorderRadius
-                                                                      .circular(
-                                                                          20),
-                                                            ),
-                                                            child: Text(
-                                                              '${item.quantity}개',
-                                                              style: theme.typo
-                                                                  .subtitle2
-                                                                  .copyWith(
-                                                                color: theme
-                                                                    .color
-                                                                    .primary,
-                                                                fontWeight:
-                                                                    FontWeight
-                                                                        .bold,
-                                                              ),
-                                                            ),
-                                                          ),
-                                                        ],
-                                                      ),
-                                                    ],
-                                                  ),
-                                                ),
-                                              ],
-                                            ),
-                                          )),
-                                    ],
-                                  ),
-                                ),
-                                const SizedBox(height: 20),
-                                Container(
-                                  padding: const EdgeInsets.all(16),
-                                  decoration: BoxDecoration(
-                                    border: Border.all(
-                                      color: theme.color.hint.withOpacity(0.3),
-                                    ),
-                                    borderRadius: BorderRadius.circular(12),
-                                  ),
-                                  child: Row(
-                                    mainAxisAlignment:
-                                        MainAxisAlignment.spaceBetween,
-                                    children: [
-                                      Text(
-                                        '총 결제금액',
-                                        style: theme.typo.body1,
-                                      ),
-                                      Text(
-                                        '${NumberFormat('#,###').format(reservation.totalAmount)}원',
-                                        style: theme.typo.headline4.copyWith(
-                                          color: theme.color.primary,
-                                          fontWeight: FontWeight.bold,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                                const SizedBox(height: 20),
-                                Row(
-                                  children: [
-                                    Expanded(
-                                      child: OutlinedButton(
-                                        onPressed: () async {
-                                          try {
-                                            await managerReservationService
-                                                .updateReservationStatus(
-                                              reservation.id,
-                                              'rejected',
-                                            );
-                                            if (context.mounted) {
-                                              ScaffoldMessenger.of(context)
-                                                  .showSnackBar(
-                                                const SnackBar(
-                                                    content:
-                                                        Text('예약이 거절되었습니다.')),
-                                              );
-                                            }
-                                          } catch (e) {
-                                            if (context.mounted) {
-                                              ScaffoldMessenger.of(context)
-                                                  .showSnackBar(
-                                                SnackBar(
-                                                    content:
-                                                        Text('오류가 발생했습니다: $e')),
-                                              );
-                                            }
-                                          }
-                                        },
-                                        style: OutlinedButton.styleFrom(
-                                          foregroundColor: theme.color.primary,
-                                          side: BorderSide(
-                                              color: theme.color.primary),
-                                          padding: const EdgeInsets.symmetric(
-                                              vertical: 14),
-                                        ),
-                                        child: Text(
-                                          '거절',
-                                          style: theme.typo.subtitle1.copyWith(
-                                            color: theme.color.primary,
-                                          ),
-                                        ),
-                                      ),
-                                    ),
-                                    const SizedBox(width: 12),
-                                    Expanded(
-                                      child: ElevatedButton(
-                                        onPressed: () async {
-                                          try {
-                                            await managerReservationService
-                                                .updateReservationStatus(
-                                              reservation.id,
-                                              'ready',
-                                            );
-                                            if (context.mounted) {
-                                              ScaffoldMessenger.of(context)
-                                                  .showSnackBar(
-                                                const SnackBar(
-                                                    content:
-                                                        Text('예약이 수락되었습니다.')),
-                                              );
-                                            }
-                                          } catch (e) {
-                                            if (context.mounted) {
-                                              ScaffoldMessenger.of(context)
-                                                  .showSnackBar(
-                                                SnackBar(
-                                                    content:
-                                                        Text('오류가 발생했습니다: $e')),
-                                              );
-                                            }
-                                          }
-                                        },
-                                        style: ElevatedButton.styleFrom(
-                                          backgroundColor: theme.color.primary,
-                                          elevation: 0,
-                                          foregroundColor:
-                                              theme.color.onPrimary,
-                                          padding: const EdgeInsets.symmetric(
-                                              vertical: 14),
-                                        ),
-                                        child: Text(
-                                          '수락',
-                                          style: theme.typo.subtitle1.copyWith(
-                                            color: theme.color.onPrimary,
-                                          ),
-                                        ),
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ],
-                            ),
-                          ),
+                            ...dateReservations
+                                .map((reservation) => ReservationCard(
+                                      reservation: reservation,
+                                      status: widget.status,
+                                      theme: theme,
+                                      managerReservationService:
+                                          managerReservationService,
+                                      parentContext: context,
+                                    )),
+                          ],
                         );
                       },
                     );
-                  },
-                ),
+                  }
+
+                  return ListView.builder(
+                    itemCount: filteredReservations.length,
+                    itemBuilder: (context, index) {
+                      final reservation = filteredReservations[index];
+                      return ReservationCard(
+                        reservation: reservation,
+                        status: widget.status,
+                        theme: theme,
+                        managerReservationService: managerReservationService,
+                        parentContext: context,
+                      );
+                    },
+                  );
+                },
               ),
-            ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _SortButton extends StatelessWidget {
+  final String label;
+  final bool isSelected;
+  final VoidCallback onTap;
+  final AppTheme theme;
+
+  const _SortButton({
+    required this.label,
+    required this.isSelected,
+    required this.onTap,
+    required this.theme,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(20),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+        decoration: BoxDecoration(
+          color: isSelected
+              ? theme.color.primary.withOpacity(0.1)
+              : Colors.transparent,
+          border: Border.all(
+            color: isSelected
+                ? theme.color.primary
+                : theme.color.subtext.withOpacity(0.3),
+          ),
+          borderRadius: BorderRadius.circular(20),
+        ),
+        child: Text(
+          label,
+          style: theme.typo.body1.copyWith(
+            color: isSelected ? theme.color.primary : theme.color.subtext,
+            fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
           ),
         ),
       ),

@@ -9,6 +9,7 @@ import 'package:flutter/material.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:provider/provider.dart';
 import 'package:kakao_flutter_sdk_user/kakao_flutter_sdk_user.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 
 import 'core/services/firebase_auth_service.dart';
 import 'features/auth/views/login_view.dart';
@@ -98,6 +99,14 @@ class MyApp extends StatelessWidget {
             title: '마감할인 앱',
             // ThemeService의 themeData 사용
             theme: context.watch<ThemeService>().themeData,
+            localizationsDelegates: [
+              GlobalMaterialLocalizations.delegate,
+              GlobalWidgetsLocalizations.delegate,
+              GlobalCupertinoLocalizations.delegate,
+            ],
+            supportedLocales: const [
+              Locale('ko', 'KR'),
+            ],
             initialRoute: loggedIn
                 ? (userRole == 'manager' ? '/manager_main' : '/customer_main')
                 : '/login',

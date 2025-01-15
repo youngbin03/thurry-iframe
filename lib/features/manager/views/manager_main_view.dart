@@ -19,12 +19,12 @@ class ManagerMainView extends StatefulWidget {
 
 class _ManagerMainViewState extends State<ManagerMainView> {
   int _selectedIndex = 0;
-  late String storeId;
+  String storeId = '';
+  bool _isLoading = true;
 
   @override
   void initState() {
     super.initState();
-    // Firebase에서 현재 로그인한 매니저의 매장 ID 가져오기
     _initializeStoreId();
   }
 
@@ -40,7 +40,8 @@ class _ManagerMainViewState extends State<ManagerMainView> {
       if (snapshot.exists) {
         final userData = snapshot.value as Map<dynamic, dynamic>;
         setState(() {
-          storeId = userData['storeId'] as String; // 실제 매장 ID 설정
+          storeId = userData['storeId'] as String;
+          _isLoading = false;
         });
       }
     }
@@ -48,13 +49,22 @@ class _ManagerMainViewState extends State<ManagerMainView> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = context.watch<ThemeService>().theme;
+    if (_isLoading) {
+      return Container(
+        color: Colors.black.withOpacity(0.3),
+        child: const Center(
+          child: CircularProgressIndicator(),
+        ),
+      );
+    }
 
     final List<Widget> screens = [
       StoreManagerView(storeName: '한양 베이커리'),
       ManagerReceiptView(storeId: storeId),
       const DiscountManagerView(),
     ];
+
+    final theme = context.watch<ThemeService>().theme;
 
     return Scaffold(
       body: IndexedStack(

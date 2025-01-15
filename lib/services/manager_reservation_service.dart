@@ -2,10 +2,12 @@ import 'package:firebase_database/firebase_database.dart';
 import 'package:flutter/material.dart';
 import '../features/customer/models/reservation.dart';
 import '../core/services/firebase_auth_service.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
 
 class ManagerReservationService extends ChangeNotifier {
   final DatabaseReference _database = FirebaseDatabase.instance.ref();
   final FirebaseAuthService _authService;
+  final FirebaseFirestore _db = FirebaseFirestore.instance;
 
   ManagerReservationService(this._authService);
 
@@ -90,5 +92,59 @@ class ManagerReservationService extends ChangeNotifier {
       print('예약 취소 실패: $e');
       throw Exception('예약 취소에 실패했습니다.');
     }
+  }
+
+  Stream<List<Reservation>> getStoreReservationsByStatus(
+      String storeId, String status) {
+    return _database
+        .child('reservations')
+        .orderByChild('storeId')
+        .equalTo(storeId)
+        .onValue
+        .map((event) {
+      if (event.snapshot.value == null) return [];
+
+      try {
+        final Map<String, dynamic> rawData =
+            Map<String, dynamic>.from(event.snapshot.value as Map);
+        final List<Reservation> reservations = [];
+
+        rawData.forEach((key, value) {
+          if (value['status'] == status) {
+            try {
+              final Map<String, dynamic> reservationMap = {
+                'id': key,
+                'createdAt': value['createdAt'],
+                'items': List<Map<String, dynamic>>.from(
+                  (value['items'] as List).map((item) => {
+                        'imageUrl': item['imageUrl'],
+                        'price': item['price'],
+                        'productName': item['productName'],
+                        'quantity': item['quantity'],
+                      }),
+                ),
+                'paymentMethod': value['paymentMethod'],
+                'pickupTime': value['pickupTime'],
+                'reservationNum': value['reservationNum'],
+                'status': value['status'],
+                'storeId': value['storeId'],
+                'storeName': value['storeName'],
+                'totalAmount': value['totalAmount'],
+                'userId': value['userId'],
+              };
+
+              reservations.add(Reservation.fromJson(reservationMap));
+            } catch (e) {
+              print('개별 예약 변환 에러: $e');
+            }
+          }
+        });
+
+        return reservations..sort((a, b) => b.createdAt.compareTo(a.createdAt));
+      } catch (e) {
+        print('데이터 변환 에러: $e');
+        return [];
+      }
+    });
   }
 }
