@@ -16,7 +16,7 @@
 
             <!-- "kakao${YOUR_NATIVE_APP_KEY}://oauth" 형식의 앱 실행 스킴 설정 -->
             <!-- 카카오 로그인 Redirect URI -->
-            <data android:scheme="kakao378b566f1b3108f667a1459fbee4d0f9" android:host="oauth"/>
+            <data android:scheme="kakao55222ace9e1d39f1e42c974e33c9d7c3" android:host="oauth"/>
         </intent-filter>
     </activity>
         <activity
