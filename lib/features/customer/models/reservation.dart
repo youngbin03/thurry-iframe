@@ -9,6 +9,7 @@ class Reservation {
   final String status;
   final DateTime createdAt;
   final DateTime pickupTime;
+  final String reservationNum;
 
   const Reservation({
     this.id = '',
@@ -21,6 +22,7 @@ class Reservation {
     this.status = 'pending',
     required this.createdAt,
     required this.pickupTime,
+    required this.reservationNum,
   });
 
   factory Reservation.fromJson(Map<String, dynamic> json) {
@@ -37,6 +39,7 @@ class Reservation {
       status: json['status'] as String,
       createdAt: DateTime.parse(json['createdAt'] as String),
       pickupTime: DateTime.parse(json['pickupTime'] as String),
+      reservationNum: json['reservationNum'] as String,
     );
   }
 
@@ -52,6 +55,7 @@ class Reservation {
       'status': status,
       'createdAt': createdAt.toIso8601String(),
       'pickupTime': pickupTime.toIso8601String(),
+      'reservationNum': reservationNum,
     };
   }
 }
@@ -60,11 +64,13 @@ class ReservationItem {
   final String productName;
   final int quantity;
   final int price;
+  final String imageUrl;
 
   const ReservationItem({
     required this.productName,
     required this.quantity,
     required this.price,
+    required this.imageUrl,
   });
 
   factory ReservationItem.fromJson(Map<String, dynamic> json) {
@@ -72,6 +78,7 @@ class ReservationItem {
       productName: json['productName'] as String,
       quantity: json['quantity'] as int,
       price: json['price'] as int,
+      imageUrl: json['imageUrl'] as String,
     );
   }
 
@@ -80,6 +87,7 @@ class ReservationItem {
       'productName': productName,
       'quantity': quantity,
       'price': price,
+      'imageUrl': imageUrl,
     };
   }
 }

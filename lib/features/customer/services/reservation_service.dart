@@ -10,6 +10,34 @@ class ReservationService {
 
   ReservationService(this._authService);
 
+  // 매장별 마지막 예약번호를 가져오는 함수
+  Future<int> _getLastReservationNumber(String storeId) async {
+    try {
+      final snapshot = await _database
+          .child('reservations')
+          .orderByChild('storeId')
+          .equalTo(storeId)
+          .get();
+
+      if (!snapshot.exists) return 0;
+
+      final reservations = snapshot.value as Map<dynamic, dynamic>;
+      int maxNumber = 0;
+
+      reservations.forEach((_, value) {
+        final reservation = value as Map<dynamic, dynamic>;
+        final numStr = reservation['reservationNum']?.toString() ?? '0';
+        final num = int.tryParse(numStr) ?? 0;
+        if (num > maxNumber) maxNumber = num;
+      });
+
+      return maxNumber;
+    } catch (e) {
+      print('마지막 예약번호 조회 실패: $e');
+      return 0;
+    }
+  }
+
   Future<void> createReservations({
     required List<CartItem> items,
     required String paymentMethod,
@@ -17,13 +45,18 @@ class ReservationService {
     final userId = _authService.getCurrentUserUid();
     if (userId == null) throw Exception('사용자가 로그인되어 있지 않습니다.');
 
-    // 매장별로 아이템 그룹화
     final itemsByStore = _groupItemsByStore(items);
 
-    // 각 매장별로 예약 생성
     for (final entry in itemsByStore.entries) {
       final store = entry.key;
       final storeItems = entry.value;
+
+      // 해당 매장의 마지막 예약번호 조회
+      final lastNumber = await _getLastReservationNumber(store.id);
+      final newNumber = lastNumber + 1;
+
+      // 3자리 형식으로 변환 (1 -> '001')
+      final reservationNum = newNumber.toString().padLeft(3, '0');
 
       final storeTotal = storeItems.fold(
         0,
@@ -31,7 +64,7 @@ class ReservationService {
       );
 
       final now = DateTime.now();
-      final pickupTime = now.add(const Duration(minutes: 30)); // 30분 후 픽업
+      final pickupTime = now.add(const Duration(minutes: 30));
 
       final newReservationRef = _database.child('reservations').push();
       await newReservationRef.set({
@@ -43,6 +76,7 @@ class ReservationService {
                   'productName': item.product.name,
                   'quantity': item.count,
                   'price': item.product.discountedPrice,
+                  'imageUrl': item.product.imageUrl,
                 })
             .toList(),
         'totalAmount': storeTotal,
@@ -50,6 +84,7 @@ class ReservationService {
         'status': 'pending',
         'createdAt': now.toIso8601String(),
         'pickupTime': pickupTime.toIso8601String(),
+        'reservationNum': reservationNum,
       });
     }
   }
@@ -84,29 +119,30 @@ class ReservationService {
       return data.entries.map((entry) {
         final reservation = entry.value as Map<dynamic, dynamic>;
         return Reservation(
-          id: entry.key.toString(),
-          userId: reservation['userId']?.toString() ?? '',
-          storeName: reservation['storeName']?.toString() ?? '',
-          storeId: reservation['storeId']?.toString() ?? '',
-          items: ((reservation['items'] ?? []) as List)
-              .map((item) => ReservationItem(
-                    productName: item['productName']?.toString() ?? '',
-                    quantity: (item['quantity'] as num?)?.toInt() ?? 0,
-                    price: (item['price'] as num?)?.toInt() ?? 0,
-                  ))
-              .toList(),
-          totalAmount: (reservation['totalAmount'] as num?)?.toInt() ?? 0,
-          paymentMethod: reservation['paymentMethod']?.toString() ?? 'card',
-          status: reservation['status']?.toString() ?? 'pending',
-          createdAt:
-              DateTime.tryParse(reservation['createdAt']?.toString() ?? '') ??
-                  DateTime.now(),
-          pickupTime:
-              DateTime.tryParse(reservation['pickupTime']?.toString() ?? '') ??
-                  DateTime.now(),
+          id: entry.key,
+          userId: reservation['userId'] ?? '',
+          storeName: reservation['storeName'] ?? '',
+          storeId: reservation['storeId'] ?? '',
+          items: ((reservation['items'] ?? []) as List).map((item) {
+            final itemMap = item as Map<dynamic, dynamic>;
+            return ReservationItem(
+              productName: itemMap['productName'] ?? '',
+              quantity: itemMap['quantity'] ?? 0,
+              price: itemMap['price'] ?? 0,
+              imageUrl: itemMap['imageUrl'] ?? '',
+            );
+          }).toList(),
+          totalAmount: reservation['totalAmount'] ?? 0,
+          paymentMethod: reservation['paymentMethod'] ?? 'card',
+          status: reservation['status'] ?? 'pending',
+          createdAt: DateTime.tryParse(reservation['createdAt'] ?? '') ??
+              DateTime.now(),
+          pickupTime: DateTime.tryParse(reservation['pickupTime'] ?? '') ??
+              DateTime.now(),
+          reservationNum: reservation['reservationNum']?.toString() ?? '',
         );
       }).toList()
-        ..sort((a, b) => b.createdAt.compareTo(a.createdAt)); // 최신순 정렬
+        ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
     });
   }
 }
