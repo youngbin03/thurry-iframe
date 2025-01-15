@@ -1,5 +1,4 @@
 import 'dart:async';
-
 import 'package:Thurry/core/services/auth_service.dart';
 import 'package:Thurry/features/auth/views/check_role_view.dart';
 import 'package:Thurry/features/customer/views/customer_main_view.dart';
@@ -7,8 +6,8 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_svg/svg.dart';
-import 'package:fluttertoast/fluttertoast.dart';
 import 'package:provider/provider.dart';
+
 import '../../../services/theme_service.dart';
 import '../../../utils/phone_number_formatter.dart';
 import '../../../widgets/bottom_button.dart';
@@ -18,7 +17,7 @@ import 'package:firebase_database/firebase_database.dart';
 
 class CustomerRegisterView extends StatefulWidget {
   final String loginType;
-  final User user;
+  final User user; // 소셜 로그인으로 이미 생성된 User 객체
 
   const CustomerRegisterView({
     super.key,
@@ -32,19 +31,24 @@ class CustomerRegisterView extends StatefulWidget {
 
 class _CustomerRegisterViewState extends State<CustomerRegisterView> {
   final _formKey = GlobalKey<FormState>();
+
+  // 입력 컨트롤러
   final _nameController = TextEditingController();
   final _phoneController = TextEditingController();
   final _verificationCodeController = TextEditingController();
 
-  // 인증 관련 상태 변수 추가
-  bool _isPhoneVerified = false;
-  bool _isRequestingVerification = false;
+  // 인증 관련 상태
   bool _isVerificationCodeSent = false;
   String? _verificationError;
-  final AuthService _authService = AuthService();
   String _verificationId = '';
+  bool _isRequestingVerification = false;
+
+  // 타이머
   Timer? _timer;
   int _timeLeft = 180; // 3분
+
+  // AuthService
+  final AuthService _authService = AuthService();
 
   @override
   void initState() {
@@ -63,11 +67,11 @@ class _CustomerRegisterViewState extends State<CustomerRegisterView> {
     super.dispose();
   }
 
-  // 타이머 시작 메서드 추가
+  //==================== 타이머 관련 ====================
   void _startTimer() {
     _timer?.cancel();
     _timeLeft = 180;
-    _timer = Timer.periodic(Duration(seconds: 1), (timer) {
+    _timer = Timer.periodic(const Duration(seconds: 1), (timer) {
       if (_timeLeft > 0) {
         setState(() => _timeLeft--);
       } else {
@@ -77,46 +81,122 @@ class _CustomerRegisterViewState extends State<CustomerRegisterView> {
     });
   }
 
-  // 인증 요청 처리 함수 수정
+  String _formatTimeLeft() {
+    final minutes = (_timeLeft / 60).floor();
+    final seconds = _timeLeft % 60;
+    return '${minutes.toString().padLeft(2, '0')}:${seconds.toString().padLeft(2, '0')}';
+  }
+
+  //==================== (1) 인증번호 요청 ====================
   Future<void> _handleVerificationRequest() async {
+    if (_isRequestingVerification) return;
+
     setState(() {
-      _isVerificationCodeSent = true;
-      _verificationId = 'dummy-id';
-      _isPhoneVerified = false;
+      _isRequestingVerification = true;
       _verificationError = null;
+      _isVerificationCodeSent = false;
     });
-    _startTimer();
+
+    // 전화번호 정리
+    final rawNumber = _phoneController.text.replaceAll(RegExp(r'[^0-9]'), '');
+    if (rawNumber.length != 11 || !rawNumber.startsWith('010')) {
+      setState(() {
+        _verificationError = '올바른 휴대폰 번호를 입력해주세요';
+        _isRequestingVerification = false;
+      });
+      return;
+    }
+    final phoneNumber = '+82${rawNumber.substring(1)}';
+
+    try {
+      // 문자 전송
+      await _authService.verifyPhoneNumber(
+        phoneNumber,
+        (String verificationId, int? resendToken) {
+          // codeSent 콜백
+          setState(() {
+            _verificationId = verificationId;
+            _isVerificationCodeSent = true;
+            _isRequestingVerification = false;
+          });
+          _startTimer();
+        },
+        (String verificationId) {
+          // codeAutoRetrievalTimeout 콜백
+          setState(() {
+            _verificationId = verificationId;
+            _isRequestingVerification = false;
+          });
+        },
+      );
+    } catch (e) {
+      setState(() {
+        _verificationError = '인증번호 전송 중 오류: $e';
+        _isRequestingVerification = false;
+      });
+    }
   }
 
-  // 인증번호 검증 처리 수정
+  //==================== (2) 인증번호 검증 ====================
   Future<void> _verifyCode() async {
-    setState(() {
-      _isPhoneVerified = true;
-      _verificationError = null;
-    });
-    _timer?.cancel();
+    if (_verificationId.isEmpty) {
+      setState(() {
+        _verificationError = '인증 요청이 필요합니다.';
+      });
+      return;
+    }
+
+    final code = _verificationCodeController.text.trim();
+    if (code.length != 6) {
+      setState(() {
+        _verificationError = '인증번호 6자리를 입력해주세요.';
+      });
+      return;
+    }
+
+    try {
+      final success = await _authService.verifyCode(_verificationId, code);
+      if (success) {
+        // linkWithCredential 성공
+        _timer?.cancel();
+
+        // 1) Firebase Auth displayName 업데이트 (선택)
+        final firebaseAuthService =
+            Provider.of<FirebaseAuthService>(context, listen: false);
+        await firebaseAuthService.updateUserProfile(_nameController.text);
+
+        // 2) DB에 사용자 정보 저장 (Realtime Database)
+        final cleanPhoneNumber =
+            _phoneController.text.replaceAll(RegExp(r'[^0-9]'), '');
+        final database = FirebaseDatabase.instance;
+        final userRef = database.ref("users/${widget.user.uid}");
+
+        await userRef.update({
+          "name":
+              _nameController.text.isEmpty ? "닉네임 미입력" : _nameController.text,
+          "phoneNumber": cleanPhoneNumber,
+          "loginType": widget.loginType,
+          "updatedAt": DateTime.now().toIso8601String(),
+        });
+
+        // 3) 메인 화면으로 이동
+        Navigator.pushReplacement(
+          context,
+          MaterialPageRoute(builder: (context) => const CustomerMainView()),
+        );
+      } else {
+        setState(() {
+          _verificationError = '인증 실패. 이미 다른 계정에 연결된 번호일 수도 있습니다.';
+        });
+      }
+    } catch (e) {
+      setState(() {
+        _verificationError = '인증 과정에서 오류가 발생했습니다: $e';
+      });
+    }
   }
 
-  // Form 유효성 검사 수정
-  bool get _isFormValid {
-    if (!_formKey.currentState!.validate()) return false;
-    final phoneNumber = _phoneController.text.replaceAll(RegExp(r'[^0-9]'), '');
-    return _nameController.text.isNotEmpty &&
-        phoneNumber.length == 11 &&
-        (_isPhoneVerified || !_isVerificationCodeSent);
-  }
-
-  // 전화번호 유효성 검사 수정
-  bool get _isPhoneNumberValid {
-    final phoneNumber = _phoneController.text.replaceAll(RegExp(r'[^0-9]'), '');
-    final isValid = phoneNumber.length == 11 && phoneNumber.startsWith('010');
-    return isValid;
-  }
-
-  bool get _isVerificationCodeValid {
-    return _verificationCodeController.text.length == 6;
-  }
-
+  //==================== 유효성 검사 ====================
   String? _validatePhoneNumber(String? value) {
     if (value == null || value.isEmpty) {
       return '휴대폰 번호를 입력해주세요';
@@ -131,53 +211,13 @@ class _CustomerRegisterViewState extends State<CustomerRegisterView> {
     return null;
   }
 
-  // 회이머 표시 식을 위한 헬퍼 메서드 추가
-  String _formatTimeLeft() {
-    final minutes = (_timeLeft / 60).floor();
-    final seconds = _timeLeft % 60;
-    return '${minutes.toString().padLeft(2, '0')}:${seconds.toString().padLeft(2, '0')}';
+  bool get _isPhoneNumberValid {
+    final phoneNumber = _phoneController.text.replaceAll(RegExp(r'[^0-9]'), '');
+    return phoneNumber.length == 11 && phoneNumber.startsWith('010');
   }
 
-  // 회원가입 처리 함수 수정
-  Future<void> _handleRegistration() async {
-    if (_formKey.currentState!.validate()) {
-      try {
-        // Firebase Auth 사용자 이름 업데이트
-        final firebaseAuth =
-            Provider.of<FirebaseAuthService>(context, listen: false);
-        await firebaseAuth.updateUserProfile(_nameController.text);
-
-        // 전화번호 정리 (하이픈 제거)
-        final cleanPhoneNumber =
-            _phoneController.text.replaceAll(RegExp(r'[^0-9]'), '');
-
-        // Realtime Database에 사용자 정보 업데이트
-        final database = FirebaseDatabase.instance;
-        final userRef = database.ref("users/${widget.user.uid}");
-        await userRef.update({
-          "name": _nameController.text,
-          "phoneNumber": cleanPhoneNumber, // 하나의 일관된 형식으로 저장
-          "loginType": widget.loginType,
-          "updatedAt": DateTime.now().toIso8601String(),
-        });
-
-        // 디버깅 정보 출력
-        print('=== 사용자 등록 완료 ===');
-        print('Firebase Auth UID: ${widget.user.uid}');
-        print('이름: ${_nameController.text}');
-        print('전화번호: $cleanPhoneNumber');
-        print('로그인 타입: ${widget.loginType}');
-        print('=====================');
-
-        Navigator.pushReplacement(
-          context,
-          MaterialPageRoute(builder: (context) => const CustomerMainView()),
-        );
-      } catch (e) {
-        print('회원가입 에러: $e');
-        Fluttertoast.showToast(msg: '회원가입에 실패했습니다.');
-      }
-    }
+  bool get _isVerificationCodeValid {
+    return _verificationCodeController.text.length == 6;
   }
 
   @override
@@ -206,12 +246,10 @@ class _CustomerRegisterViewState extends State<CustomerRegisterView> {
             onPressed: () => Navigator.pushReplacement(
               context,
               PageRouteBuilder(
-                pageBuilder: (context, animation, secondaryAnimation) =>
-                    CheckRoleView(
-                  loginType: widget.loginType,
-                ),
+                pageBuilder: (ctx, animation, secondaryAnimation) =>
+                    CheckRoleView(loginType: widget.loginType),
                 transitionsBuilder:
-                    (context, animation, secondaryAnimation, child) {
+                    (ctx, animation, secondaryAnimation, child) {
                   const begin = Offset(-1.0, 0.0);
                   const end = Offset.zero;
                   const curve = Curves.easeInOut;
@@ -231,30 +269,30 @@ class _CustomerRegisterViewState extends State<CustomerRegisterView> {
         resizeToAvoidBottomInset: false,
         body: SafeArea(
           child: SingleChildScrollView(
-            padding: EdgeInsets.symmetric(horizontal: 24),
+            padding: const EdgeInsets.symmetric(horizontal: 24),
             child: Form(
               key: _formKey,
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  SizedBox(height: 32),
+                  const SizedBox(height: 32),
                   Text('회원정보를\n입력해주세요', style: typo.headline1),
-                  SizedBox(height: 16),
+                  const SizedBox(height: 16),
                   Text(
                     '이름대신 닉네임 사용도 가능해요! 😎',
                     style:
                         typo.headline4.copyWith(color: color.onHintContainer),
                   ),
-                  SizedBox(height: 48),
+                  const SizedBox(height: 48),
 
-                  // 이름 입력 필드
+                  // 이름(또는 닉네임) 입력
                   CustomTextField(
                     controller: _nameController,
-                    hintText: '이름',
+                    hintText: '이름(닉네임)',
                   ),
-                  SizedBox(height: 24),
+                  const SizedBox(height: 24),
 
-                  // 전화번호 입력 필드
+                  // 전화번호 입력
                   Row(
                     children: [
                       Expanded(
@@ -272,13 +310,13 @@ class _CustomerRegisterViewState extends State<CustomerRegisterView> {
                         ),
                       ),
                       if (_isVerificationCodeSent) ...[
-                        SizedBox(width: 12),
+                        const SizedBox(width: 12),
                         Expanded(
                           flex: 4,
                           child: Column(
                             children: [
-                              SizedBox(height: 8),
-                              Container(
+                              const SizedBox(height: 8),
+                              SizedBox(
                                 height: 48,
                                 child: ElevatedButton(
                                   onPressed: !_isRequestingVerification &&
@@ -286,7 +324,7 @@ class _CustomerRegisterViewState extends State<CustomerRegisterView> {
                                       ? _handleVerificationRequest
                                       : null,
                                   style: ElevatedButton.styleFrom(
-                                    padding: EdgeInsets.symmetric(
+                                    padding: const EdgeInsets.symmetric(
                                         horizontal: 16, vertical: 4),
                                     backgroundColor: Colors.transparent,
                                     disabledBackgroundColor: color.background,
@@ -329,10 +367,10 @@ class _CustomerRegisterViewState extends State<CustomerRegisterView> {
                       ],
                     ],
                   ),
-                  SizedBox(height: 24),
+                  const SizedBox(height: 24),
 
-                  // 인증번호 입력 필드
-                  if (_isVerificationCodeSent && !_isPhoneVerified) ...[
+                  // 인증번호 입력
+                  if (_isVerificationCodeSent) ...[
                     CustomTextField(
                       controller: _verificationCodeController,
                       hintText: '인증번호 6자리 입력',
@@ -342,43 +380,21 @@ class _CustomerRegisterViewState extends State<CustomerRegisterView> {
                         LengthLimitingTextInputFormatter(6),
                       ],
                       errorText: _verificationError,
-                      suffixWidget: TextButton(
-                        onPressed: !_isRequestingVerification
-                            ? _handleVerificationRequest
-                            : null,
-                        style: TextButton.styleFrom(
-                          minimumSize: Size.zero,
-                          padding:
-                              EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(8),
-                            side: BorderSide(color: color.primary),
-                          ),
-                        ),
-                        child: Text(
-                          '재요청',
-                          style: typo.body2.copyWith(
-                            color: !_isRequestingVerification
-                                ? color.primary
-                                : color.onHintContainer,
-                          ),
-                        ),
-                      ),
                     ),
-                    SizedBox(height: 16),
+                    const SizedBox(height: 16),
                   ],
                 ],
               ),
             ),
           ),
         ),
+
+        // 하단 버튼
         floatingActionButtonLocation: FloatingActionButtonLocation.centerDocked,
         floatingActionButton: BottomButton(
-          text: _isVerificationCodeSent
-              ? (_isPhoneVerified ? '등록하기' : '인증하기')
-              : '인증번호 요청하기',
+          text: _isVerificationCodeSent ? '인증하기' : '인증번호 요청하기',
           onPressed: _isVerificationCodeSent
-              ? (_isPhoneVerified ? _handleRegistration : _verifyCode)
+              ? _verifyCode
               : _handleVerificationRequest,
           isEnabled: _isVerificationCodeSent
               ? _isVerificationCodeValid
