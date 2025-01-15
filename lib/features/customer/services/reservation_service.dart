@@ -3,39 +3,34 @@ import 'package:firebase_database/firebase_database.dart';
 import '../models/cart_item.dart';
 import '../models/store.dart';
 import '../../../core/services/firebase_auth_service.dart';
+import 'dart:math';
 
 class ReservationService {
   final DatabaseReference _database = FirebaseDatabase.instance.ref();
   final FirebaseAuthService _authService;
+  // 매장별 사용된 예약번호를 저장
+  final Map<String, Set<String>> _storeReservationNumbers = {};
 
   ReservationService(this._authService);
 
-  // 매장별 마지막 예약번호를 가져오는 함수
-  Future<int> _getLastReservationNumber(String storeId) async {
-    try {
-      final snapshot = await _database
-          .child('reservations')
-          .orderByChild('storeId')
-          .equalTo(storeId)
-          .get();
+  /// 매장별 예약번호 생성
+  String _generateReservationNumber(String storeId) {
+    final random = Random();
+    String reservationNumber;
 
-      if (!snapshot.exists) return 0;
-
-      final reservations = snapshot.value as Map<dynamic, dynamic>;
-      int maxNumber = 0;
-
-      reservations.forEach((_, value) {
-        final reservation = value as Map<dynamic, dynamic>;
-        final numStr = reservation['reservationNum']?.toString() ?? '0';
-        final num = int.tryParse(numStr) ?? 0;
-        if (num > maxNumber) maxNumber = num;
-      });
-
-      return maxNumber;
-    } catch (e) {
-      print('마지막 예약번호 조회 실패: $e');
-      return 0;
+    // 해당 매장의 예약번호 Set이 없으면 초기화
+    if (!_storeReservationNumbers.containsKey(storeId)) {
+      _storeReservationNumbers[storeId] = {};
     }
+
+    do {
+      // 3자리 숫자 생성 (001 ~ 999)
+      reservationNumber = (random.nextInt(999) + 1).toString().padLeft(3, '0');
+    } while (_storeReservationNumbers[storeId]!.contains(reservationNumber));
+
+    // 예약번호를 매장별 Set에 추가
+    _storeReservationNumbers[storeId]!.add(reservationNumber);
+    return reservationNumber;
   }
 
   Future<void> createReservations({
@@ -50,42 +45,46 @@ class ReservationService {
     for (final entry in itemsByStore.entries) {
       final store = entry.key;
       final storeItems = entry.value;
-
-      // 해당 매장의 마지막 예약번호 조회
-      final lastNumber = await _getLastReservationNumber(store.id);
-      final newNumber = lastNumber + 1;
-
-      // 3자리 형식으로 변환 (1 -> '001')
-      final reservationNum = newNumber.toString().padLeft(3, '0');
-
       final storeTotal = storeItems.fold(
         0,
         (sum, item) => sum + (item.product.discountedPrice * item.count),
       );
 
-      final now = DateTime.now();
-      final pickupTime = now.add(const Duration(minutes: 30));
+      try {
+        // 새로운 예약번호 생성
+        final reservationNum = _generateReservationNumber(store.id);
+        print('생성된 예약번호: $reservationNum');
 
-      final newReservationRef = _database.child('reservations').push();
-      await newReservationRef.set({
-        'userId': userId,
-        'storeName': store.name,
-        'storeId': store.id,
-        'items': storeItems
-            .map((item) => {
-                  'productName': item.product.name,
-                  'quantity': item.count,
-                  'price': item.product.discountedPrice,
-                  'imageUrl': item.product.imageUrl,
-                })
-            .toList(),
-        'totalAmount': storeTotal,
-        'paymentMethod': paymentMethod,
-        'status': 'pending',
-        'createdAt': now.toIso8601String(),
-        'pickupTime': pickupTime.toIso8601String(),
-        'reservationNum': reservationNum,
-      });
+        final now = DateTime.now();
+        final pickupTime = now.add(const Duration(minutes: 30));
+
+        final newReservationRef = _database.child('reservations').push();
+        await newReservationRef.set({
+          'id': newReservationRef.key,
+          'userId': userId,
+          'storeName': store.name,
+          'storeId': store.id,
+          'items': storeItems
+              .map((item) => {
+                    'productName': item.product.name,
+                    'quantity': item.count,
+                    'price': item.product.discountedPrice,
+                    'imageUrl': item.product.imageUrl,
+                  })
+              .toList(),
+          'totalAmount': storeTotal,
+          'paymentMethod': paymentMethod,
+          'status': 'pending',
+          'createdAt': now.toIso8601String(),
+          'pickupTime': pickupTime.toIso8601String(),
+          'reservationNum': reservationNum,
+        });
+
+        print('예약 생성 완료: ${newReservationRef.key}, 예약번호: $reservationNum');
+      } catch (e) {
+        print('예약 생성 실패: $e');
+        throw Exception('예약 생성에 실패했습니다.');
+      }
     }
   }
 

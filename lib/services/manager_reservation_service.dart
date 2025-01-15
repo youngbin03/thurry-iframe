@@ -1,0 +1,94 @@
+import 'package:firebase_database/firebase_database.dart';
+import 'package:flutter/material.dart';
+import '../features/customer/models/reservation.dart';
+import '../core/services/firebase_auth_service.dart';
+
+class ManagerReservationService extends ChangeNotifier {
+  final DatabaseReference _database = FirebaseDatabase.instance.ref();
+  final FirebaseAuthService _authService;
+
+  ManagerReservationService(this._authService);
+
+  /// 매장의 모든 예약 조회
+  Stream<List<Reservation>> getStoreReservations(String storeId) {
+    print('조회하려는 매장 ID: $storeId'); // 디버깅용
+
+    return _database
+        .child('reservations')
+        .orderByChild('storeId')
+        .equalTo(storeId)
+        .onValue
+        .map((event) {
+      if (event.snapshot.value == null) return [];
+
+      try {
+        final Map<dynamic, dynamic> rawData =
+            event.snapshot.value as Map<dynamic, dynamic>;
+        final List<Reservation> reservations = [];
+
+        rawData.forEach((key, value) {
+          try {
+            final Map<String, dynamic> reservationMap = {
+              'id': key,
+              'createdAt': value['createdAt'],
+              'items': List<Map<String, dynamic>>.from(
+                (value['items'] as List).map((item) => {
+                      'imageUrl': item['imageUrl'],
+                      'price': item['price'],
+                      'productName': item['productName'],
+                      'quantity': item['quantity'],
+                    }),
+              ),
+              'paymentMethod': value['paymentMethod'],
+              'pickupTime': value['pickupTime'],
+              'reservationNum': value['reservationNum'],
+              'status': value['status'],
+              'storeId': value['storeId'],
+              'storeName': value['storeName'],
+              'totalAmount': value['totalAmount'],
+              'userId': value['userId'],
+            };
+
+            print('변환된 예약 데이터: $reservationMap'); // 디버깅용
+            final reservation = Reservation.fromJson(reservationMap);
+            reservations.add(reservation);
+          } catch (e) {
+            print('개별 예약 변환 에러: $e');
+          }
+        });
+
+        return reservations..sort((a, b) => b.createdAt.compareTo(a.createdAt));
+      } catch (e) {
+        print('전체 데이터 변환 에러: $e');
+        return [];
+      }
+    });
+  }
+
+  /// 예약 상태 업데이트 (준비중 -> 준비완료 -> 픽업완료)
+  Future<void> updateReservationStatus(
+      String reservationId, String status) async {
+    try {
+      await _database
+          .child('reservations')
+          .child(reservationId)
+          .update({'status': status});
+    } catch (e) {
+      print('예약 상태 업데이트 실패: $e');
+      throw Exception('예약 상태 업데이트에 실패했습니다.');
+    }
+  }
+
+  /// 예약 취소
+  Future<void> cancelReservation(String reservationId) async {
+    try {
+      await _database
+          .child('reservations')
+          .child(reservationId)
+          .update({'status': 'cancelled'});
+    } catch (e) {
+      print('예약 취소 실패: $e');
+      throw Exception('예약 취소에 실패했습니다.');
+    }
+  }
+}

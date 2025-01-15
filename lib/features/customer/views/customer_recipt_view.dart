@@ -261,49 +261,42 @@ class _CustomerReciptViewState extends State<CustomerReciptView> {
                           const SizedBox(height: 8),
 
                           // 전화하기, 지도보기, 영업시간 Wrap
-                          Wrap(
-                            spacing: isSmallScreen ? 16 : 24,
-                            runSpacing: 16,
+                          Column(
                             children: [
-                              // 영업시간 정보
-                              Flexible(
-                                child: Container(
-                                  constraints: BoxConstraints(
-                                    minWidth: isSmallScreen ? 150 : 200,
-                                  ),
-                                  padding: const EdgeInsets.symmetric(
-                                      vertical: 16, horizontal: 16),
-                                  decoration: BoxDecoration(
-                                    color: theme.color.primary.withOpacity(0.1),
-                                    borderRadius: BorderRadius.circular(8),
-                                  ),
-                                  child: Row(
-                                    mainAxisAlignment:
-                                        MainAxisAlignment.spaceBetween,
-                                    children: [
-                                      Row(
-                                        children: [
-                                          Icon(Icons.access_time,
-                                              size: 18,
-                                              color: theme.color.primary),
-                                          const SizedBox(width: 8),
-                                          Text(
-                                            '픽업시간',
-                                            style: theme.typo.body1.copyWith(
-                                              color: theme.color.primary,
-                                            ),
+                              Container(
+                                width: double.infinity,
+                                padding: const EdgeInsets.symmetric(
+                                    vertical: 16, horizontal: 16),
+                                decoration: BoxDecoration(
+                                  color: theme.color.primary.withOpacity(0.1),
+                                  borderRadius: BorderRadius.circular(8),
+                                ),
+                                child: Row(
+                                  mainAxisAlignment:
+                                      MainAxisAlignment.spaceBetween,
+                                  children: [
+                                    Row(
+                                      children: [
+                                        Icon(Icons.access_time,
+                                            size: 18,
+                                            color: theme.color.primary),
+                                        const SizedBox(width: 8),
+                                        Text(
+                                          '픽업시간',
+                                          style: theme.typo.body1.copyWith(
+                                            color: theme.color.primary,
                                           ),
-                                        ],
-                                      ),
-                                      Text(
-                                        '${store?.openingTime ?? "00:00"} ~ ${store?.closingTime ?? "00:00"}',
-                                        style: theme.typo.body1.copyWith(
-                                          color: theme.color.primary,
-                                          fontWeight: FontWeight.bold,
                                         ),
+                                      ],
+                                    ),
+                                    Text(
+                                      '${store?.openingTime ?? "00:00"} ~ ${store?.closingTime ?? "00:00"}',
+                                      style: theme.typo.body1.copyWith(
+                                        color: theme.color.primary,
+                                        fontWeight: FontWeight.bold,
                                       ),
-                                    ],
-                                  ),
+                                    ),
+                                  ],
                                 ),
                               ),
                             ],
@@ -556,6 +549,8 @@ class _CustomerReciptViewState extends State<CustomerReciptView> {
         return theme.color.hint;
       case 'cancelled':
         return theme.color.onHintContainer;
+      case 'rejected':
+        return theme.color.primary;
       default:
         return theme.color.hint;
     }
@@ -571,6 +566,8 @@ class _CustomerReciptViewState extends State<CustomerReciptView> {
         return '완료';
       case 'cancelled':
         return '취소됨';
+      case 'rejected':
+        return '거절됨';
       default:
         return status;
     }

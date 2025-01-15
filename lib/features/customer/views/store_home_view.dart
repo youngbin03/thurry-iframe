@@ -34,12 +34,6 @@ class _StoreHomeViewState extends State<StoreHomeView> {
   final PageController _pageController = PageController();
   Timer? _timer;
 
-  final List<String> _storeImages = [
-    'assets/images/shop_image.png',
-    'assets/images/shop_image2.png',
-    'assets/images/shop_image3.png',
-  ];
-
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
@@ -69,8 +63,11 @@ class _StoreHomeViewState extends State<StoreHomeView> {
 
   void _startImageTimer() {
     _timer?.cancel();
+    final store = context.read<StoreService>().getStoreByName(widget.storeName);
+    if (store == null || store.imageUrls.isEmpty) return;
+
     _timer = Timer.periodic(const Duration(seconds: 3), (timer) {
-      if (_currentImageIndex < _storeImages.length - 1) {
+      if (_currentImageIndex < store.imageUrls.length - 1) {
         setState(() {
           _currentImageIndex++;
         });
@@ -162,14 +159,20 @@ class _StoreHomeViewState extends State<StoreHomeView> {
                 flexibleSpace: LayoutBuilder(
                   builder: (BuildContext context, BoxConstraints constraints) {
                     if (constraints.biggest.height <=
-                        kToolbarHeight + MediaQuery.of(context).padding.top) {
-                      WidgetsBinding.instance.addPostFrameCallback((_) {
-                        if (!_isCollapsed) setState(() => _isCollapsed = true);
-                      });
+                        kToolbarHeight +
+                            MediaQuery.of(context).padding.top +
+                            32) {
+                      if (!_isCollapsed) {
+                        WidgetsBinding.instance.addPostFrameCallback((_) {
+                          setState(() => _isCollapsed = true);
+                        });
+                      }
                     } else {
-                      WidgetsBinding.instance.addPostFrameCallback((_) {
-                        if (_isCollapsed) setState(() => _isCollapsed = false);
-                      });
+                      if (_isCollapsed) {
+                        WidgetsBinding.instance.addPostFrameCallback((_) {
+                          setState(() => _isCollapsed = false);
+                        });
+                      }
                     }
                     return Stack(
                       children: [
@@ -209,7 +212,8 @@ class _StoreHomeViewState extends State<StoreHomeView> {
                           right: 0,
                           child: Row(
                             mainAxisAlignment: MainAxisAlignment.center,
-                            children: _storeImages.asMap().entries.map((entry) {
+                            children:
+                                store.imageUrls.asMap().entries.map((entry) {
                               return Container(
                                 width: 8,
                                 height: 8,
