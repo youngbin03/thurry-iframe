@@ -1,3 +1,9 @@
+import 'package:Thurry/features/customer/models/store.dart';
+import 'package:Thurry/features/customer/services/cart_service.dart';
+import 'package:Thurry/features/customer/views/cart_veiw.dart';
+import 'package:Thurry/features/customer/views/customer_main_view.dart';
+import 'package:Thurry/features/customer/views/store_home_view.dart';
+import 'package:Thurry/features/manager/views/manager_main_view.dart';
 import 'package:flutter/material.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:provider/provider.dart';
@@ -8,6 +14,8 @@ import 'features/auth/views/login_view.dart';
 import 'firebase_options.dart';
 import 'package:firebase_auth/firebase_auth.dart' as firebase_auth;
 import 'services/theme_service.dart';
+import 'features/customer/services/store_service.dart';
+import 'package:firebase_database/firebase_database.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -23,8 +31,20 @@ void main() async {
 
   firebase_auth.User? user = firebase_auth.FirebaseAuth.instance.currentUser;
   if (user != null) {
-    print("자동 로그인: ${user.email}");
-    runApp(const MyApp(loggedIn: true));
+    final database = FirebaseDatabase.instance;
+    final userRef = database.ref("users/${user.uid}");
+    final snapshot = await userRef.get();
+
+    if (snapshot.exists) {
+      final userData = snapshot.value as Map<dynamic, dynamic>;
+      final userRole = userData['role'] as String?;
+
+      print("자동 로그인: ${user.email} (${userRole ?? '역할 미지정'})");
+      runApp(MyApp(loggedIn: true, userRole: userRole));
+    } else {
+      print("사용자 정보 없음");
+      runApp(const MyApp(loggedIn: false));
+    }
   } else {
     print("로그인 필요");
     runApp(const MyApp(loggedIn: false));
@@ -33,39 +53,64 @@ void main() async {
 
 class MyApp extends StatelessWidget {
   final bool loggedIn;
-  const MyApp({super.key, required this.loggedIn});
+  final String? userRole;
+
+  const MyApp({
+    super.key,
+    required this.loggedIn,
+    this.userRole,
+  });
 
   @override
   Widget build(BuildContext context) {
     return MultiProvider(
       providers: [
-        // ThemeService Provider 추가
         ChangeNotifierProvider(create: (_) => ThemeService()),
+        ChangeNotifierProvider(create: (_) => CartService()),
         ChangeNotifierProvider(create: (_) => FirebaseAuthService()),
+        ChangeNotifierProvider(create: (_) => StoreService()),
         // 필요한 ViewModel 추가 (예시)
         // ChangeNotifierProvider(create: (_) => StoreManagementViewModel()),
         // ChangeNotifierProvider(create: (_) => ProductManagementViewModel()),
       ],
       child: Builder(
-        builder: (context) => MaterialApp(
-          debugShowCheckedModeBanner: false,
-          title: '마감할인 앱',
-          // ThemeService의 themeData 사용
-          theme: context.watch<ThemeService>().themeData,
-          initialRoute: loggedIn ? '/login' : '/login', // 앱 시작 라우트 설정
-          routes: {
-            '/login': (context) => const LoginView(),
-            // '/register': (context) => const RegisterView(),
-            // '/owner/store_management': (context) => const StoreManagementView(),
-            // '/owner/product_management': (context) =>
-            //     const ProductManagementView(),
-            // '/owner/reservation_list': (context) => const ReservationListView(),
-            // '/customer/store_list': (context) => const StoreListView(),
-            // '/customer/store_page': (context) => const StorePageView(),
-            // '/customer/payment': (context) => const PaymentView(),
-            // '/customer/reservation': (context) => const ReservationView(),
-          },
-        ),
+        builder: (context) {
+          // 스토어 서비스와 카트 서비스 초기화
+          final storeService = context.read<StoreService>();
+          final cartService = context.read<CartService>();
+          cartService.initialize(storeService);
+          storeService.initializeStores(cartService);
+
+          return MaterialApp(
+            debugShowCheckedModeBanner: false,
+            title: '마감할인 앱',
+            // ThemeService의 themeData 사용
+            theme: context.watch<ThemeService>().themeData,
+            initialRoute: loggedIn
+                ? (userRole == 'manager' ? '/customer_main' : '/customer_main')
+                : '/login',
+            routes: {
+              '/login': (context) => const LoginView(),
+              '/cart_view': (context) => const CartView(),
+              '/manager_main': (context) => const ManagerMainView(),
+              '/customer_main': (context) => const CustomerMainView(),
+              '/store_detail_view': (context) => StoreHomeView(
+                    storeName:
+                        (ModalRoute.of(context)?.settings.arguments as Store)
+                            .name,
+                  ),
+              // '/register': (context) => const RegisterView(),
+              // '/owner/store_management': (context) => const StoreManagementView(),
+              // '/owner/product_management': (context) =>
+              //     const ProductManagementView(),
+              // '/owner/reservation_list': (context) => const ReservationListView(),
+              // '/customer/store_list': (context) => const StoreListView(),
+              // '/customer/store_page': (context) => const StorePageView(),
+              // '/customer/payment': (context) => const PaymentView(),
+              // '/customer/reservation': (context) => const ReservationView(),
+            },
+          );
+        },
       ),
     );
   }

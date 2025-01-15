@@ -5,7 +5,7 @@ abstract class Palette {
   static Color orange1 = const Color(0xFFFEEEE3);
   static Color orange2 = const Color(0xFFFFD4B9);
   static Color subOrange = const Color(0xFFFFA56D);
-  static Color orange = const Color(0xFFF5833C);
+  static Color orange = Color.fromARGB(255, 246, 117, 36);
 
   /// Accent colors
   static Color red = const Color(0xFFF25555);

@@ -30,6 +30,7 @@
 			<key>CFBundleURLSchemes</key>
 			<array>
 				<string>kakao378b566f1b3108f667a1459fbee4d0f9</string>
+				<string>app-1-473310657344-ios-03fda19ba3cd87236818a5</string>
 			</array>
 		</dict>
 	</array>
@@ -64,5 +65,7 @@
 		<string>UIInterfaceOrientationLandscapeLeft</string>
 		<string>UIInterfaceOrientationLandscapeRight</string>
 	</array>
+	<key>FlutterDeepLinkingEnabled</key>
+	<false/>
 </dict>
 </plist>
