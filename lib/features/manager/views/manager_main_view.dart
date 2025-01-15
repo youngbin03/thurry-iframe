@@ -20,7 +20,7 @@ class _ManagerMainViewState extends State<ManagerMainView> {
   final List<Widget> _screens = [
     StoreManagerView(storeName: '한양 베이커리'),
     const ManagerReceiptView(),
-    const DiscountManagementView(),
+    const DiscountManagerView(),
   ];
 
   @override

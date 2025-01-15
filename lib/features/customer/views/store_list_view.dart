@@ -21,6 +21,15 @@ class _StoreListViewState extends State<StoreListView> {
   final FocusNode _searchFocusNode = FocusNode();
 
   @override
+  void initState() {
+    super.initState();
+    // 컴포넌트가 마운트될 때 스토어 데이터 로드
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      context.read<StoreService>().loadStores();
+    });
+  }
+
+  @override
   void dispose() {
     _searchFocusNode.dispose();
     super.dispose();
@@ -119,13 +128,15 @@ class _StoreListViewState extends State<StoreListView> {
           itemCount: storeService.stores.length,
           itemBuilder: (context, index) {
             final store = storeService.stores[index];
+            final remainingItems = store.products.fold(
+              0,
+              (sum, product) => sum + product.stock,
+            );
+
             return StoreCard(
               theme: theme,
               store: store,
-              remainingItems: store.products.fold(
-                0,
-                (sum, product) => sum + (cartService.getStock(product.name)),
-              ),
+              remainingItems: remainingItems,
             );
           },
         ),

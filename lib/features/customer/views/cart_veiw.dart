@@ -205,6 +205,10 @@ class CartView extends StatelessWidget {
                                     }
                                   },
                                   activeColor: theme.color.primary,
+                                  side: BorderSide(
+                                    color: theme.color.hintContainer,
+                                    width: 1.5,
+                                  ),
                                 ),
                                 Text(store.name, style: theme.typo.headline3),
                                 const Spacer(),
@@ -403,11 +407,22 @@ class _CartItemTile extends StatelessWidget {
                     ),
                     ClipRRect(
                       borderRadius: BorderRadius.circular(8),
-                      child: Image.asset(
+                      child: Image.network(
                         item.product.imageUrl,
                         width: 80,
                         height: 80,
                         fit: BoxFit.cover,
+                        errorBuilder: (context, error, stackTrace) {
+                          return Container(
+                            width: 80,
+                            height: 80,
+                            color: theme.color.hint.withOpacity(0.1),
+                            child: Icon(
+                              Icons.image_not_supported_outlined,
+                              color: theme.color.hint,
+                            ),
+                          );
+                        },
                       ),
                     ),
                     const SizedBox(width: 12),

@@ -5,6 +5,7 @@ import 'package:Thurry/theme/foundation/app_theme.dart';
 import 'package:provider/provider.dart';
 import '../../../features/customer/views/store_home_view.dart';
 import '../../../features/customer/models/store.dart';
+import 'package:intl/intl.dart';
 
 class StoreCard extends StatefulWidget {
   final AppTheme theme;
@@ -182,7 +183,7 @@ class _StoreCardState extends State<StoreCard> {
                         ),
                         const SizedBox(width: 4),
                         Text(
-                          '${widget.remainingItems}개',
+                          '${widget.store.totalRemainingStock}개',
                           style: widget.theme.typo.headline5.copyWith(
                             color: widget.theme.color.primary,
                             fontWeight: FontWeight.w700,
@@ -229,12 +230,23 @@ class _StoreCardState extends State<StoreCard> {
         children: [
           Container(
             height: 150,
-            decoration: BoxDecoration(
-              color: widget.theme.color.hintContainer,
+            child: ClipRRect(
               borderRadius: BorderRadius.circular(12),
-              image: DecorationImage(
-                image: AssetImage(product.imageUrl),
+              child: Image.network(
+                product.imageUrl,
                 fit: BoxFit.cover,
+                errorBuilder: (context, error, stackTrace) {
+                  print('이미지 로딩 에러: $error');
+                  return Container(
+                    color: widget.theme.color.hintContainer,
+                    child: Center(
+                      child: Icon(
+                        Icons.image_not_supported,
+                        color: widget.theme.color.subtext,
+                      ),
+                    ),
+                  );
+                },
               ),
             ),
           ),
@@ -286,23 +298,34 @@ class _StoreCardState extends State<StoreCard> {
                     color: Colors.white,
                     fontWeight: FontWeight.bold,
                   ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                 ),
                 const SizedBox(height: 4),
                 Row(
                   children: [
-                    Text(
-                      '₩${product.price}',
-                      style: widget.theme.typo.body2.copyWith(
-                        decoration: TextDecoration.lineThrough,
-                        color: Colors.white70,
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Text(
-                      '₩${product.discountedPrice}',
-                      style: widget.theme.typo.headline3.copyWith(
-                        color: Colors.white,
-                        fontWeight: FontWeight.bold,
+                    Flexible(
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Row(
+                          children: [
+                            Text(
+                              '₩${NumberFormat('#,###').format(product.price)}',
+                              style: widget.theme.typo.body2.copyWith(
+                                decoration: TextDecoration.lineThrough,
+                                color: Colors.white70,
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            Text(
+                              '₩${NumberFormat('#,###').format(product.discountedPrice)}',
+                              style: widget.theme.typo.headline3.copyWith(
+                                color: Colors.white,
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
                     ),
                   ],

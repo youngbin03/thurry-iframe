@@ -264,7 +264,7 @@ class _StoreRegisterViewState extends State<StoreRegisterView> {
         'address': _addressController.text,
         'openingTime': _openingTimeController.text,
         'closingTime': _closingTimeController.text,
-        'discountRate': int.parse(_discountRateController.text),
+        'discountRate': int.parse(_discountRateController.text) / 100,
         'imageUrls': storeImageUrls,
         'staffs': [widget.user.uid],
         'createdAt': ServerValue.timestamp,
@@ -592,8 +592,7 @@ class _StoreRegisterViewState extends State<StoreRegisterView> {
                                                 menuPriceController.text),
                                             description:
                                                 menuDescriptionController.text,
-                                            imageUrl:
-                                                menuImage!.path, // 로컬 파일 경로 저장
+                                            imageUrl: menuImage!.path,
                                             discountRate: int.parse(
                                                     _discountRateController
                                                         .text) /

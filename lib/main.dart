@@ -87,7 +87,7 @@ class MyApp extends StatelessWidget {
             // ThemeService의 themeData 사용
             theme: context.watch<ThemeService>().themeData,
             initialRoute: loggedIn
-                ? (userRole == 'manager' ? '/customer_main' : '/customer_main')
+                ? (userRole == 'manager' ? '/manager_main' : '/customer_main')
                 : '/login',
             routes: {
               '/login': (context) => const LoginView(),

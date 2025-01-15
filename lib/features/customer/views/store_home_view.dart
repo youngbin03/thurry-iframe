@@ -168,11 +168,23 @@ class _StoreHomeViewState extends State<StoreHomeView> {
                               });
                               _startImageTimer();
                             },
-                            itemCount: _storeImages.length,
+                            itemCount: store.imageUrls.length ?? 0,
                             itemBuilder: (context, index) {
-                              return Image.asset(
-                                _storeImages[index],
+                              return Image.network(
+                                store.imageUrls[index],
                                 fit: BoxFit.cover,
+                                errorBuilder: (context, error, stackTrace) {
+                                  print('이미지 로딩 에러: $error');
+                                  return Container(
+                                    color: theme.color.hintContainer,
+                                    child: Center(
+                                      child: Icon(
+                                        Icons.image_not_supported,
+                                        color: theme.color.subtext,
+                                      ),
+                                    ),
+                                  );
+                                },
                               );
                             },
                           ),
@@ -370,12 +382,14 @@ class _StoreHomeViewState extends State<StoreHomeView> {
                         padding: const EdgeInsets.only(top: 8),
                         shrinkWrap: true,
                         physics: const NeverScrollableScrollPhysics(),
-                        gridDelegate:
-                            const SliverGridDelegateWithFixedCrossAxisCount(
+                        gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
                           crossAxisCount: 2,
-                          childAspectRatio: 0.85,
-                          crossAxisSpacing: 16,
-                          mainAxisSpacing: 16,
+                          childAspectRatio:
+                              MediaQuery.of(context).size.width > 600
+                                  ? 0.9
+                                  : 0.8,
+                          crossAxisSpacing: 12,
+                          mainAxisSpacing: 12,
                         ),
                         itemCount: store.products.length,
                         itemBuilder: (context, index) {
@@ -518,11 +532,55 @@ class _StoreHomeViewState extends State<StoreHomeView> {
                   ClipRRect(
                     borderRadius:
                         const BorderRadius.vertical(top: Radius.circular(12)),
-                    child: Image.asset(
-                      product.imageUrl,
-                      height: 120,
-                      width: double.infinity,
-                      fit: BoxFit.cover,
+                    child: AspectRatio(
+                      aspectRatio: 4 / 3,
+                      child: Image.network(
+                        product.imageUrl,
+                        width: double.infinity,
+                        fit: BoxFit.cover,
+                        loadingBuilder: (context, child, loadingProgress) {
+                          if (loadingProgress == null) return child;
+                          return Container(
+                            height: 120,
+                            color: theme.color.hintContainer,
+                            child: Center(
+                              child: CircularProgressIndicator(
+                                value: loadingProgress.expectedTotalBytes !=
+                                        null
+                                    ? loadingProgress.cumulativeBytesLoaded /
+                                        loadingProgress.expectedTotalBytes!
+                                    : null,
+                              ),
+                            ),
+                          );
+                        },
+                        errorBuilder: (context, error, stackTrace) {
+                          print('메뉴 이미지 로딩 에러: $error');
+                          return Container(
+                            height: 120,
+                            color: theme.color.hintContainer,
+                            child: Center(
+                              child: Icon(
+                                Icons.image_not_supported,
+                                color: theme.color.subtext,
+                              ),
+                            ),
+                          );
+                        },
+                      ),
+                    ),
+                  ),
+                  Positioned(
+                    top: 8,
+                    left: 8,
+                    child: ShakeText(
+                      key: _shakeKeys[menuId],
+                      text: '남은수량: ${cartService.getStock(product.name)}개',
+                      style: theme.typo.body2.copyWith(
+                        color: theme.color.primary,
+                        fontWeight: FontWeight.bold,
+                      ),
+                      backgroundColor: theme.color.surface.withOpacity(0.9),
                     ),
                   ),
                   Positioned(
@@ -559,7 +617,7 @@ class _StoreHomeViewState extends State<StoreHomeView> {
                 ],
               ),
               Padding(
-                padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
+                padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -573,28 +631,18 @@ class _StoreHomeViewState extends State<StoreHomeView> {
                             overflow: TextOverflow.ellipsis,
                           ),
                         ),
-                        const SizedBox(width: 4),
-                        ShakeText(
-                          key: _shakeKeys[menuId],
-                          text: '남은수량: ${currentStock}개',
-                          style: theme.typo.body2.copyWith(
-                            color: theme.color.primary,
-                            fontWeight: FontWeight.bold,
-                          ),
-                          backgroundColor: theme.color.primary.withOpacity(0.1),
-                        ),
                       ],
                     ),
                     const SizedBox(height: 2),
                     Text(
-                      '₩${product.price}',
+                      '₩${NumberFormat('#,###').format(product.price)}',
                       style: theme.typo.body2.copyWith(
                         decoration: TextDecoration.lineThrough,
                         color: theme.color.subtext,
                       ),
                     ),
                     Text(
-                      '₩${product.discountedPrice}',
+                      '₩${NumberFormat('#,###').format(product.discountedPrice)}',
                       style: theme.typo.headline3.copyWith(
                         color: theme.color.primary,
                         fontWeight: FontWeight.bold,
