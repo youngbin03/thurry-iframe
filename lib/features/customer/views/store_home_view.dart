@@ -41,6 +41,20 @@ class _StoreHomeViewState extends State<StoreHomeView> {
   ];
 
   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+
+    // 여기서 초기 재고 설정
+    final cartService = context.read<CartService>();
+    final storeService = context.read<StoreService>();
+    final currentStore = storeService.currentStore;
+
+    if (currentStore != null) {
+      cartService.initializeStoreStock(currentStore);
+    }
+  }
+
+  @override
   void initState() {
     super.initState();
     _startImageTimer();
@@ -332,12 +346,7 @@ class _StoreHomeViewState extends State<StoreHomeView> {
                                         .copyWith(color: theme.color.primary)),
                                 const SizedBox(height: 4),
                                 Text(
-                                  '${store.products.fold(
-                                    0,
-                                    (sum, product) =>
-                                        sum +
-                                        cartService.getStock(product.name),
-                                  )}개',
+                                  '${store.products.fold(0, (sum, product) => sum + cartService.getStock(product.name))}개',
                                   style: theme.typo.headline2
                                       .copyWith(color: theme.color.primary),
                                 ),
@@ -349,9 +358,11 @@ class _StoreHomeViewState extends State<StoreHomeView> {
                                     style: theme.typo.body2
                                         .copyWith(color: theme.color.primary)),
                                 const SizedBox(height: 4),
-                                Text('30%',
-                                    style: theme.typo.headline2
-                                        .copyWith(color: theme.color.primary)),
+                                Text(
+                                  '${(store.discountRate).toStringAsFixed(0)}%',
+                                  style: theme.typo.headline2
+                                      .copyWith(color: theme.color.primary),
+                                ),
                               ],
                             ),
                           ],
@@ -370,7 +381,7 @@ class _StoreHomeViewState extends State<StoreHomeView> {
                   20,
                   cartService.totalQuantity > 0
                       ? MediaQuery.of(context).padding.bottom + 120
-                      : 20,
+                      : 56,
                 ),
                 sliver: SliverToBoxAdapter(
                   child: Column(
@@ -506,9 +517,8 @@ class _StoreHomeViewState extends State<StoreHomeView> {
     final menuId = '${product.name}_${DateTime.now().millisecondsSinceEpoch}';
     _shakeKeys[menuId] ??= GlobalKey<_ShakeTextState>();
 
-    return StatefulBuilder(
-      builder: (context, setState) {
-        final cartService = context.watch<CartService>();
+    return Consumer<CartService>(
+      builder: (context, cartService, child) {
         final currentStock = cartService.getStock(product.name);
         final existingItem = cartService.getCartItem(product.name);
 
@@ -575,7 +585,7 @@ class _StoreHomeViewState extends State<StoreHomeView> {
                     left: 8,
                     child: ShakeText(
                       key: _shakeKeys[menuId],
-                      text: '남은수량: ${cartService.getStock(product.name)}개',
+                      text: '남은수량: ${currentStock}개',
                       style: theme.typo.body2.copyWith(
                         color: theme.color.primary,
                         fontWeight: FontWeight.bold,

@@ -23,10 +23,22 @@ class _StoreListViewState extends State<StoreListView> {
   @override
   void initState() {
     super.initState();
-    // 컴포넌트가 마운트될 때 스토어 데이터 로드
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      context.read<StoreService>().loadStores();
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      final storeService = context.read<StoreService>();
+      await storeService.loadStores();
+      // 스토어 로드 후 이미지 프리캐싱
+      _precacheStoreImages();
     });
+  }
+
+  // 이미지 프리캐싱 메서드 추가
+  void _precacheStoreImages() {
+    final stores = context.read<StoreService>().stores;
+    for (var store in stores) {
+      for (var imageUrl in store.imageUrls) {
+        precacheImage(NetworkImage(imageUrl), context);
+      }
+    }
   }
 
   @override

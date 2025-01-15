@@ -56,6 +56,7 @@ class _DiscountManagerViewState extends State<DiscountManagerView> {
             List<Product> menuList = [];
             if (menuSnapshot.exists) {
               final menuData = menuSnapshot.value as Map<dynamic, dynamic>;
+              // 각 메뉴 데이터를 Product 객체로 변환
               menuData.forEach((key, value) {
                 menuList.add(Product.fromJson({
                   'id': key,

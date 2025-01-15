@@ -14,11 +14,19 @@ class StoreService with ChangeNotifier {
   List<Store> _filteredStores = [];
   String _searchQuery = '';
 
+  // 이미지 URL 캐시 맵 추가
+  final Map<String, List<String>> _imageUrlCache = {};
+
   List<Store> get stores => _searchQuery.isEmpty ? _stores : _filteredStores;
 
   void setCurrentStore(Store store) {
     _currentStore = store;
     notifyListeners();
+  }
+
+  // 매장의 이미지 URL 가져오기 (캐시 활용)
+  List<String> getStoreImages(String storeName) {
+    return _imageUrlCache[storeName] ?? [];
   }
 
   // Firebase에서 매장 목록을 가져오는 메서드
@@ -39,7 +47,12 @@ class StoreService with ChangeNotifier {
         print('스토어 데이터: ${e.value}');
         try {
           final storeData = Map<String, dynamic>.from(e.value as Map);
-          return Store.fromJson(storeData);
+          final store = Store.fromJson(storeData);
+
+          // 이미지 URL 캐시에 저장
+          _imageUrlCache[store.name] = store.imageUrls;
+
+          return store;
         } catch (e, stack) {
           print('스토어 파싱 에러: $e');
           print('스택 트레이스: $stack');

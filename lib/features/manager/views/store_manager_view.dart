@@ -1045,14 +1045,12 @@ class _StoreManagerViewState extends State<StoreManagerView> {
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
                             Text('메뉴 수정', style: theme.typo.headline2),
-                            IconButton(
-                              icon: Icon(
-                                Icons.delete_outline,
-                                color: theme.color.tertiary,
-                              ),
-                              onPressed: () =>
-                                  _showDeleteMenuConfirmDialog(product),
+                            Icon(
+                              Icons.delete_outline,
+                              color: theme.color.tertiary,
                             ),
+                            // onPressed: () =>
+                            //     _showDeleteMenuConfirmDialog(product),
                           ],
                         ),
                         const SizedBox(height: 20),
@@ -1235,32 +1233,37 @@ class _StoreManagerViewState extends State<StoreManagerView> {
   Future<void> _deleteMenu(Product product) async {
     try {
       setState(() => _isLoading = true);
+      print('Attempting to delete menu - ID: ${product.id}');
 
-      // Firebase Storage에서 이미지 삭제
-      if (product.imageUrl.startsWith('http')) {
-        try {
-          final ref = FirebaseStorage.instance.refFromURL(product.imageUrl);
-          await ref.delete();
-        } catch (e) {
-          print('이미지 삭제 실패: $e');
+      if (_storeId != null) {
+        // 메뉴 삭제
+        await FirebaseDatabase.instance
+            .ref('stores')
+            .child(_storeId!)
+            .child('menus')
+            .child(product.id)
+            .remove();
+
+        // 이미지 삭제
+        if (product.imageUrl.isNotEmpty &&
+            product.imageUrl.startsWith('http')) {
+          try {
+            await FirebaseStorage.instance
+                .refFromURL(product.imageUrl)
+                .delete();
+          } catch (e) {
+            print('Image deletion failed: $e');
+          }
         }
+
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('메뉴가 삭제되었습니다')),
+        );
+
+        _loadStoreData(); // 메뉴 목록 새로고침
       }
-
-      // Firebase Realtime Database에서 메뉴 삭제
-      await FirebaseDatabase.instance
-          .ref('stores/$_storeId/menus/${product.id}')
-          .remove();
-
-      await FirebaseDatabase.instance.ref('menus/${product.id}').remove();
-
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('메뉴가 삭제되었습니다')),
-      );
-
-      // 메뉴 목록 새로고침
-      _loadStoreData();
     } catch (e) {
-      print('메뉴 삭제 실패: $e');
+      print('Menu deletion failed: $e');
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text('메뉴 삭제에 실패했습니다: $e')),
       );

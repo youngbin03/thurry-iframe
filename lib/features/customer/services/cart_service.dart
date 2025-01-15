@@ -29,20 +29,33 @@ class CartService with ChangeNotifier {
   }
 
   int getStock(String productName) {
-    return _stockMap[productName] ?? 0;
+    final totalStock = _stockMap[productName] ?? 0;
+    final cartItem = cartItemList.firstWhere(
+      (item) => item.product.name == productName,
+      orElse: () => CartItem(
+        product: Product(
+          name: productName,
+          price: 0,
+          stock: 0,
+          imageUrl: '',
+          description: '',
+        ),
+        count: 0,
+        isSelected: true,
+        store: _storeService.currentStore ?? _storeService.stores.first,
+      ),
+    );
+    return totalStock - cartItem.count;
   }
 
   void _updateStock(String productName, int quantityDiff) {
-    if (_stockMap.containsKey(productName)) {
-      _stockMap[productName] = _stockMap[productName]! - quantityDiff;
-      notifyListeners();
-    }
+    notifyListeners();
   }
 
   void add(CartItem newCartItem) {
-    if (getStock(newCartItem.product.name) >= newCartItem.count) {
+    final currentStock = getStock(newCartItem.product.name) + newCartItem.count;
+    if (currentStock >= newCartItem.count) {
       cartItemList = [...cartItemList, newCartItem].toImmutable();
-      _updateStock(newCartItem.product.name, newCartItem.count);
       notifyListeners();
     }
   }
@@ -50,9 +63,9 @@ class CartService with ChangeNotifier {
   void update(int selectedIndex, CartItem newCartItem) {
     final oldCartItem = cartItemList[selectedIndex];
     final quantityDiff = newCartItem.count - oldCartItem.count;
-    final currentStock = getStock(newCartItem.product.name);
+    final currentStock = getStock(newCartItem.product.name) + oldCartItem.count;
 
-    if (currentStock >= quantityDiff) {
+    if (currentStock >= newCartItem.count) {
       cartItemList = cartItemList
           .asMap()
           .entries
@@ -60,17 +73,11 @@ class CartService with ChangeNotifier {
               (entry) => entry.key == selectedIndex ? newCartItem : entry.value)
           .toList()
           .toImmutable();
-
-      _updateStock(newCartItem.product.name, quantityDiff);
       notifyListeners();
     }
   }
 
   void delete(List<CartItem> deleteList) {
-    for (var item in deleteList) {
-      _updateStock(item.product.name, -item.count); // 재고 원복
-    }
-
     cartItemList = cartItemList
         .where((cartItem) => !deleteList.contains(cartItem))
         .toList()
