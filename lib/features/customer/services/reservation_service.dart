@@ -166,13 +166,6 @@ class ReservationService {
           .child('reservations')
           .child(reservationId)
           .update({'status': newStatus});
-
-      if (newStatus == 'ready') {
-        await NotificationService.showNotification(
-          title: '예약 메뉴 준비 완료',
-          body: '주문하신 메뉴가 준비되었습니다. 매장에서 픽업해주세요.',
-        );
-      }
     } catch (e) {
       print('예약 상태 업데이트 실패: $e');
       throw Exception('예약 상태 업데이트에 실패했습니다.');

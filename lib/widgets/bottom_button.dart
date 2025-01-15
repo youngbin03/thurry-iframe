@@ -7,37 +7,40 @@ class BottomButton extends StatelessWidget {
   final String text;
   final VoidCallback onPressed;
   final bool isEnabled;
+  final double? bottomPadding;
 
   const BottomButton({
     super.key,
     required this.text,
     required this.onPressed,
     this.isEnabled = true,
+    this.bottomPadding,
   });
 
   @override
   Widget build(BuildContext context) {
     final color = context.color;
     final typo = context.typo;
-    final bottomPadding = MediaQuery.of(context).viewInsets.bottom;
+    final keyboardPadding = MediaQuery.of(context).viewInsets.bottom;
 
     return SafeArea(
       child: TweenAnimationBuilder<double>(
         duration: Duration(
-            milliseconds: bottomPadding > 0
-                ? 30 // 키보드와 함께 올라갈 때
-                : bottomPadding == 0
-                    ? 300 // 키보드가 사라지고 32픽셀로 올라갈 때
-                    : 300 // 키보드와 함께 내려갈 때
-            ),
-        curve: bottomPadding > 0
+            milliseconds: keyboardPadding > 0
+                ? 30
+                : keyboardPadding == 0
+                    ? 300
+                    : 300),
+        curve: keyboardPadding > 0
             ? Curves.easeOut
-            : bottomPadding == 0
+            : keyboardPadding == 0
                 ? Curves.easeOut
                 : Curves.easeInOut,
         tween: Tween<double>(
-          begin: max(24, bottomPadding > 0 ? bottomPadding - 16 : 12),
-          end: max(24, bottomPadding > 0 ? bottomPadding - 16 : 32),
+          begin: max(24,
+              keyboardPadding > 0 ? keyboardPadding - 16 : bottomPadding ?? 12),
+          end: max(24,
+              keyboardPadding > 0 ? keyboardPadding - 16 : bottomPadding ?? 32),
         ),
         builder: (context, value, child) => Container(
           padding: EdgeInsets.only(

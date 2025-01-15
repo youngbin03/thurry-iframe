@@ -195,7 +195,7 @@ class _StoreManagerViewState extends State<StoreManagerView> {
                 key: _formKey,
                 child: SingleChildScrollView(
                   padding: EdgeInsets.only(
-                    bottom: MediaQuery.of(context).padding.bottom + 120,
+                    bottom: MediaQuery.of(context).padding.bottom + 100,
                   ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -215,6 +215,7 @@ class _StoreManagerViewState extends State<StoreManagerView> {
                 text: '저장하기',
                 onPressed: _handleSave,
                 isEnabled: true,
+                bottomPadding: 10,
               ),
             ),
             if (_isLoading)
@@ -234,7 +235,7 @@ class _StoreManagerViewState extends State<StoreManagerView> {
       elevation: 0,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(12),
-        side: BorderSide(color: theme.color.secondary, width: 2),
+        side: BorderSide(color: theme.color.hint.withOpacity(0.3), width: 1.5),
       ),
       child: Padding(
         padding: const EdgeInsets.all(20),
@@ -379,7 +380,7 @@ class _StoreManagerViewState extends State<StoreManagerView> {
       elevation: 0,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(12),
-        side: BorderSide(color: theme.color.secondary, width: 2),
+        side: BorderSide(color: theme.color.hint.withOpacity(0.3), width: 1.5),
       ),
       child: Padding(
         padding: const EdgeInsets.all(20),
@@ -425,7 +426,7 @@ class _StoreManagerViewState extends State<StoreManagerView> {
       elevation: 0,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(12),
-        side: BorderSide(color: theme.color.secondary, width: 2),
+        side: BorderSide(color: theme.color.hint.withOpacity(0.3), width: 1.5),
       ),
       child: Padding(
         padding: const EdgeInsets.all(20),

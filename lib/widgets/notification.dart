@@ -1,5 +1,6 @@
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 
 class NotificationService {
   static final FlutterLocalNotificationsPlugin _notificationsPlugin =
@@ -32,9 +33,14 @@ class NotificationService {
   }
 
   static Future<void> showNotification({
+    required String userId,
     required String title,
     required String body,
   }) async {
+    // 현재 로그인한 사용자의 ID와 알림을 받을 사용자의 ID가 일치하는 경우에만 알림 표시
+    final currentUser = FirebaseAuth.instance.currentUser;
+    if (currentUser?.uid != userId) return;
+
     const androidDetails = AndroidNotificationDetails(
       'reservation_channel',
       '예약 알림',
