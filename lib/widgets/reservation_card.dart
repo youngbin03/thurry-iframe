@@ -4,6 +4,7 @@ import 'package:intl/intl.dart';
 import '../../../theme/foundation/app_theme.dart';
 import '../../../services/manager_reservation_service.dart';
 import '../../../widgets/custom_toast.dart';
+import '../../../widgets/notification.dart';
 
 class ReservationCard extends StatelessWidget {
   final Reservation reservation;
@@ -318,6 +319,14 @@ class ReservationCard extends StatelessWidget {
         reservation.id,
         newStatus,
       );
+
+      if (newStatus == 'ready') {
+        await NotificationService.showNotification(
+          title: '예약 메뉴 준비 완료',
+          body: '주문하신 메뉴가 준비되었습니다. 매장에서 픽업해주세요.',
+        );
+      }
+
       if (parentContext.mounted) {
         showCustomToast(
           context: parentContext,

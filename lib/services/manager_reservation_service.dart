@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../features/customer/models/reservation.dart';
 import '../core/services/firebase_auth_service.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import '../widgets/notification.dart';
 
 class ManagerReservationService extends ChangeNotifier {
   final DatabaseReference _database = FirebaseDatabase.instance.ref();
@@ -69,12 +70,20 @@ class ManagerReservationService extends ChangeNotifier {
 
   /// 예약 상태 업데이트 (준비중 -> 준비완료 -> 픽업완료)
   Future<void> updateReservationStatus(
-      String reservationId, String status) async {
+      String reservationId, String newStatus) async {
     try {
       await _database
           .child('reservations')
           .child(reservationId)
-          .update({'status': status});
+          .update({'status': newStatus});
+
+      // 예약 상태가 ready로 변경될 때 푸시 알림 전송
+      if (newStatus == 'ready') {
+        await NotificationService.showNotification(
+          title: '예약 메뉴 준비 완료',
+          body: '주문하신 메뉴가 준비되었습니다. 매장에서 픽업해주세요.',
+        );
+      }
     } catch (e) {
       print('예약 상태 업데이트 실패: $e');
       throw Exception('예약 상태 업데이트에 실패했습니다.');

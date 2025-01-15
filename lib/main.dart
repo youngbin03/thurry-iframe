@@ -18,6 +18,7 @@ import 'package:firebase_auth/firebase_auth.dart' as firebase_auth;
 import 'services/theme_service.dart';
 import 'features/customer/services/store_service.dart';
 import 'package:firebase_database/firebase_database.dart';
+import 'widgets/notification.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -25,6 +26,9 @@ void main() async {
   await Firebase.initializeApp(
     options: DefaultFirebaseOptions.currentPlatform,
   );
+
+  // 알림 서비스 초기화 추가
+  await NotificationService.initialize();
 
   KakaoSdk.init(
     nativeAppKey: '55222ace9e1d39f1e42c974e33c9d7c3',
