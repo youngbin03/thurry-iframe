@@ -8,6 +8,7 @@ import 'package:provider/provider.dart';
 import 'package:intl/intl.dart';
 import 'package:Thurry/theme/foundation/app_theme.dart';
 import 'package:url_launcher/url_launcher.dart' as launcher;
+import 'dart:io';
 
 class CustomerReciptView extends StatefulWidget {
   const CustomerReciptView({super.key});
@@ -185,10 +186,23 @@ class _CustomerReciptViewState extends State<CustomerReciptView> {
                                     icon: Icons.map,
                                     label: '지도보기',
                                     onTap: () async {
-                                      final Uri url = Uri.parse(
-                                          'https://map.naver.com/p/search/한양베이커리/place/1965510457?c=15.00,0,0,0,dh&placePath=%3Fentry%253Dbmp');
+                                      final address = store?.address ?? '';
+                                      // iOS에서는 Apple Maps, 안드로이드에서는 Google Maps 사용
+                                      final Uri url = Platform.isIOS
+                                          ? Uri.parse(
+                                              'maps://?q=$address') // Apple Maps
+                                          : Uri.parse(
+                                              'https://www.google.com/maps/search/?api=1&query=${Uri.encodeComponent(address)}'); // Google Maps
+
                                       if (await launcher.canLaunchUrl(url)) {
                                         await launcher.launchUrl(url);
+                                      } else {
+                                        // 지도 앱을 열 수 없는 경우 구글 맵 웹버전으로 폴백
+                                        final fallbackUrl = Uri.parse(
+                                            'https://www.google.com/maps/search/?api=1&query=${Uri.encodeComponent(address)}');
+                                        await launcher.launchUrl(fallbackUrl,
+                                            mode: launcher.LaunchMode
+                                                .externalApplication);
                                       }
                                     },
                                     theme: theme,
@@ -550,7 +564,7 @@ class _CustomerReciptViewState extends State<CustomerReciptView> {
       case 'cancelled':
         return theme.color.onHintContainer;
       case 'rejected':
-        return theme.color.primary;
+        return theme.color.tertiary;
       default:
         return theme.color.hint;
     }
