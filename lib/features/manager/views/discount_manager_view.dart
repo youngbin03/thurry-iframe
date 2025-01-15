@@ -1,3 +1,4 @@
+import 'package:Thurry/widgets/custom_toast.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:intl/intl.dart';
@@ -71,19 +72,28 @@ class _DiscountManagerViewState extends State<DiscountManagerView> {
             });
           }
         } else {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('매장 정보를 찾을 수 없습니다.')),
+          showCustomToast(
+            context: context,
+            message: '매장 정보를 찾을 수 없습니다.',
+            theme: context.read<ThemeService>().theme,
+            isSuccess: false,
           );
         }
       } else {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('로그인이 필요합니다.')),
+        showCustomToast(
+          context: context,
+          message: '로그인이 필요합니다.',
+          theme: context.read<ThemeService>().theme,
+          isSuccess: false,
         );
       }
     } catch (e) {
       print('매장 데이터 로딩 실패: $e');
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('메뉴 정보를 불러오는데 실패했습니다: $e')),
+      showCustomToast(
+        context: context,
+        message: '메뉴 정보를 불러오는데 실패했습니다: $e',
+        theme: context.read<ThemeService>().theme,
+        isSuccess: false,
       );
     } finally {
       setState(() => _isLoading = false);

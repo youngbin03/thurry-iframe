@@ -1,13 +1,45 @@
 import 'package:Thurry/core/services/firebase_auth_service.dart';
 import 'package:Thurry/features/customer/models/reservation.dart';
 import 'package:Thurry/features/customer/services/reservation_service.dart';
+import 'package:Thurry/features/customer/services/store_service.dart';
 import 'package:Thurry/services/theme_service.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:intl/intl.dart';
+import 'package:Thurry/theme/foundation/app_theme.dart';
+import 'package:url_launcher/url_launcher.dart' as launcher;
+import 'dart:io';
 
-class CustomerReciptView extends StatelessWidget {
-  const CustomerReciptView({Key? key}) : super(key: key);
+class CustomerReciptView extends StatefulWidget {
+  const CustomerReciptView({super.key});
+
+  @override
+  State<CustomerReciptView> createState() => _CustomerReciptViewState();
+}
+
+class _CustomerReciptViewState extends State<CustomerReciptView> {
+  late TransformationController _transformationController;
+
+  @override
+  void initState() {
+    super.initState();
+    _transformationController = TransformationController();
+  }
+
+  @override
+  void dispose() {
+    _transformationController.dispose();
+    super.dispose();
+  }
+
+  String _getWeekday(DateTime date) {
+    final weekdays = ['일', '월', '화', '수', '목', '금', '토'];
+    return weekdays[date.weekday % 7];
+  }
+
+  String _formatDate(DateTime date) {
+    return '${DateFormat('yyyy.MM.dd').format(date)}(${_getWeekday(date)})';
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -15,146 +47,573 @@ class CustomerReciptView extends StatelessWidget {
     final reservationService = ReservationService(
       context.read<FirebaseAuthService>(),
     );
+    final storeService = context.read<StoreService>();
 
-    return Scaffold(
-      appBar: AppBar(
-        title: Text('예약 내역', style: theme.typo.headline1),
-        backgroundColor: theme.color.surface,
-      ),
-      body: StreamBuilder<List<Reservation>>(
-        stream: reservationService.getReservations(),
-        builder: (context, snapshot) {
-          if (snapshot.hasError) {
-            return Center(
-              child: Text('오류가 발생했습니다: ${snapshot.error}'),
-            );
-          }
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final isSmallScreen = constraints.maxWidth < 400;
+        final horizontalPadding = isSmallScreen ? 12.0 : 16.0;
 
-          if (!snapshot.hasData) {
-            return const Center(child: CircularProgressIndicator());
-          }
+        return Scaffold(
+          appBar: AppBar(
+            title: Text('예약 내역', style: theme.typo.headline1),
+            backgroundColor: theme.color.surface,
+          ),
+          body: StreamBuilder<List<Reservation>>(
+            stream: reservationService.getReservations(),
+            builder: (context, snapshot) {
+              if (snapshot.hasError) {
+                return Center(
+                  child: Text('오류가 발생했습니다: ${snapshot.error}'),
+                );
+              }
 
-          final reservations = snapshot.data!;
-          if (reservations.isEmpty) {
-            return Center(
-              child: Text('예약 내역이 없습니다.', style: theme.typo.body1),
-            );
-          }
+              if (!snapshot.hasData) {
+                return const Center(child: CircularProgressIndicator());
+              }
 
-          return ListView.builder(
-            padding: const EdgeInsets.all(16),
-            itemCount: reservations.length,
-            itemBuilder: (context, index) {
-              final reservation = reservations[index];
-              return Card(
-                margin: const EdgeInsets.only(bottom: 16),
-                child: Padding(
-                  padding: const EdgeInsets.all(16),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          Text(reservation.storeName,
-                              style: theme.typo.headline3),
-                          _StatusBadge(status: reservation.status),
-                        ],
+              final reservations = snapshot.data!;
+              if (reservations.isEmpty) {
+                return Center(
+                  child: Text('예약 내역이 없습니다.', style: theme.typo.body1),
+                );
+              }
+
+              return ListView.builder(
+                padding: EdgeInsets.all(horizontalPadding),
+                itemCount: reservations.length,
+                itemBuilder: (context, index) {
+                  final reservation = reservations[index];
+                  final store =
+                      storeService.getStoreByName(reservation.storeName);
+
+                  return Card(
+                    margin: EdgeInsets.only(bottom: horizontalPadding),
+                    elevation: 0,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(16),
+                      side: BorderSide(
+                        color: theme.color.secondary.withOpacity(0.3),
+                        width: 1,
                       ),
-                      const SizedBox(height: 12),
-                      ...reservation.items.map((item) => Padding(
-                            padding: const EdgeInsets.only(bottom: 8),
-                            child: Row(
-                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                              children: [
-                                Text('${item.productName} x${item.quantity}'),
-                                Text(
-                                    '${NumberFormat('#,###').format(item.price * item.quantity)}원'),
-                              ],
-                            ),
-                          )),
-                      const Divider(),
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    ),
+                    child: Padding(
+                      padding: EdgeInsets.all(isSmallScreen ? 16.0 : 24.0),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text('총 결제금액', style: theme.typo.headline4),
-                          Text(
-                            '${NumberFormat('#,###').format(reservation.totalAmount)}원',
-                            style: theme.typo.headline4.copyWith(
-                              color: theme.color.primary,
+                          // 상단: 상태, 날짜, 예약번호
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              Container(
+                                padding: EdgeInsets.symmetric(
+                                  horizontal: isSmallScreen ? 12 : 16,
+                                  vertical: 8,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: _getStatusColor(
+                                      theme, reservation.status),
+                                  borderRadius: BorderRadius.circular(20),
+                                ),
+                                child: Text(
+                                  _getStatusText(reservation.status),
+                                  style: theme.typo.body1.copyWith(
+                                    color: theme.color.onPrimary,
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                                ),
+                              ),
+                              Column(
+                                crossAxisAlignment: CrossAxisAlignment.end,
+                                children: [
+                                  Text(
+                                    _formatDate(reservation.pickupTime),
+                                    style: theme.typo.body2.copyWith(
+                                      color: theme.color.subtext,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 4),
+                                  Text(
+                                    '예약번호 ${reservation.reservationNum}',
+                                    style: theme.typo.headline2.copyWith(
+                                      fontWeight: FontWeight.bold,
+                                      color: theme.color.primary,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 12),
+
+                          // 매장 정보
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    reservation.storeName,
+                                    style: theme.typo.headline2,
+                                  ),
+                                  const SizedBox(height: 4),
+                                  Text(
+                                    store?.address ?? '주소 정보 없음',
+                                    style: theme.typo.body2.copyWith(
+                                      color: theme.color.subtext,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              Row(
+                                children: [
+                                  _buildActionButton(
+                                    icon: Icons.phone,
+                                    label: '전화하기',
+                                    onTap: () async {
+                                      final Uri url =
+                                          Uri.parse('tel:0507-1425-0357');
+                                      if (await launcher.canLaunchUrl(url)) {
+                                        await launcher.launchUrl(url);
+                                      }
+                                    },
+                                    theme: theme,
+                                  ),
+                                  const SizedBox(width: 16),
+                                  _buildActionButton(
+                                    icon: Icons.map,
+                                    label: '지도보기',
+                                    onTap: () async {
+                                      final address = store?.address ?? '';
+                                      // iOS에서는 Apple Maps, 안드로이드에서는 Google Maps 사용
+                                      final Uri url = Platform.isIOS
+                                          ? Uri.parse(
+                                              'maps://?q=$address') // Apple Maps
+                                          : Uri.parse(
+                                              'https://www.google.com/maps/search/?api=1&query=${Uri.encodeComponent(address)}'); // Google Maps
+
+                                      if (await launcher.canLaunchUrl(url)) {
+                                        await launcher.launchUrl(url);
+                                      } else {
+                                        // 지도 앱을 열 수 없는 경우 구글 맵 웹버전으로 폴백
+                                        final fallbackUrl = Uri.parse(
+                                            'https://www.google.com/maps/search/?api=1&query=${Uri.encodeComponent(address)}');
+                                        await launcher.launchUrl(fallbackUrl,
+                                            mode: launcher.LaunchMode
+                                                .externalApplication);
+                                      }
+                                    },
+                                    theme: theme,
+                                  ),
+                                ],
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 12),
+
+                          // 지도 컨테이너
+                          LayoutBuilder(
+                            builder: (context, constraints) {
+                              return Container(
+                                width: double.infinity,
+                                height: constraints.maxWidth * 0.3, // 반응형 높이
+                                constraints: const BoxConstraints(
+                                  minHeight: 120, // 최소 높이
+                                ),
+                                child: Stack(
+                                  children: [
+                                    ClipRRect(
+                                      borderRadius: BorderRadius.circular(11),
+                                      child: InteractiveViewer(
+                                        transformationController:
+                                            _transformationController,
+                                        boundaryMargin: EdgeInsets.zero,
+                                        minScale: 1.0,
+                                        maxScale: 4.0,
+                                        constrained: true,
+                                        panEnabled: true,
+                                        scaleEnabled: true,
+                                        child: Image.asset(
+                                          'assets/images/mapImage.png',
+                                          fit: BoxFit.cover,
+                                          width: double.infinity,
+                                          height: double.infinity,
+                                        ),
+                                      ),
+                                    ),
+                                    Positioned(
+                                      right: 8,
+                                      bottom: 8,
+                                      child: Container(
+                                        decoration: BoxDecoration(
+                                          color: theme.color.surface
+                                              .withOpacity(0.8),
+                                          borderRadius:
+                                              BorderRadius.circular(8),
+                                        ),
+                                        child: IconButton(
+                                          icon: Icon(
+                                            Icons.zoom_in,
+                                            color: theme.color.primary,
+                                          ),
+                                          onPressed: () {
+                                            _transformationController.value =
+                                                Matrix4.identity()
+                                                  ..scale(2.0)
+                                                  ..translate(-100.0, -50.0);
+                                          },
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              );
+                            },
+                          ),
+                          const SizedBox(height: 8),
+
+                          // 전화하기, 지도보기, 영업시간 Wrap
+                          Column(
+                            children: [
+                              Container(
+                                width: double.infinity,
+                                padding: const EdgeInsets.symmetric(
+                                    vertical: 16, horizontal: 16),
+                                decoration: BoxDecoration(
+                                  color: theme.color.primary.withOpacity(0.1),
+                                  borderRadius: BorderRadius.circular(8),
+                                ),
+                                child: Row(
+                                  mainAxisAlignment:
+                                      MainAxisAlignment.spaceBetween,
+                                  children: [
+                                    Row(
+                                      children: [
+                                        Icon(Icons.access_time,
+                                            size: 18,
+                                            color: theme.color.primary),
+                                        const SizedBox(width: 8),
+                                        Text(
+                                          '픽업시간',
+                                          style: theme.typo.body1.copyWith(
+                                            color: theme.color.primary,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                    Text(
+                                      '${store?.openingTime ?? "00:00"} ~ ${store?.closingTime ?? "00:00"}',
+                                      style: theme.typo.body1.copyWith(
+                                        color: theme.color.primary,
+                                        fontWeight: FontWeight.bold,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 12),
+
+                          // 주문 상품 목록
+                          Container(
+                            margin: const EdgeInsets.only(bottom: 12),
+                            decoration: BoxDecoration(
+                              border: Border.all(
+                                color: theme.color.secondary.withOpacity(0.3),
+                                width: 1,
+                              ),
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                            child: Theme(
+                              data: Theme.of(context).copyWith(
+                                dividerColor: Colors.transparent,
+                                unselectedWidgetColor: theme.color.subtext,
+                                colorScheme: ColorScheme.light(
+                                  primary: theme.color.subtext,
+                                ),
+                              ),
+                              child: ExpansionTile(
+                                tilePadding:
+                                    const EdgeInsets.symmetric(horizontal: 16),
+                                title: Text(
+                                  '${reservation.items[0].productName} 외 ${reservation.items.length - 1}개',
+                                  style: theme.typo.body1,
+                                ),
+                                children: reservation.items.map((item) {
+                                  final product = storeService
+                                      .findProductByName(item.productName);
+                                  return Container(
+                                    margin: const EdgeInsets.fromLTRB(
+                                        16, 0, 16, 12),
+                                    padding: const EdgeInsets.all(16),
+                                    decoration: BoxDecoration(
+                                      border: Border.all(
+                                        color: theme.color.secondary
+                                            .withOpacity(0.3),
+                                        width: 1,
+                                      ),
+                                      borderRadius: BorderRadius.circular(12),
+                                    ),
+                                    child: Row(
+                                      children: [
+                                        Container(
+                                          width: 60,
+                                          height: 60,
+                                          decoration: BoxDecoration(
+                                            borderRadius:
+                                                BorderRadius.circular(8),
+                                            color: theme.color.hintContainer,
+                                          ),
+                                          child: ClipRRect(
+                                            borderRadius:
+                                                BorderRadius.circular(8),
+                                            child: product?.imageUrl != null
+                                                ? Image.network(
+                                                    product!.imageUrl,
+                                                    fit: BoxFit.cover,
+                                                    errorBuilder: (context,
+                                                        error, stackTrace) {
+                                                      return Icon(
+                                                          Icons.fastfood,
+                                                          color: theme
+                                                              .color.subtext);
+                                                    },
+                                                  )
+                                                : Icon(Icons.fastfood,
+                                                    color: theme.color.subtext),
+                                          ),
+                                        ),
+                                        const SizedBox(width: 12),
+                                        Expanded(
+                                          child: Column(
+                                            crossAxisAlignment:
+                                                CrossAxisAlignment.start,
+                                            children: [
+                                              Text(item.productName,
+                                                  style: theme.typo.body1),
+                                              const SizedBox(height: 4),
+                                              Text(
+                                                '${NumberFormat('#,###').format(item.price)}원',
+                                                style:
+                                                    theme.typo.body2.copyWith(
+                                                  color: theme.color.subtext,
+                                                ),
+                                              ),
+                                            ],
+                                          ),
+                                        ),
+                                        Container(
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 14,
+                                            vertical: 6,
+                                          ),
+                                          decoration: BoxDecoration(
+                                            color: theme.color.primary
+                                                .withOpacity(0.1),
+                                            borderRadius:
+                                                BorderRadius.circular(20),
+                                          ),
+                                          child: Text(
+                                            '${item.quantity}개',
+                                            style: theme.typo.body1.copyWith(
+                                              color: theme.color.primary,
+                                              fontWeight: FontWeight.bold,
+                                            ),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  );
+                                }).toList(),
+                              ),
                             ),
                           ),
-                        ],
-                      ),
-                      const SizedBox(height: 12),
-                      Row(
-                        children: [
-                          Icon(Icons.access_time,
-                              size: 16, color: theme.color.subtext),
-                          const SizedBox(width: 4),
-                          Text(
-                            '픽업 예정: ${DateFormat('MM/dd HH:mm').format(reservation.pickupTime)}',
-                            style: theme.typo.body2
-                                .copyWith(color: theme.color.subtext),
+
+                          const SizedBox(height: 16),
+                          Divider(color: theme.color.hint.withOpacity(0.3)),
+                          const SizedBox(height: 16),
+
+                          // 총 결제금액
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              Text('총 결제금액', style: theme.typo.headline4),
+                              Text(
+                                '${NumberFormat('#,###').format(reservation.totalAmount)}원',
+                                style: theme.typo.headline4.copyWith(
+                                  color: theme.color.primary,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
+                            ],
                           ),
+                          const SizedBox(height: 24),
+
+                          // 취소 버튼
+                          if (reservation.status == 'pending')
+                            SizedBox(
+                              width: double.infinity,
+                              child: ElevatedButton(
+                                onPressed: () async {
+                                  final confirmed = await showDialog<bool>(
+                                    context: context,
+                                    builder: (context) => AlertDialog(
+                                      shape: RoundedRectangleBorder(
+                                        borderRadius: BorderRadius.circular(16),
+                                      ),
+                                      title: Text(
+                                        '예약 취소',
+                                        style: theme.typo.headline2.copyWith(
+                                          fontWeight: FontWeight.bold,
+                                        ),
+                                      ),
+                                      content: Text(
+                                        '정말로 예약을 취소하시겠습니까?',
+                                        style: theme.typo.body1,
+                                      ),
+                                      actions: [
+                                        TextButton(
+                                          onPressed: () =>
+                                              Navigator.pop(context, false),
+                                          style: TextButton.styleFrom(
+                                            padding: const EdgeInsets.symmetric(
+                                                horizontal: 16, vertical: 8),
+                                          ),
+                                          child: Text(
+                                            '아니오',
+                                            style: theme.typo.body1.copyWith(
+                                              color: theme.color.subtext,
+                                            ),
+                                          ),
+                                        ),
+                                        ElevatedButton(
+                                          onPressed: () =>
+                                              Navigator.pop(context, true),
+                                          style: ElevatedButton.styleFrom(
+                                            backgroundColor:
+                                                theme.color.primary,
+                                            padding: const EdgeInsets.symmetric(
+                                                horizontal: 16, vertical: 8),
+                                            elevation: 0,
+                                            shape: RoundedRectangleBorder(
+                                              borderRadius:
+                                                  BorderRadius.circular(8),
+                                            ),
+                                          ),
+                                          child: Text(
+                                            '네, 취소합니다',
+                                            style: theme.typo.body1.copyWith(
+                                              color: theme.color.onPrimary,
+                                              fontWeight: FontWeight.bold,
+                                            ),
+                                          ),
+                                        ),
+                                      ],
+                                      actionsPadding: const EdgeInsets.fromLTRB(
+                                          8, 0, 16, 16),
+                                    ),
+                                  );
+
+                                  if (confirmed == true) {
+                                    await reservationService
+                                        .cancelReservation(reservation.id);
+                                  }
+                                },
+                                style: ElevatedButton.styleFrom(
+                                  backgroundColor: theme.color.primary,
+                                  padding:
+                                      const EdgeInsets.symmetric(vertical: 16),
+                                  elevation: 0,
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(12),
+                                  ),
+                                ),
+                                child: Text(
+                                  '예약 취소',
+                                  style: theme.typo.subtitle1.copyWith(
+                                    color: theme.color.onPrimary,
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                                ),
+                              ),
+                            ),
                         ],
                       ),
-                    ],
-                  ),
-                ),
+                    ),
+                  );
+                },
               );
             },
-          );
-        },
-      ),
+          ),
+        );
+      },
     );
   }
-}
 
-class _StatusBadge extends StatelessWidget {
-  final String status;
-
-  const _StatusBadge({required this.status});
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = context.watch<ThemeService>().theme;
-
-    Color backgroundColor;
-    Color textColor;
-    String text;
-
+  Color _getStatusColor(AppTheme theme, String status) {
     switch (status) {
       case 'pending':
-        backgroundColor = theme.color.primary.withOpacity(0.1);
-        textColor = theme.color.primary;
-        text = '준비중';
-        break;
+        return theme.color.primary;
       case 'ready':
-        backgroundColor = Colors.green.withOpacity(0.1);
-        textColor = Colors.green;
-        text = '픽업대기';
-        break;
+        return Colors.green;
       case 'completed':
-        backgroundColor = Colors.grey.withOpacity(0.1);
-        textColor = Colors.grey;
-        text = '완료';
-        break;
+        return theme.color.hint;
+      case 'cancelled':
+        return theme.color.onHintContainer;
+      case 'rejected':
+        return theme.color.tertiary;
       default:
-        backgroundColor = Colors.grey.withOpacity(0.1);
-        textColor = Colors.grey;
-        text = status;
+        return theme.color.hint;
     }
+  }
 
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-      decoration: BoxDecoration(
-        color: backgroundColor,
-        borderRadius: BorderRadius.circular(12),
-      ),
-      child: Text(
-        text,
-        style: theme.typo.body2.copyWith(color: textColor),
+  String _getStatusText(String status) {
+    switch (status) {
+      case 'pending':
+        return '준비중';
+      case 'ready':
+        return '픽업대기';
+      case 'completed':
+        return '완료';
+      case 'cancelled':
+        return '취소됨';
+      case 'rejected':
+        return '거절됨';
+      default:
+        return status;
+    }
+  }
+
+  Widget _buildActionButton({
+    required IconData icon,
+    required String label,
+    required VoidCallback onTap,
+    required AppTheme theme,
+  }) {
+    return InkWell(
+      onTap: onTap,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            padding: const EdgeInsets.all(8),
+            decoration: BoxDecoration(
+              color: theme.color.primary.withOpacity(0.1),
+              shape: BoxShape.circle,
+            ),
+            child: Icon(icon, color: theme.color.primary, size: 20),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            label,
+            style: theme.typo.body2.copyWith(
+              color: theme.color.subtext,
+            ),
+          ),
+        ],
       ),
     );
   }

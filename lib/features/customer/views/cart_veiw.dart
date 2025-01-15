@@ -1,6 +1,7 @@
 import 'package:Thurry/core/services/firebase_auth_service.dart';
 import 'package:Thurry/features/customer/services/reservation_service.dart';
 import 'package:Thurry/services/theme_service.dart';
+import 'package:Thurry/widgets/custom_toast.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../services/cart_service.dart';
@@ -317,18 +318,23 @@ class CartView extends StatelessWidget {
                                   cartService
                                       .delete(cartService.selectedCartItemList);
 
-                                  // 성공 메시지 표시
-                                  ScaffoldMessenger.of(context).showSnackBar(
-                                    const SnackBar(
-                                        content: Text('예약이 완료되었습니다.')),
+                                  // SnackBar를 CustomToast로 교체
+                                  showCustomToast(
+                                    context: context,
+                                    message: '예약이 완료되었습니다.',
+                                    theme: context.read<ThemeService>().theme,
+                                    isSuccess: true,
                                   );
 
                                   // 예약 완료 후 이전 화면으로 이동
                                   Navigator.pop(context);
                                 } catch (e) {
-                                  ScaffoldMessenger.of(context).showSnackBar(
-                                    SnackBar(
-                                        content: Text('예약 중 오류가 발생했습니다: $e')),
+                                  // 에러 메시지도 CustomToast로 교체
+                                  showCustomToast(
+                                    context: context,
+                                    message: '예약 중 오류가 발생했습니다: $e',
+                                    theme: context.read<ThemeService>().theme,
+                                    isSuccess: false,
                                   );
                                 }
                               },

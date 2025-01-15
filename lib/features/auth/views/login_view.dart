@@ -1,3 +1,4 @@
+import 'package:Thurry/widgets/custom_toast.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:Thurry/core/services/firebase_auth_service.dart';
@@ -28,8 +29,11 @@ class _LoginViewState extends State<LoginView> {
               builder: (context) => const CheckRoleView(loginType: 'kakao')),
         );
       } else if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('카카오 로그인에 실패했습니다. 다시 시도해주세요.')),
+        showCustomToast(
+          context: context,
+          message: '카카오 로그인에 실패했습니다. 다시 시도해주세요.',
+          theme: context.read<ThemeService>().theme,
+          isSuccess: false,
         );
       }
     } finally {
@@ -142,10 +146,11 @@ class _LoginViewState extends State<LoginView> {
                                         loginType: 'apple')),
                               );
                             } else if (mounted) {
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                const SnackBar(
-                                    content:
-                                        Text('애플 로그인에 실패했습니다. 다시 시도해주세요.')),
+                              showCustomToast(
+                                context: context,
+                                message: '애플 로그인에 실패했습니다. 다시 시도해주세요.',
+                                theme: context.read<ThemeService>().theme,
+                                isSuccess: false,
                               );
                             }
                           } finally {
