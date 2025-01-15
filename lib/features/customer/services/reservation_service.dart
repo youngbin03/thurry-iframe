@@ -145,4 +145,16 @@ class ReservationService {
         ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
     });
   }
+
+  Future<void> cancelReservation(String reservationId) async {
+    try {
+      await _database
+          .child('reservations')
+          .child(reservationId)
+          .update({'status': 'cancelled'});
+    } catch (e) {
+      print('예약 취소 실패: $e');
+      throw Exception('예약 취소에 실패했습니다.');
+    }
+  }
 }
