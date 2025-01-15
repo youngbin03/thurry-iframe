@@ -100,31 +100,29 @@ class _ReservationListTabState extends State<ReservationListTab>
   DateTime? _selectedDate;
 
   void _sortReservations(List<Reservation> reservations) {
-    switch (_sortBy) {
-      case 'time':
-        reservations.sort((a, b) => a.pickupTime.compareTo(b.pickupTime));
-        break;
-      case 'price_high':
-        reservations.sort((a, b) => b.totalAmount.compareTo(a.totalAmount));
-        break;
-      case 'price_low':
-        reservations.sort((a, b) => a.totalAmount.compareTo(b.totalAmount));
-        break;
-      case 'quantity_high':
-        reservations.sort((a, b) {
+    reservations.sort((a, b) {
+      if (a.status == 'completed' && b.status != 'completed') return 1;
+      if (a.status != 'completed' && b.status == 'completed') return -1;
+
+      switch (_sortBy) {
+        case 'time':
+          return a.pickupTime.compareTo(b.pickupTime);
+        case 'price_high':
+          return b.totalAmount.compareTo(a.totalAmount);
+        case 'price_low':
+          return a.totalAmount.compareTo(b.totalAmount);
+        case 'quantity_high':
           int aTotal = a.items.fold(0, (sum, item) => sum + item.quantity);
           int bTotal = b.items.fold(0, (sum, item) => sum + item.quantity);
           return bTotal.compareTo(aTotal);
-        });
-        break;
-      case 'quantity_low':
-        reservations.sort((a, b) {
+        case 'quantity_low':
           int aTotal = a.items.fold(0, (sum, item) => sum + item.quantity);
           int bTotal = b.items.fold(0, (sum, item) => sum + item.quantity);
           return aTotal.compareTo(bTotal);
-        });
-        break;
-    }
+        default:
+          return 0;
+      }
+    });
   }
 
   Future<void> _selectDate(BuildContext context, AppTheme theme) async {
@@ -261,10 +259,15 @@ class _ReservationListTabState extends State<ReservationListTab>
             ],
             Expanded(
               child: StreamBuilder<List<Reservation>>(
-                stream: managerReservationService.getStoreReservationsByStatus(
-                  widget.storeId,
-                  widget.status,
-                ),
+                stream: widget.status == 'ready'
+                    ? managerReservationService.getStoreReservationsByStatuses(
+                        widget.storeId,
+                        ['ready', 'completed'],
+                      )
+                    : managerReservationService.getStoreReservationsByStatus(
+                        widget.storeId,
+                        widget.status,
+                      ),
                 builder: (context, snapshot) {
                   if (snapshot.connectionState == ConnectionState.waiting) {
                     return const Center(child: CircularProgressIndicator());
@@ -326,15 +329,45 @@ class _ReservationListTabState extends State<ReservationListTab>
                                 ),
                               ),
                             ),
-                            ...dateReservations
-                                .map((reservation) => ReservationCard(
-                                      reservation: reservation,
-                                      status: widget.status,
-                                      theme: theme,
-                                      managerReservationService:
-                                          managerReservationService,
-                                      parentContext: context,
-                                    )),
+                            ...dateReservations.map((reservation) =>
+                                AnimatedSwitcher(
+                                  duration: const Duration(milliseconds: 400),
+                                  switchInCurve: Curves.easeOutQuart,
+                                  switchOutCurve: Curves.easeInQuart,
+                                  transitionBuilder: (Widget child,
+                                      Animation<double> animation) {
+                                    return FadeTransition(
+                                      opacity: CurvedAnimation(
+                                        parent: animation,
+                                        curve: Interval(0.0, 1.0),
+                                      ),
+                                      child: SlideTransition(
+                                        position: animation.drive(
+                                          Tween<Offset>(
+                                            begin: Offset(
+                                                0.0,
+                                                animation.status ==
+                                                        AnimationStatus.reverse
+                                                    ? -0.15
+                                                    : 0.15),
+                                            end: Offset.zero,
+                                          ).chain(CurveTween(
+                                              curve: Curves.easeInOut)),
+                                        ),
+                                        child: child,
+                                      ),
+                                    );
+                                  },
+                                  child: ReservationCard(
+                                    key: ValueKey(reservation.id),
+                                    reservation: reservation,
+                                    status: widget.status,
+                                    theme: theme,
+                                    managerReservationService:
+                                        managerReservationService,
+                                    parentContext: context,
+                                  ),
+                                )),
                           ],
                         );
                       },
@@ -345,12 +378,41 @@ class _ReservationListTabState extends State<ReservationListTab>
                     itemCount: filteredReservations.length,
                     itemBuilder: (context, index) {
                       final reservation = filteredReservations[index];
-                      return ReservationCard(
-                        reservation: reservation,
-                        status: widget.status,
-                        theme: theme,
-                        managerReservationService: managerReservationService,
-                        parentContext: context,
+                      return AnimatedSwitcher(
+                        duration: const Duration(milliseconds: 400),
+                        switchInCurve: Curves.easeOutQuart,
+                        switchOutCurve: Curves.easeInQuart,
+                        transitionBuilder:
+                            (Widget child, Animation<double> animation) {
+                          return FadeTransition(
+                            opacity: CurvedAnimation(
+                              parent: animation,
+                              curve: Interval(0.0, 1.0),
+                            ),
+                            child: SlideTransition(
+                              position: animation.drive(
+                                Tween<Offset>(
+                                  begin: Offset(
+                                      0.0,
+                                      animation.status ==
+                                              AnimationStatus.reverse
+                                          ? -0.15
+                                          : 0.15),
+                                  end: Offset.zero,
+                                ).chain(CurveTween(curve: Curves.easeInOut)),
+                              ),
+                              child: child,
+                            ),
+                          );
+                        },
+                        child: ReservationCard(
+                          key: ValueKey(reservation.id),
+                          reservation: reservation,
+                          status: widget.status,
+                          theme: theme,
+                          managerReservationService: managerReservationService,
+                          parentContext: context,
+                        ),
                       );
                     },
                   );

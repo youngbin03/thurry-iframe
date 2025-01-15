@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import '../../../theme/foundation/app_theme.dart';
 import '../../../services/manager_reservation_service.dart';
+import '../../../widgets/custom_toast.dart';
 
 class ReservationCard extends StatelessWidget {
   final Reservation reservation;
@@ -22,80 +23,140 @@ class ReservationCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Card(
-      elevation: 0,
-      margin: const EdgeInsets.symmetric(vertical: 12, horizontal: 4),
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(16),
-        side: BorderSide(
-          color: theme.color.secondary.withOpacity(0.3),
-          width: 1,
+    final isCompleted = reservation.status == 'completed';
+
+    return InkWell(
+      onTap: status == 'ready'
+          ? () => _handleStatusUpdate(
+                isCompleted ? 'ready' : 'completed',
+                isCompleted ? '픽업완료가 취소되었습니다.' : '픽업완료 처리되었습니다.',
+              )
+          : null,
+      splashFactory: NoSplash.splashFactory,
+      highlightColor: Colors.transparent,
+      child: Card(
+        elevation: 0,
+        margin: const EdgeInsets.symmetric(vertical: 12, horizontal: 4),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(16),
+          side: BorderSide(
+            color: isCompleted
+                ? theme.color.primary
+                : theme.color.secondary.withOpacity(0.3),
+            width: 1,
+          ),
         ),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.all(20),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            _buildHeader(),
-            const SizedBox(height: 20),
-            _buildItemsList(),
-            const SizedBox(height: 20),
-            _buildTotalAmount(),
-            if (status == 'pending') ...[
+        color: isCompleted ? theme.color.primary.withOpacity(0.2) : null,
+        child: Padding(
+          padding: const EdgeInsets.all(20),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              _buildHeader(),
               const SizedBox(height: 20),
-              _buildActionButtons(),
+              _buildItemsList(),
+              const SizedBox(height: 20),
+              _buildTotalAmount(),
+              if (status == 'pending') ...[
+                const SizedBox(height: 20),
+                _buildActionButtons(),
+              ],
             ],
-          ],
+          ),
         ),
       ),
     );
   }
 
   Widget _buildHeader() {
+    final isCompleted = reservation.status == 'completed';
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
         Text(
           '예약번호: ${reservation.reservationNum}',
-          style: theme.typo.headline4,
-        ),
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-          decoration: BoxDecoration(
-            color: theme.color.primary.withOpacity(0.1),
-            borderRadius: BorderRadius.circular(8),
+          style: theme.typo.headline4.copyWith(
+            color: isCompleted ? theme.color.primary : theme.color.text,
           ),
-          child: Row(
+        ),
+        if (status != 'ready') ...[
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+            decoration: BoxDecoration(
+              color: theme.color.primary.withOpacity(0.1),
+              borderRadius: BorderRadius.circular(8),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(
+                  Icons.access_time,
+                  size: 16,
+                  color: theme.color.primary,
+                ),
+                const SizedBox(width: 4),
+                Text(
+                  DateFormat('HH:mm').format(reservation.pickupTime),
+                  style: theme.typo.body1.copyWith(
+                    color: theme.color.primary,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ] else ...[
+          Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(
-                Icons.access_time,
-                size: 16,
-                color: theme.color.primary,
-              ),
-              const SizedBox(width: 4),
               Text(
-                DateFormat('HH:mm').format(reservation.pickupTime),
-                style: theme.typo.body1.copyWith(
+                '픽업완료',
+                style: theme.typo.subtitle2.copyWith(
                   color: theme.color.primary,
-                  fontWeight: FontWeight.bold,
+                  fontWeight: FontWeight.w600,
                 ),
+              ),
+              const SizedBox(width: 8),
+              Container(
+                width: 24,
+                height: 24,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  border: Border.all(
+                    color: reservation.status == 'completed'
+                        ? theme.color.primary
+                        : theme.color.hint,
+                    width: 2,
+                  ),
+                  color: reservation.status == 'completed'
+                      ? theme.color.primary
+                      : Colors.transparent,
+                ),
+                child: reservation.status == 'completed'
+                    ? Icon(
+                        Icons.check,
+                        size: 16,
+                        color: theme.color.onPrimary,
+                      )
+                    : null,
               ),
             ],
           ),
-        ),
+        ],
       ],
     );
   }
 
   Widget _buildItemsList() {
+    final isCompleted = reservation.status == 'completed';
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: Colors.white,
         border: Border.all(
-          color: theme.color.hint.withOpacity(0.2),
+          color: isCompleted
+              ? theme.color.primary
+              : theme.color.hint.withOpacity(0.2),
         ),
         borderRadius: BorderRadius.circular(12),
       ),
@@ -178,11 +239,15 @@ class ReservationCard extends StatelessWidget {
   }
 
   Widget _buildTotalAmount() {
+    final isCompleted = reservation.status == 'completed';
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
+        color: Colors.white,
         border: Border.all(
-          color: theme.color.hint.withOpacity(0.3),
+          color: isCompleted
+              ? theme.color.primary
+              : theme.color.hint.withOpacity(0.3),
         ),
         borderRadius: BorderRadius.circular(12),
       ),
@@ -254,14 +319,20 @@ class ReservationCard extends StatelessWidget {
         newStatus,
       );
       if (parentContext.mounted) {
-        ScaffoldMessenger.of(parentContext).showSnackBar(
-          SnackBar(content: Text(successMessage)),
+        showCustomToast(
+          context: parentContext,
+          message: successMessage,
+          theme: theme,
+          isSuccess: true,
         );
       }
     } catch (e) {
       if (parentContext.mounted) {
-        ScaffoldMessenger.of(parentContext).showSnackBar(
-          SnackBar(content: Text('오류가 발생했습니다: $e')),
+        showCustomToast(
+          context: parentContext,
+          message: '오류가 발생했습니다',
+          theme: theme,
+          isSuccess: false,
         );
       }
     }

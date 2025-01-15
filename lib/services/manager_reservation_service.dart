@@ -147,4 +147,58 @@ class ManagerReservationService extends ChangeNotifier {
       }
     });
   }
+
+  Stream<List<Reservation>> getStoreReservationsByStatuses(
+      String storeId, List<String> statuses) {
+    return _database
+        .child('reservations')
+        .orderByChild('storeId')
+        .equalTo(storeId)
+        .onValue
+        .map((event) {
+      if (event.snapshot.value == null) return [];
+
+      try {
+        final Map<String, dynamic> rawData =
+            Map<String, dynamic>.from(event.snapshot.value as Map);
+        final List<Reservation> reservations = [];
+
+        rawData.forEach((key, value) {
+          if (statuses.contains(value['status'])) {
+            try {
+              final Map<String, dynamic> reservationMap = {
+                'id': key,
+                'createdAt': value['createdAt'],
+                'items': List<Map<String, dynamic>>.from(
+                  (value['items'] as List).map((item) => {
+                        'imageUrl': item['imageUrl'],
+                        'price': item['price'],
+                        'productName': item['productName'],
+                        'quantity': item['quantity'],
+                      }),
+                ),
+                'paymentMethod': value['paymentMethod'],
+                'pickupTime': value['pickupTime'],
+                'reservationNum': value['reservationNum'],
+                'status': value['status'],
+                'storeId': value['storeId'],
+                'storeName': value['storeName'],
+                'totalAmount': value['totalAmount'],
+                'userId': value['userId'],
+              };
+
+              reservations.add(Reservation.fromJson(reservationMap));
+            } catch (e) {
+              print('개별 예약 변환 에러: $e');
+            }
+          }
+        });
+
+        return reservations..sort((a, b) => b.createdAt.compareTo(a.createdAt));
+      } catch (e) {
+        print('데이터 변환 에러: $e');
+        return [];
+      }
+    });
+  }
 }

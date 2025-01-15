@@ -2,6 +2,7 @@ import 'package:Thurry/core/services/firebase_storage_service.dart';
 import 'package:Thurry/features/customer/models/store.dart';
 import 'package:Thurry/features/customer/services/store_service.dart';
 import 'package:Thurry/theme/foundation/app_theme.dart';
+import 'package:Thurry/widgets/custom_toast.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../../services/theme_service.dart';
@@ -99,8 +100,11 @@ class _StoreManagerViewState extends State<StoreManagerView> {
       }
     } catch (e) {
       print('매장 데이터 로딩 실패: $e');
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('매장 정보를 불러오는데 실패했습니다: $e')),
+      showCustomToast(
+        context: context,
+        message: '매장 정보를 불러오는데 실패했습니다.',
+        theme: context.read<ThemeService>().theme,
+        isSuccess: false,
       );
     } finally {
       setState(() => _isLoading = false);
@@ -152,13 +156,19 @@ class _StoreManagerViewState extends State<StoreManagerView> {
         storeImages = updatedImageUrls;
       });
 
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('이미지가 삭제되었습니다.')),
+      showCustomToast(
+        context: context,
+        message: '이미지가 삭제되었습니다.',
+        theme: context.read<ThemeService>().theme,
+        isSuccess: true,
       );
     } catch (e) {
       print('이미지 삭제 실패: $e');
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('이미지 삭제에 실패했습니다: $e')),
+      showCustomToast(
+        context: context,
+        message: '이미지 삭제에 실패했습니다',
+        theme: context.read<ThemeService>().theme,
+        isSuccess: false,
       );
     } finally {
       setState(() => _isLoading = false);
@@ -725,8 +735,11 @@ class _StoreManagerViewState extends State<StoreManagerView> {
 
   Future<void> _handleAddMenu(BuildContext context) async {
     if (_menuNameController.text.isEmpty || _menuPriceController.text.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('메뉴명과 가격을 입력해주세요')),
+      showCustomToast(
+        context: context,
+        message: '메뉴명과 가격을 입력해주세요',
+        theme: context.read<ThemeService>().theme,
+        isSuccess: false,
       );
       return;
     }
@@ -780,16 +793,22 @@ class _StoreManagerViewState extends State<StoreManagerView> {
       });
 
       Navigator.pop(context);
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('메뉴가 추가되었습니다')),
+      showCustomToast(
+        context: context,
+        message: '메뉴가 추가되었습니다',
+        theme: context.read<ThemeService>().theme,
+        isSuccess: true,
       );
 
       // 메뉴 목록 새로고침
       _loadStoreData();
     } catch (e) {
       print('메뉴 추가 실패: $e');
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('메뉴 추가에 실패했습니다: $e')),
+      showCustomToast(
+        context: context,
+        message: '메뉴 추가에 실패했습니다',
+        theme: context.read<ThemeService>().theme,
+        isSuccess: false,
       );
     } finally {
       setState(() => _isLoading = false);
@@ -831,13 +850,19 @@ class _StoreManagerViewState extends State<StoreManagerView> {
 
       await FirebaseDatabase.instance.ref('stores/$_storeId').update(updates);
 
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('매장 정보가 업데이트되었습니다.')),
+      showCustomToast(
+        context: context,
+        message: '매장 정보가 업데이트되었습니다.',
+        theme: context.read<ThemeService>().theme,
+        isSuccess: true,
       );
     } catch (e) {
       print('매장 정보 업데이트 실패: $e');
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('매장 정보 업데이트에 실패했습니다: $e')),
+      showCustomToast(
+        context: context,
+        message: '매장 정보 업데이트에 실패했습니다',
+        theme: context.read<ThemeService>().theme,
+        isSuccess: false,
       );
     } finally {
       setState(() => _isLoading = false);
@@ -1256,16 +1281,22 @@ class _StoreManagerViewState extends State<StoreManagerView> {
           }
         }
 
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('메뉴가 삭제되었습니다')),
+        showCustomToast(
+          context: context,
+          message: '메뉴가 삭제되었습니다',
+          theme: context.read<ThemeService>().theme,
+          isSuccess: true,
         );
 
         _loadStoreData(); // 메뉴 목록 새로고침
       }
     } catch (e) {
       print('Menu deletion failed: $e');
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('메뉴 삭제에 실패했습니다: $e')),
+      showCustomToast(
+        context: context,
+        message: '메뉴 삭제에 실패했습니다',
+        theme: context.read<ThemeService>().theme,
+        isSuccess: false,
       );
     } finally {
       setState(() => _isLoading = false);
