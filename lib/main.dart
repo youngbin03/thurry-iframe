@@ -27,7 +27,6 @@ void main() async {
     options: DefaultFirebaseOptions.currentPlatform,
   );
 
-  // 알림 서비스 초기화 추가
   await NotificationService.initialize();
 
   KakaoSdk.init(
