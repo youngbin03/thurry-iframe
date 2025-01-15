@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:Thurry/core/services/firebase_auth_service.dart';
+import 'package:firebase_database/firebase_database.dart';
 import 'check_role_view.dart';
+import 'package:Thurry/features/manager/views/manager_main_view.dart';
+import 'package:Thurry/features/customer/views/customer_main_view.dart';
 import 'package:flutter_svg/flutter_svg.dart';
-import 'package:Thurry/services/theme_service.dart';
 
 class LoginView extends StatefulWidget {
   const LoginView({super.key});
@@ -15,23 +17,61 @@ class LoginView extends StatefulWidget {
 class _LoginViewState extends State<LoginView> {
   bool _isLoading = false;
 
-  Future<void> _handleKakaoLogin() async {
-    final authService =
-        Provider.of<FirebaseAuthService>(context, listen: false);
+  Future<void> _handleLogin(String loginType) async {
+    final authService = Provider.of<FirebaseAuthService>(context, listen: false);
     setState(() => _isLoading = true);
+
     try {
-      final success = await authService.signInWithKakaoAndFirebase(context);
+      bool success = false;
+      if (loginType == 'kakao') {
+        success = await authService.signInWithKakaoAndFirebase();
+      } else if (loginType == 'apple') {
+        success = await authService.signInWithApple() != null;
+      }
+
       if (success && mounted) {
-        Navigator.pushReplacement(
-          context,
-          MaterialPageRoute(
-              builder: (context) => const CheckRoleView(loginType: 'kakao')),
-        );
+        final currentUser = authService.getCurrentUser();
+
+        if (currentUser == null) {
+          throw Exception("로그인에 실패했습니다. 사용자 정보를 가져올 수 없습니다.");
+        }
+
+        final database = FirebaseDatabase.instance;
+        final userRef = database.ref("users/${currentUser.uid}");
+
+        // 사용자 정보에서 role 가져오기
+        final snapshot = await userRef.child("role").get();
+        final role = snapshot.value;
+
+        if (role == 'manager') {
+          Navigator.pushReplacement(
+            context,
+            MaterialPageRoute(builder: (context) => const ManagerMainView()),
+          );
+        } else if (role == 'customer') {
+          Navigator.pushReplacement(
+            context,
+            MaterialPageRoute(builder: (context) => const CustomerMainView()),
+          );
+        } else {
+          // 최초 가입 유저 (role이 없음)
+          Navigator.pushReplacement(
+            context,
+            MaterialPageRoute(
+              builder: (context) => CheckRoleView(loginType: loginType),
+            ),
+          );
+        }
       } else if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('카카오 로그인에 실패했습니다. 다시 시도해주세요.')),
+          SnackBar(content: Text('$loginType 로그인에 실패했습니다. 다시 시도해주세요.')),
         );
       }
+    } catch (e) {
+      print("로그인 처리 중 오류 발생: $e");
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('로그인에 실패했습니다. 다시 시도해주세요.')),
+      );
     } finally {
       if (mounted) setState(() => _isLoading = false);
     }
@@ -39,7 +79,6 @@ class _LoginViewState extends State<LoginView> {
 
   @override
   Widget build(BuildContext context) {
-    final authService = Provider.of<FirebaseAuthService>(context);
     final screenWidth = MediaQuery.of(context).size.width;
     final screenHeight = MediaQuery.of(context).size.height;
 
@@ -84,7 +123,7 @@ class _LoginViewState extends State<LoginView> {
                           ),
                           elevation: 0,
                         ),
-                        onPressed: () => _handleKakaoLogin(),
+                        onPressed: () => _handleLogin('kakao'),
                         child: Row(
                           mainAxisAlignment: MainAxisAlignment.center,
                           children: [
@@ -124,38 +163,7 @@ class _LoginViewState extends State<LoginView> {
                           ),
                           elevation: 0,
                         ),
-                        onPressed: () async {
-                          setState(() {
-                            _isLoading = true;
-                          });
-                          try {
-                            final authService =
-                                Provider.of<FirebaseAuthService>(context,
-                                    listen: false);
-                            final user =
-                                await authService.signInWithApple(context);
-                            if (user != null && mounted) {
-                              Navigator.pushReplacement(
-                                context,
-                                MaterialPageRoute(
-                                    builder: (context) => const CheckRoleView(
-                                        loginType: 'apple')),
-                              );
-                            } else if (mounted) {
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                const SnackBar(
-                                    content:
-                                        Text('애플 로그인에 실패했습니다. 다시 시도해주세요.')),
-                              );
-                            }
-                          } finally {
-                            if (mounted) {
-                              setState(() {
-                                _isLoading = false;
-                              });
-                            }
-                          }
-                        },
+                        onPressed: () => _handleLogin('apple'),
                         child: Row(
                           mainAxisAlignment: MainAxisAlignment.center,
                           children: [
@@ -224,12 +232,8 @@ class _LoginViewState extends State<LoginView> {
           if (_isLoading)
             Container(
               color: Colors.black.withOpacity(0.3),
-              child: Center(
-                child: CircularProgressIndicator(
-                  valueColor: AlwaysStoppedAnimation<Color>(
-                    context.color.primary,
-                  ),
-                ),
+              child: const Center(
+                child: CircularProgressIndicator(),
               ),
             ),
         ],

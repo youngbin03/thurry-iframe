@@ -57,6 +57,20 @@ class _StoreManagerViewState extends State<StoreManagerView> {
       _loadStoreData();
     });
   }
+  Future<void> _logout() async {
+    try {
+      setState(() => _isLoading = true);
+
+      await FirebaseAuth.instance.signOut();
+      Navigator.of(context).pushReplacementNamed('/login');
+    } catch (e) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('로그아웃에 실패했습니다. 다시 시도해주세요.')),
+      );
+    } finally {
+      setState(() => _isLoading = false);
+    }
+  }
 
   Future<void> _loadStoreData() async {
     setState(() => _isLoading = true);
@@ -180,6 +194,15 @@ class _StoreManagerViewState extends State<StoreManagerView> {
                   padding: const EdgeInsets.symmetric(horizontal: 4),
                   child: Text('매장정보', style: theme.typo.headline1),
                 ),
+                actions: [
+                  TextButton(
+                    onPressed: _logout,
+                    child: Text(
+                      '로그아웃',
+                      style: theme.typo.body2.copyWith(color: theme.color.primary),
+                    ),
+                  ),
+                ],
               ),
               body: Form(
                 key: _formKey,
