@@ -50,12 +50,13 @@ class _CustomerReciptViewState extends State<CustomerReciptView> {
       final newStatus = reservationData['status'] as String;
 
       // 상태가 'ready'로 변경되었을 때만 알림 표시
-      if (newStatus == 'ready') {
-        NotificationService.showNotification(
-          title: '예약 메뉴 준비 완료',
-          body: '주문하신 메뉴가 준비되었습니다. 매장에서 픽업해주세요.',
-        );
-      }
+      // if (newStatus == 'ready') {
+      //   NotificationService.showNotification(
+      //     userId: userId,
+      //     title: '예약 메뉴 준비 완료',
+      //     body: '주문하신 메뉴가 준비되었습니다. 매장에서 픽업해주세요.',
+      //   );
+      // }
     });
   }
 

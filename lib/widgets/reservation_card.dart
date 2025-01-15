@@ -43,7 +43,7 @@ class ReservationCard extends StatelessWidget {
           side: BorderSide(
             color: isCompleted
                 ? theme.color.primary
-                : theme.color.secondary.withOpacity(0.3),
+                : theme.color.secondary.withOpacity(0.6),
             width: 1,
           ),
         ),
@@ -248,7 +248,7 @@ class ReservationCard extends StatelessWidget {
         border: Border.all(
           color: isCompleted
               ? theme.color.primary
-              : theme.color.hint.withOpacity(0.3),
+              : theme.color.secondary.withOpacity(0.6),
         ),
         borderRadius: BorderRadius.circular(12),
       ),
@@ -319,13 +319,6 @@ class ReservationCard extends StatelessWidget {
         reservation.id,
         newStatus,
       );
-
-      if (newStatus == 'ready') {
-        await NotificationService.showNotification(
-          title: '예약 메뉴 준비 완료',
-          body: '주문하신 메뉴가 준비되었습니다. 매장에서 픽업해주세요.',
-        );
-      }
 
       if (parentContext.mounted) {
         showCustomToast(
