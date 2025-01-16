@@ -131,8 +131,10 @@ class _StoreCardState extends State<StoreCard> {
                 builder: (context, storeService, child) {
                   final availableProducts =
                       widget.store.products.where((product) {
-                    final stock = storeService.getDailyStock(product.name);
-                    return stock > 0;
+                    final menuDiscount = storeService.getMenuDailyDiscount(
+                        widget.store.id, product.name);
+                    return menuDiscount != null &&
+                        (menuDiscount['quantity'] as int) > 0;
                   }).toList();
 
                   if (availableProducts.isEmpty) {
@@ -317,11 +319,8 @@ class _StoreCardState extends State<StoreCard> {
                     ),
                     child: Consumer<StoreService>(
                       builder: (context, storeService, child) {
-                        // dailyDiscounts의 재고 합계 계산
                         final totalStock =
-                            widget.store.products.fold(0, (sum, product) {
-                          return sum + storeService.getDailyStock(product.name);
-                        });
+                            storeService.getStoreTotalStock(widget.store.id);
 
                         return Row(
                           mainAxisSize: MainAxisSize.min,

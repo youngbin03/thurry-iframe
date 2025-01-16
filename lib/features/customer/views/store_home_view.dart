@@ -717,7 +717,8 @@ class _StoreHomeViewState extends State<StoreHomeView> {
                                 _shakeKeys[menuId]?.currentState?.shake();
                                 return;
                               }
-                              cartService.addOrUpdateProduct(product.name, 1);
+                              cartService.addOrUpdateProduct(
+                                  product.name, 1, store!);
                             },
                           )
                         : CounterButton(
@@ -727,7 +728,7 @@ class _StoreHomeViewState extends State<StoreHomeView> {
                                 cartService.delete([existingItem]);
                               } else {
                                 cartService.addOrUpdateProduct(
-                                    product.name, newCount);
+                                    product.name, newCount, store!);
                               }
                             },
                             color: theme.color.primary,
