@@ -15,10 +15,10 @@ class DiscountManagerView extends StatefulWidget {
   const DiscountManagerView({Key? key}) : super(key: key);
 
   @override
-  State<DiscountManagerView> createState() => _DiscountManagerViewState();
+  State<DiscountManagerView> createState() => DiscountManagerViewState();
 }
 
-class _DiscountManagerViewState extends State<DiscountManagerView> {
+class DiscountManagerViewState extends State<DiscountManagerView> {
   String? _storeId;
   bool _isLoading = false;
   Store? _store;
@@ -276,6 +276,11 @@ class _DiscountManagerViewState extends State<DiscountManagerView> {
       _globalDiscountRate = 0.0;
       _isLoading = false;
     });
+  }
+
+  // 데이터 새로고침 메서드
+  void refreshData() {
+    _initializeData();
   }
 
   Widget _buildMenuItem(Product product, AppTheme theme, double buttonWidth) {
@@ -600,9 +605,31 @@ class _DiscountManagerViewState extends State<DiscountManagerView> {
         title: Text('할인 메뉴 관리', style: theme.typo.headline2),
         centerTitle: true,
       ),
-      body: Stack(
-        children: [
-          _isLoading
+      body: StreamBuilder<DatabaseEvent>(
+        stream: _storeId != null
+            ? FirebaseDatabase.instance
+                .ref(
+                    'dailyDiscounts/$_storeId/${DateFormat('yyyyMMdd').format(DateTime.now())}')
+                .onValue
+            : null,
+        builder: (context, snapshot) {
+          // 스냅샷이 있을 때만 재고 업데이트
+          if (snapshot.hasData && snapshot.data!.snapshot.exists) {
+            final data = snapshot.data!.snapshot.value as Map<dynamic, dynamic>;
+
+            // 현재 UI에서 수정중인 재고는 유지하면서 Firebase 데이터 반영
+            data.forEach((menuId, value) {
+              final menuData = value as Map<dynamic, dynamic>;
+              if (!_hasChanges) {
+                // 변경사항이 없을 때만 Firebase 데이터로 업데이트
+                _dailyStocks[menuId] = menuData['quantity'] ?? 0;
+                _dailyDiscountRates[menuId] =
+                    (menuData['discountedRate'] ?? 0.0).toDouble();
+              }
+            });
+          }
+
+          return _isLoading
               ? const Center(child: CircularProgressIndicator())
               : Column(
                   children: [
@@ -807,8 +834,8 @@ class _DiscountManagerViewState extends State<DiscountManagerView> {
                             ),
                     ),
                   ],
-                ),
-        ],
+                );
+        },
       ),
       bottomNavigationBar: _hasChanges
           ? BottomButton(
