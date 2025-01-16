@@ -29,8 +29,8 @@ class CartService with ChangeNotifier {
   }
 
   int getStock(String productName) {
-    final totalStock = _stockMap[productName] ?? 0;
-    final cartItem = cartItemList.firstWhere(
+    final dailyStock = _storeService.getDailyStock(productName);
+    final existingItem = cartItemList.firstWhere(
       (item) => item.product.name == productName,
       orElse: () => CartItem(
         product: Product(
@@ -45,7 +45,8 @@ class CartService with ChangeNotifier {
         store: _storeService.currentStore ?? _storeService.stores.first,
       ),
     );
-    return totalStock - cartItem.count;
+
+    return dailyStock - existingItem.count;
   }
 
   void _updateStock(String productName, int quantityDiff) {

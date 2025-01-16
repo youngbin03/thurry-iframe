@@ -52,10 +52,7 @@ class ReservationService {
       );
 
       try {
-        // 새로운 예약번호 생성
         final reservationNum = _generateReservationNumber(store.id);
-        print('생성된 예약번호: $reservationNum');
-
         final now = DateTime.now();
         final pickupTime = now.add(const Duration(minutes: 30));
 
@@ -81,7 +78,20 @@ class ReservationService {
           'reservationNum': reservationNum,
         });
 
-        print('예약 생성 완료: ${newReservationRef.key}, 예약번호: $reservationNum');
+        // 매장 관리자에게 알림 전송
+        final itemText = storeItems.length > 1
+            ? '${storeItems[0].product.name} 외 ${storeItems.length - 1}개'
+            : storeItems[0].product.name;
+
+        try {
+          await NotificationService.showNotification(
+            userId: store.staffs.first, // staffs의 첫 번째 값을 ownerId로 사용
+            title: '새로운 예약',
+            body: '$itemText 메뉴의 새로운 예약이 들어왔습니다.',
+          );
+        } catch (e) {
+          print('알림 전송 실패: $e');
+        }
       } catch (e) {
         print('예약 생성 실패: $e');
         throw Exception('예약 생성에 실패했습니다.');

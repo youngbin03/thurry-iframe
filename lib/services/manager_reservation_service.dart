@@ -80,18 +80,44 @@ class ManagerReservationService extends ChangeNotifier {
         final reservationData = snapshot.value as Map<dynamic, dynamic>;
         final userId = reservationData['userId'] as String;
         final storeName = reservationData['storeName'] as String;
+        final storeId = reservationData['storeId'] as String;
         final items = (reservationData['items'] as List)
             .map((item) => item['productName'] as String)
             .toList();
 
-        // 상태 업데이트
-        await _database
-            .child('reservations')
-            .child(reservationId)
-            .update({'status': newStatus});
-
-        // ready 상태일 때만 해당 고객에게 알림 전송
+        // 예약이 수락될 때만 재고 업데이트
         if (newStatus == 'ready') {
+          final itemsForStock = (reservationData['items'] as List).map((item) {
+            return {
+              'menuName': item['productName'],
+              'quantity': item['quantity'],
+            };
+          }).toList();
+
+          // 오늘 날짜의 재고 업데이트
+          final today =
+              DateTime.now().toString().split(' ')[0].replaceAll('-', '');
+          for (var item in itemsForStock) {
+            final menuName = item['menuName'] as String;
+            final quantity = item['quantity'] as int;
+
+            final stockRef = _database
+                .child('dailyDiscounts')
+                .child(storeId)
+                .child(today)
+                .child(menuName);
+
+            final stockSnapshot = await stockRef.get();
+            if (stockSnapshot.exists) {
+              final currentStock =
+                  (stockSnapshot.value as Map)['quantity'] as int;
+              await stockRef.update({
+                'quantity': currentStock - quantity,
+              });
+            }
+          }
+
+          // 알림 전송
           final itemText = items.length > 1
               ? '${items[0]} 외 ${items.length - 1}개'
               : items[0];
@@ -102,6 +128,12 @@ class ManagerReservationService extends ChangeNotifier {
             body: '$itemText 메뉴가 준비되었습니다.',
           );
         }
+
+        // 상태 업데이트
+        await _database
+            .child('reservations')
+            .child(reservationId)
+            .update({'status': newStatus});
       }
     } catch (e) {
       print('예약 상태 업데이트 실패: $e');
