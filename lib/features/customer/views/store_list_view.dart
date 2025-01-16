@@ -58,26 +58,12 @@ class _StoreListViewState extends State<StoreListView> {
 
   Widget _buildStoreCard(Store store, AppTheme theme) {
     final storeService = context.read<StoreService>();
-    final availableProducts = storeService.getAvailableProducts(store);
 
-    // 총 재고 수량 계산
-    final totalStock = availableProducts.fold(0, (sum, product) {
-      final dailyStock = storeService.getDailyStock(product.name);
-      return sum + dailyStock;
-    });
+    // 총 재고 수량 계산 수정
+    final totalStock = storeService.getStoreTotalStock(store.id);
 
-    // 평균 할인율 계산 (재고가 있는 상품만)
-    double averageDiscount = 0;
-    if (availableProducts.isNotEmpty) {
-      averageDiscount = availableProducts.fold(0.0, (sum, product) {
-            final dailyStock = storeService.getDailyStock(product.name);
-            if (dailyStock > 0) {
-              return sum + product.discountRate;
-            }
-            return sum;
-          }) /
-          availableProducts.length;
-    }
+    // 평균 할인율 계산 수정
+    final averageDiscount = storeService.getStoreMinimumDiscount(store.id);
 
     return Card(
       // ... existing card properties ...
@@ -109,7 +95,7 @@ class _StoreListViewState extends State<StoreListView> {
                 ),
                 Column(
                   children: [
-                    Text('평균 할인율',
+                    Text('최소 할인율',
                         style: theme.typo.body2
                             .copyWith(color: theme.color.primary)),
                     const SizedBox(height: 4),
@@ -134,6 +120,15 @@ class _StoreListViewState extends State<StoreListView> {
     final theme = context.watch<ThemeService>().theme;
     final cartService = context.watch<CartService>();
     final storeService = context.watch<StoreService>();
+
+    // 매장을 재고 수량에 따라 정렬
+    final sortedStores = [...storeService.stores]..sort((a, b) {
+        final stockA = storeService.getStoreTotalStock(a.id);
+        final stockB = storeService.getStoreTotalStock(b.id);
+        if (stockA == 0 && stockB > 0) return 1;
+        if (stockA > 0 && stockB == 0) return -1;
+        return stockB.compareTo(stockA); // 재고가 많은 순으로 정렬
+      });
 
     return Scaffold(
       appBar: AppBar(
@@ -219,9 +214,9 @@ class _StoreListViewState extends State<StoreListView> {
       body: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 8),
         child: ListView.builder(
-          itemCount: storeService.stores.length,
+          itemCount: sortedStores.length,
           itemBuilder: (context, index) {
-            final store = storeService.stores[index];
+            final store = sortedStores[index];
             final remainingItems = store.products.fold(
               0,
               (sum, product) => sum + product.stock,

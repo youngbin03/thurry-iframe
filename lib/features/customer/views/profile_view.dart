@@ -1,3 +1,4 @@
+import 'package:Thurry/theme/foundation/app_theme.dart';
 import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_database/firebase_database.dart';
@@ -19,6 +20,7 @@ class _ProfileViewState extends State<ProfileView> {
   String? _userEmail;
   bool _isLoading = true;
   String _appVersion = '버전 정보를 불러오는 중...';
+  bool _notificationsEnabled = true;
 
   @override
   void initState() {
@@ -133,7 +135,8 @@ class _ProfileViewState extends State<ProfileView> {
       builder: (BuildContext context) {
         return AlertDialog(
           title: Text('회원 탈퇴', style: theme.typo.headline2),
-          content: const Text('정말로 회원 탈퇴를 요청하시겠습니까? 요청이 접수되면 관리자가 계정을 삭제합니다. 완전히 탈퇴가 완료되기까지 최대 30일이 소요될 수 있습니다.'),
+          content: const Text(
+              '정말로 회원 탈퇴를 요청하시겠습니까? 요청이 접수되면 관리자가 계정을 삭제합니다. 완전히 탈퇴가 완료되기까지 최대 30일이 소요될 수 있습니다.'),
           actions: [
             TextButton(
               onPressed: () => Navigator.of(context).pop(false),
@@ -163,89 +166,178 @@ class _ProfileViewState extends State<ProfileView> {
   Widget build(BuildContext context) {
     final theme = context.watch<ThemeService>().theme;
 
-    return GestureDetector(
-      onTap: () => FocusScope.of(context).unfocus(),
-      child: Scaffold(
-        appBar: AppBar(
-          title: Text('프로필', style: theme.typo.headline1),
-          backgroundColor: theme.color.surface,
-          elevation: 0,
-          actions: [
-            Padding(
-              padding: const EdgeInsets.only(right: 8.0), // 약간 왼쪽으로 이동
-              child: Switch(
-                value: theme is DarkTheme,
-                onChanged: (value) {
-                  context.read<ThemeService>().switchTheme(isDarkMode: value);
-                },
-                activeColor: theme.color.primary,
-              ),
-            ),
-          ],
-        ),
-        body: _isLoading
-            ? const Center(
-                child: CircularProgressIndicator(),
-              )
-            : Column(
+    return Scaffold(
+      appBar: AppBar(
+        title: Text('프로필', style: theme.typo.headline1),
+        backgroundColor: theme.color.surface,
+        elevation: 0,
+      ),
+      backgroundColor: theme.color.surface,
+      body: _isLoading
+          ? const Center(child: CircularProgressIndicator())
+          : SingleChildScrollView(
+              child: Column(
                 children: [
-                  Expanded(
-                    child: Center(
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          CircleAvatar(
-                            radius: 50,
-                            backgroundColor: theme.color.primary,
-                            child: Icon(
-                              Icons.person,
-                              size: 50,
-                              color: theme.color.surface,
-                            ),
-                          ),
-                          const SizedBox(height: 20),
-                          Text(
-                            _userName ?? '사용자 이름',
-                            style: theme.typo.headline2,
-                          ),
-                          const SizedBox(height: 10),
-                          Text(
-                            _userEmail ?? 'user@email.com',
-                            style: theme.typo.body1.copyWith(
-                              color: theme.color.subtext,
-                            ),
-                          ),
-                          const SizedBox(height: 30),
-                          GestureDetector(
-                            onTap: () => _showDeleteRequestDialog(context),
-                            child: Text(
-                              '회원 탈퇴',
-                              style: theme.typo.body1.copyWith(
-                                color: theme.color.primary,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
+                  // 프로필 섹션
+                  Container(
+                    color: theme.color.surface,
+                    padding: const EdgeInsets.symmetric(vertical: 20),
+                    child: Column(
+                      children: [
+                        CircleAvatar(
+                          radius: 40,
+                          backgroundColor: theme.color.primary.withOpacity(0.1),
+                          child: Icon(Icons.person,
+                              size: 40, color: theme.color.primary),
+                        ),
+                        const SizedBox(height: 12),
+                        Text(_userName ?? '사용자 이름',
+                            style: theme.typo.headline2),
+                        const SizedBox(height: 4),
+                        Text(_userEmail ?? 'user@email.com',
+                            style: theme.typo.body1
+                                .copyWith(color: theme.color.subtext)),
+                      ],
                     ),
                   ),
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 7),
-                    child: Text(
-                      _appVersion,
-                      style: theme.typo.body2.copyWith(
-                        color: theme.color.subtext,
+                  const SizedBox(height: 35),
+
+                  // 설정 그룹들
+                  _buildSettingGroup(
+                    theme,
+                    [
+                      _buildSettingTile(
+                        theme,
+                        '다크 모드',
+                        icon: Icons.dark_mode,
+                        trailing: Switch.adaptive(
+                          value: theme is DarkTheme,
+                          onChanged: (value) => context
+                              .read<ThemeService>()
+                              .switchTheme(isDarkMode: value),
+                          activeColor: theme.color.primary,
+                        ),
                       ),
-                    ),
+                      _buildDivider(theme),
+                      _buildSettingTile(
+                        theme,
+                        '알림',
+                        icon: Icons.notifications,
+                        trailing: Switch.adaptive(
+                          value: _notificationsEnabled,
+                          onChanged: (value) =>
+                              setState(() => _notificationsEnabled = value),
+                          activeColor: theme.color.primary,
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 35),
+
+                  _buildSettingGroup(
+                    theme,
+                    [
+                      _buildSettingTile(
+                        theme,
+                        '공지사항',
+                        icon: Icons.announcement,
+                        showChevron: true,
+                        onTap: () => Navigator.pushNamed(context, '/notices'),
+                      ),
+                      _buildDivider(theme),
+                      _buildSettingTile(
+                        theme,
+                        _appVersion,
+                        icon: Icons.info,
+                        enabled: false,
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 35),
+
+                  _buildSettingGroup(
+                    theme,
+                    [
+                      _buildSettingTile(
+                        theme,
+                        '로그아웃',
+                        icon: Icons.logout,
+                        textColor: theme.color.primary,
+                        onTap: () => _logout(context),
+                      ),
+                      _buildDivider(theme),
+                      _buildSettingTile(
+                        theme,
+                        '회원 탈퇴',
+                        icon: Icons.delete_forever,
+                        textColor: theme.color.primary,
+                        onTap: () => _showDeleteRequestDialog(context),
+                      ),
+                    ],
                   ),
                 ],
               ),
-        floatingActionButtonLocation: FloatingActionButtonLocation.centerDocked,
-        floatingActionButton: BottomButton(
-          text: '로그아웃',
-          onPressed: () => _logout(context),
-          isEnabled: true,
+            ),
+    );
+  }
+
+  Widget _buildSettingGroup(AppTheme theme, List<Widget> children) {
+    return Container(
+      margin: const EdgeInsets.symmetric(horizontal: 16),
+      decoration: BoxDecoration(
+        color: theme.color.background.withOpacity(0.3),
+        borderRadius: BorderRadius.circular(10),
+      ),
+      child: Column(children: children),
+    );
+  }
+
+  Widget _buildDivider(AppTheme theme) {
+    return Padding(
+      padding: const EdgeInsets.only(left: 54),
+      child: Divider(
+        height: 1,
+        thickness: 0.5,
+        color: theme.color.subtext.withOpacity(0.2),
+      ),
+    );
+  }
+
+  Widget _buildSettingTile(
+    AppTheme theme,
+    String title, {
+    IconData? icon,
+    Widget? trailing,
+    VoidCallback? onTap,
+    Color? textColor,
+    bool enabled = true,
+    bool showChevron = false,
+  }) {
+    return Material(
+      color: Colors.transparent,
+      child: ListTile(
+        contentPadding: const EdgeInsets.symmetric(horizontal: 16),
+        leading: icon != null
+            ? Icon(
+                icon,
+                color: enabled
+                    ? (textColor ?? theme.color.primary)
+                    : theme.color.subtext,
+              )
+            : null,
+        title: Text(
+          title,
+          style: theme.typo.body1.copyWith(
+            color:
+                textColor ?? (enabled ? theme.color.text : theme.color.subtext),
+          ),
         ),
+        trailing: trailing ??
+            (showChevron
+                ? Icon(Icons.chevron_right,
+                    color: theme.color.subtext.withOpacity(0.3))
+                : null),
+        onTap: enabled ? onTap : null,
       ),
     );
   }

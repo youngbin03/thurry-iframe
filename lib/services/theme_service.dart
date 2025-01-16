@@ -44,6 +44,7 @@ class ThemeService with ChangeNotifier {
         backgroundColor: theme.color.surface,
         elevation: 0,
         centerTitle: false,
+        surfaceTintColor: Colors.transparent,
         iconTheme: IconThemeData(
           color: theme.color.subtext,
         ),

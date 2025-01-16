@@ -134,7 +134,7 @@ class _StoreCardState extends State<StoreCard> {
                     final menuDiscount = storeService.getMenuDailyDiscount(
                         widget.store.id, product.name);
                     return menuDiscount != null &&
-                        (menuDiscount['quantity'] as int) > 0;
+                        (menuDiscount['quantity'] as int? ?? 0) > 0;
                   }).toList();
 
                   if (availableProducts.isEmpty) {

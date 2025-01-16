@@ -193,25 +193,23 @@ class StoreService with ChangeNotifier {
   }
 
   int getDailyStock(String productName) {
-    return _dailyStockMap[productName] ?? 0;
+    final stock = _dailyStockMap[productName] ?? 0;
+    // 음수 재고 방지
+    return stock < 0 ? 0 : stock;
   }
 
-  List<Product> getAvailableProducts(Store store) {
-    // 캐시된 상품이 있으면 반환
-    if (_availableProductsCache.containsKey(store.id)) {
-      return _availableProductsCache[store.id]!;
+  List<Product> getAvailableProducts(String storeId) {
+    if (!_availableProductsCache.containsKey(storeId)) {
+      final store = getStoreByName(storeId);
+      if (store == null) return [];
+
+      _availableProductsCache[storeId] = store.products.where((product) {
+        // 재고가 0보다 큰 상품만 반환
+        final stock = getDailyStock(product.name);
+        return stock > 0;
+      }).toList();
     }
-
-    final products = store.products.where((product) {
-      final dailyStock = getDailyStock(product.name);
-      print('상품 ${product.name}의 재고: $dailyStock');
-      return dailyStock > 0;
-    }).toList();
-
-    // 결과를 캐시에 저장
-    _availableProductsCache[store.id] = products;
-    print('사용 가능한 상품 수: ${products.length}');
-    return products;
+    return _availableProductsCache[storeId] ?? [];
   }
 
   // 상품별 할인 정보 가져오기

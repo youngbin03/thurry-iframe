@@ -414,7 +414,7 @@ class _StoreHomeViewState extends State<StoreHomeView> {
                       Consumer<StoreService>(
                         builder: (context, storeService, child) {
                           final availableProducts =
-                              storeService.getAvailableProducts(store);
+                              storeService.getAvailableProducts(store.name);
 
                           if (availableProducts.isEmpty) {
                             return Container(
@@ -510,12 +510,14 @@ class _StoreHomeViewState extends State<StoreHomeView> {
                               crossAxisSpacing: 12,
                               mainAxisSpacing: 12,
                             ),
-                            itemCount:
-                                storeService.getAvailableProducts(store).length,
+                            itemCount: storeService
+                                .getAvailableProducts(store.name)
+                                .length,
                             itemBuilder: (context, index) {
                               return _buildMenuItem(
                                 theme,
-                                storeService.getAvailableProducts(store)[index],
+                                storeService
+                                    .getAvailableProducts(store.name)[index],
                               );
                             },
                           );
