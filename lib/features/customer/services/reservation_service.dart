@@ -1,4 +1,5 @@
 import 'package:Thurry/features/customer/models/reservation.dart';
+import 'package:Thurry/widgets/notification.dart';
 import 'package:firebase_database/firebase_database.dart';
 import '../models/cart_item.dart';
 import '../models/store.dart';
@@ -154,6 +155,20 @@ class ReservationService {
     } catch (e) {
       print('예약 취소 실패: $e');
       throw Exception('예약 취소에 실패했습니다.');
+    }
+  }
+
+  // 예약 상태 변경 시 알림 보내기
+  Future<void> updateReservationStatus(
+      String reservationId, String newStatus) async {
+    try {
+      await _database
+          .child('reservations')
+          .child(reservationId)
+          .update({'status': newStatus});
+    } catch (e) {
+      print('예약 상태 업데이트 실패: $e');
+      throw Exception('예약 상태 업데이트에 실패했습니다.');
     }
   }
 }

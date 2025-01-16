@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:Thurry/core/services/firebase_auth_service.dart';
 import 'package:Thurry/features/customer/models/reservation.dart';
 import 'package:Thurry/features/customer/services/reservation_service.dart';
@@ -9,6 +11,8 @@ import 'package:intl/intl.dart';
 import 'package:Thurry/theme/foundation/app_theme.dart';
 import 'package:url_launcher/url_launcher.dart' as launcher;
 import 'dart:io';
+import 'package:firebase_database/firebase_database.dart';
+import 'package:Thurry/widgets/notification.dart';
 
 class CustomerReciptView extends StatefulWidget {
   const CustomerReciptView({super.key});
@@ -19,16 +23,47 @@ class CustomerReciptView extends StatefulWidget {
 
 class _CustomerReciptViewState extends State<CustomerReciptView> {
   late TransformationController _transformationController;
+  StreamSubscription? _reservationSubscription;
+  final FirebaseAuthService _authService = FirebaseAuthService();
 
   @override
   void initState() {
     super.initState();
     _transformationController = TransformationController();
+    _setupReservationListener();
+  }
+
+  void _setupReservationListener() {
+    final userId = _authService.getCurrentUserUid();
+    if (userId == null) return;
+
+    final reservationsRef =
+        FirebaseDatabase.instance.ref().child('reservations');
+
+    // 사용자의 예약들을 감시
+    _reservationSubscription = reservationsRef
+        .orderByChild('userId')
+        .equalTo(userId)
+        .onChildChanged
+        .listen((event) {
+      final reservationData = event.snapshot.value as Map<dynamic, dynamic>;
+      final newStatus = reservationData['status'] as String;
+
+      // 상태가 'ready'로 변경되었을 때만 알림 표시
+      // if (newStatus == 'ready') {
+      //   NotificationService.showNotification(
+      //     userId: userId,
+      //     title: '예약 메뉴 준비 완료',
+      //     body: '주문하신 메뉴가 준비되었습니다. 매장에서 픽업해주세요.',
+      //   );
+      // }
+    });
   }
 
   @override
   void dispose() {
     _transformationController.dispose();
+    _reservationSubscription?.cancel();
     super.dispose();
   }
 

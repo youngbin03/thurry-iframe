@@ -4,6 +4,7 @@ import 'package:intl/intl.dart';
 import '../../../theme/foundation/app_theme.dart';
 import '../../../services/manager_reservation_service.dart';
 import '../../../widgets/custom_toast.dart';
+import '../../../widgets/notification.dart';
 
 class ReservationCard extends StatelessWidget {
   final Reservation reservation;
@@ -42,7 +43,7 @@ class ReservationCard extends StatelessWidget {
           side: BorderSide(
             color: isCompleted
                 ? theme.color.primary
-                : theme.color.secondary.withOpacity(0.3),
+                : theme.color.secondary.withOpacity(0.6),
             width: 1,
           ),
         ),
@@ -247,7 +248,7 @@ class ReservationCard extends StatelessWidget {
         border: Border.all(
           color: isCompleted
               ? theme.color.primary
-              : theme.color.hint.withOpacity(0.3),
+              : theme.color.secondary.withOpacity(0.6),
         ),
         borderRadius: BorderRadius.circular(12),
       ),
@@ -318,6 +319,7 @@ class ReservationCard extends StatelessWidget {
         reservation.id,
         newStatus,
       );
+
       if (parentContext.mounted) {
         showCustomToast(
           context: parentContext,
