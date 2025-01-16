@@ -105,8 +105,15 @@ class DiscountManagerViewState extends State<DiscountManagerView>
   Future<void> _initializeData() async {
     setState(() => _isLoading = true);
     await _loadStoreData();
-    await _loadDailyDiscounts(); // storeId와 products가 로드된 후에 실행
-    setState(() => _isLoading = false);
+    await _loadDailyDiscounts();
+
+    // 초기 로드 시 정렬 적용
+    setState(() {
+      _displayProducts = List<Product>.from(products)
+        ..sort((a, b) =>
+            (_dailyStocks[b.id] ?? 0).compareTo(_dailyStocks[a.id] ?? 0));
+      _isLoading = false;
+    });
   }
 
   Future<void> _loadStoreData() async {
@@ -200,8 +207,11 @@ class DiscountManagerViewState extends State<DiscountManagerView>
           data.forEach((menuId, value) {
             final menuData = value as Map<dynamic, dynamic>;
             _dailyStocks[menuId] = menuData['quantity'] ?? 0;
-            _dailyDiscountRates[menuId] =
-                (menuData['discountedRate'] ?? 0.0).toDouble();
+            _dailyDiscountRates[menuId] = menuData['discountedRate'] != null
+                ? (menuData['discountedRate'] is int
+                    ? (menuData['discountedRate'] as num).toDouble()
+                    : menuData['discountedRate'] as double)
+                : 0.0;
           });
         }
       });
@@ -297,8 +307,6 @@ class DiscountManagerViewState extends State<DiscountManagerView>
       _lastModifiedProductId = productId;
       _handleChange();
     });
-
-    // 정렬 관련 타이머 로직 제거
   }
 
   void _updateDiscountRate(String productId, double newRate) {
@@ -474,6 +482,8 @@ class DiscountManagerViewState extends State<DiscountManagerView>
                                       ),
                                     ),
                                     dropdownColor: theme.color.surface,
+                                    menuMaxHeight: 300,
+                                    borderRadius: BorderRadius.circular(10),
                                     items: _discountOptions.map((double value) {
                                       final percentage = (value * 100).toInt();
                                       return DropdownMenuItem<double>(
@@ -903,6 +913,8 @@ class DiscountManagerViewState extends State<DiscountManagerView>
                                           color: theme.color.primary,
                                           size: 22,
                                         ),
+                                        menuMaxHeight: 300,
+                                        borderRadius: BorderRadius.circular(10),
                                         items: _discountOptions
                                             .map((double value) {
                                           final percentage =

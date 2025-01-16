@@ -235,11 +235,20 @@ class StoreService with ChangeNotifier {
 
     if (menuItems.isEmpty) return 0.0;
 
-    return menuItems.fold(
-      1.0, // 시작값을 1.0(100%)으로 설정
-      (min, menuData) =>
-          math.min(min, menuData['discountedRate'] as double? ?? 1.0),
-    );
+    return menuItems.fold(1.0, (min, menuData) {
+      final rawRate = menuData['discountedRate'];
+      double rate;
+
+      if (rawRate is int) {
+        rate = rawRate.toDouble();
+      } else if (rawRate is double) {
+        rate = rawRate;
+      } else {
+        rate = 1.0; // 기본값
+      }
+
+      return math.min(min, rate);
+    });
   }
 
   // 상품의 할인된 가격 계산
