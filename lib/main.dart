@@ -5,6 +5,7 @@ import 'package:Thurry/features/customer/views/customer_main_view.dart';
 import 'package:Thurry/features/customer/views/store_home_view.dart';
 import 'package:Thurry/features/manager/views/manager_main_view.dart';
 import 'package:Thurry/services/manager_reservation_service.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:provider/provider.dart';
@@ -97,6 +98,10 @@ class MyApp extends StatelessWidget {
           final cartService = context.read<CartService>();
           cartService.initialize(storeService);
           storeService.initializeStores(cartService);
+
+          // final appleProvider = AppleAuthProvider();
+          // // audience 명시적 설정
+          // appleProvider.setCustomParameters({'audience': 'com.thurry.app'});
 
           return MaterialApp(
             debugShowCheckedModeBanner: false,
