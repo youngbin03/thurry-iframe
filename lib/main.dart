@@ -108,7 +108,7 @@ class MyApp extends StatelessWidget {
               Locale('ko', 'KR'),
             ],
             initialRoute: loggedIn
-                ? (userRole == 'manager' ? '/customer_main' : '/customer_main')
+                ? (userRole == 'manager' ? '/manager_main' : '/customer_main')
                 : '/login',
             routes: {
               '/login': (context) => const LoginView(),
