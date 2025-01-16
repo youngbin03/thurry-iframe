@@ -11,11 +11,13 @@ class StoreCard extends StatefulWidget {
   final AppTheme theme;
   final Store store;
   final int remainingItems;
+  final VoidCallback onTap;
 
   const StoreCard({
     required this.theme,
     required this.store,
     required this.remainingItems,
+    required this.onTap,
     Key? key,
   }) : super(key: key);
 
@@ -32,16 +34,7 @@ class _StoreCardState extends State<StoreCard> {
       onTapDown: (_) => setState(() => _isPressed = true),
       onTapUp: (_) => setState(() => _isPressed = false),
       onTapCancel: () => setState(() => _isPressed = false),
-      onTap: () {
-        final storeService = context.read<StoreService>();
-        storeService.setCurrentStore(widget.store);
-
-        Navigator.pushNamed(
-          context,
-          '/store_detail_view',
-          arguments: widget.store,
-        );
-      },
+      onTap: widget.onTap,
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 100),
         transform: Matrix4.identity()
@@ -134,17 +127,175 @@ class _StoreCardState extends State<StoreCard> {
             const SizedBox(height: 16),
             SizedBox(
               height: 150,
-              child: ListView.builder(
-                scrollDirection: Axis.horizontal,
-                itemCount: widget.store.products.length,
-                padding: const EdgeInsets.only(left: 20),
-                itemBuilder: (context, index) {
-                  final product = widget.store.products[index];
-                  return Padding(
-                    padding: EdgeInsets.only(
-                      right: index == widget.store.products.length - 1 ? 20 : 8,
-                    ),
-                    child: _buildProductCard(product),
+              child: Consumer<StoreService>(
+                builder: (context, storeService, child) {
+                  final availableProducts =
+                      widget.store.products.where((product) {
+                    final menuDiscount = storeService.getMenuDailyDiscount(
+                        widget.store.id, product.name);
+                    return menuDiscount != null &&
+                        (menuDiscount['quantity'] as int) > 0;
+                  }).toList();
+
+                  if (availableProducts.isEmpty) {
+                    return Container(
+                      width: double.infinity,
+                      margin: const EdgeInsets.symmetric(horizontal: 20),
+                      decoration: BoxDecoration(
+                        color: widget.theme.color.background,
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(
+                          color: widget.theme.color.primary.withOpacity(0.1),
+                          width: 1,
+                        ),
+                      ),
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Image.asset(
+                            'assets/images/ThurryLogo2.png',
+                            height: 80,
+                            color: widget.theme.color.primary.withOpacity(0.5),
+                          ),
+                          const SizedBox(height: 12),
+                          Text(
+                            '오늘의 할인 상품이 모두 소진되었어요 🥰',
+                            style: widget.theme.typo.subtitle2.copyWith(
+                              color: widget.theme.color.primary,
+                            ),
+                          ),
+                        ],
+                      ),
+                    );
+                  }
+
+                  return ListView.builder(
+                    scrollDirection: Axis.horizontal,
+                    itemCount: availableProducts.length,
+                    padding: const EdgeInsets.only(left: 20),
+                    itemBuilder: (context, index) {
+                      final product = availableProducts[index];
+                      final discountRate = storeService.getDiscountedPrice(
+                              widget.store.id, product) /
+                          product.price;
+
+                      return Padding(
+                        padding: EdgeInsets.only(
+                          right: index == availableProducts.length - 1 ? 20 : 8,
+                        ),
+                        child: Container(
+                          width: 160,
+                          decoration: BoxDecoration(
+                            color: widget.theme.color.background,
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          child: Stack(
+                            children: [
+                              Container(
+                                height: 150,
+                                child: ClipRRect(
+                                  borderRadius: BorderRadius.circular(12),
+                                  child: Image.network(
+                                    product.imageUrl,
+                                    fit: BoxFit.cover,
+                                    errorBuilder: (context, error, stackTrace) {
+                                      print('이미지 로딩 에러: $error');
+                                      return Container(
+                                        color: widget.theme.color.hintContainer,
+                                        child: Center(
+                                          child: Icon(
+                                            Icons.image_not_supported,
+                                            color: widget.theme.color.subtext,
+                                          ),
+                                        ),
+                                      );
+                                    },
+                                  ),
+                                ),
+                              ),
+                              Container(
+                                height: 150,
+                                decoration: BoxDecoration(
+                                  borderRadius: BorderRadius.circular(12),
+                                  gradient: LinearGradient(
+                                    begin: Alignment.topCenter,
+                                    end: Alignment.bottomCenter,
+                                    colors: [
+                                      Colors.transparent,
+                                      Colors.black.withOpacity(0.7),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                              Positioned(
+                                top: 12,
+                                right: 12,
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 8,
+                                    vertical: 4,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: widget.theme.color.primary
+                                        .withOpacity(0.7),
+                                    borderRadius: BorderRadius.circular(8),
+                                  ),
+                                  child: Text(
+                                    '${((1 - discountRate) * 100).toInt()}%',
+                                    style: widget.theme.typo.body1.copyWith(
+                                      color: widget.theme.color.onPrimary,
+                                      fontWeight: FontWeight.bold,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                              Positioned(
+                                left: 12,
+                                right: 12,
+                                bottom: 12,
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      product.name,
+                                      style: widget.theme.typo.body1.copyWith(
+                                        color: Colors.white,
+                                        fontWeight: FontWeight.bold,
+                                      ),
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                                    const SizedBox(height: 4),
+                                    Row(
+                                      children: [
+                                        Text(
+                                          '₩${NumberFormat('#,###').format(product.price)}',
+                                          style:
+                                              widget.theme.typo.body2.copyWith(
+                                            decoration:
+                                                TextDecoration.lineThrough,
+                                            color: Colors.white70,
+                                          ),
+                                        ),
+                                        const SizedBox(width: 8),
+                                        Text(
+                                          '₩${NumberFormat('#,###').format(storeService.getDiscountedPrice(widget.store.id, product))}',
+                                          style: widget.theme.typo.headline3
+                                              .copyWith(
+                                            color: Colors.white,
+                                            fontWeight: FontWeight.bold,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      );
+                    },
                   );
                 },
               ),
@@ -166,30 +317,37 @@ class _StoreCardState extends State<StoreCard> {
                         width: 1,
                       ),
                     ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(
-                          Icons.inventory_2_outlined,
-                          size: 16,
-                          color: widget.theme.color.primary,
-                        ),
-                        const SizedBox(width: 6),
-                        Text(
-                          '남은 수량',
-                          style: widget.theme.typo.body2.copyWith(
-                            color: widget.theme.color.primary,
-                          ),
-                        ),
-                        const SizedBox(width: 4),
-                        Text(
-                          '${widget.store.totalRemainingStock}개',
-                          style: widget.theme.typo.headline5.copyWith(
-                            color: widget.theme.color.primary,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                      ],
+                    child: Consumer<StoreService>(
+                      builder: (context, storeService, child) {
+                        final totalStock =
+                            storeService.getStoreTotalStock(widget.store.id);
+
+                        return Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              Icons.inventory_2_outlined,
+                              size: 16,
+                              color: widget.theme.color.primary,
+                            ),
+                            const SizedBox(width: 6),
+                            Text(
+                              '남은 수량',
+                              style: widget.theme.typo.body2.copyWith(
+                                color: widget.theme.color.primary,
+                              ),
+                            ),
+                            const SizedBox(width: 4),
+                            Text(
+                              '${totalStock}개',
+                              style: widget.theme.typo.headline5.copyWith(
+                                color: widget.theme.color.primary,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ],
+                        );
+                      },
                     ),
                   ),
                   const Spacer(),
@@ -215,125 +373,6 @@ class _StoreCardState extends State<StoreCard> {
             ),
           ],
         ),
-      ),
-    );
-  }
-
-  Widget _buildProductCard(Product product) {
-    return Container(
-      width: 160,
-      decoration: BoxDecoration(
-        color: widget.theme.color.background,
-        borderRadius: BorderRadius.circular(12),
-      ),
-      child: Stack(
-        children: [
-          Container(
-            height: 150,
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(12),
-              child: Image.network(
-                product.imageUrl,
-                fit: BoxFit.cover,
-                errorBuilder: (context, error, stackTrace) {
-                  print('이미지 로딩 에러: $error');
-                  return Container(
-                    color: widget.theme.color.hintContainer,
-                    child: Center(
-                      child: Icon(
-                        Icons.image_not_supported,
-                        color: widget.theme.color.subtext,
-                      ),
-                    ),
-                  );
-                },
-              ),
-            ),
-          ),
-          Container(
-            height: 150,
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(12),
-              gradient: LinearGradient(
-                begin: Alignment.topCenter,
-                end: Alignment.bottomCenter,
-                colors: [
-                  Colors.transparent,
-                  Colors.black.withOpacity(0.7),
-                ],
-              ),
-            ),
-          ),
-          Positioned(
-            top: 12,
-            right: 12,
-            child: Container(
-              padding: const EdgeInsets.symmetric(
-                horizontal: 8,
-                vertical: 4,
-              ),
-              decoration: BoxDecoration(
-                color: widget.theme.color.primary.withOpacity(0.7),
-                borderRadius: BorderRadius.circular(8),
-              ),
-              child: Text(
-                '${(product.discountRate * 100).toInt()}%',
-                style: widget.theme.typo.body1.copyWith(
-                  color: widget.theme.color.onPrimary,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-            ),
-          ),
-          Positioned(
-            left: 12,
-            right: 12,
-            bottom: 12,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  product.name,
-                  style: widget.theme.typo.body1.copyWith(
-                    color: Colors.white,
-                    fontWeight: FontWeight.bold,
-                  ),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-                const SizedBox(height: 4),
-                Row(
-                  children: [
-                    Flexible(
-                      child: FittedBox(
-                        fit: BoxFit.scaleDown,
-                        child: Row(
-                          children: [
-                            Text(
-                              '₩${NumberFormat('#,###').format(product.price)}',
-                              style: widget.theme.typo.body2.copyWith(
-                                decoration: TextDecoration.lineThrough,
-                                color: Colors.white70,
-                              ),
-                            ),
-                            const SizedBox(width: 8),
-                            Text(
-                              '₩${NumberFormat('#,###').format(product.discountedPrice)}',
-                              style: widget.theme.typo.headline3.copyWith(
-                                color: Colors.white,
-                                fontWeight: FontWeight.bold,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ],
-            ),
-          ),
-        ],
       ),
     );
   }
