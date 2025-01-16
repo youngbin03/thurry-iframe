@@ -27,6 +27,8 @@ class StoreService with ChangeNotifier {
   // 매장별 일일 할인 정보를 저장할 맵 추가
   final Map<String, Map<String, dynamic>> _dailyDiscountMap = {};
 
+  final Set<String> _loadedStoreImages = {}; // 프리로딩된 이미지 추적
+
   List<Store> get stores => _searchQuery.isEmpty ? _stores : _filteredStores;
 
   void setCurrentStore(Store store) {
@@ -430,5 +432,13 @@ class StoreService with ChangeNotifier {
       print('할인율 업데이트 실패: $e');
       throw Exception('할인율 업데이트에 실패했습니다.');
     }
+  }
+
+  bool isStoreImageLoaded(String storeId) {
+    return _loadedStoreImages.contains(storeId);
+  }
+
+  void markStoreImageAsLoaded(String storeId) {
+    _loadedStoreImages.add(storeId);
   }
 }

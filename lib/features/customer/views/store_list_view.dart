@@ -31,23 +31,45 @@ class _StoreListViewState extends State<StoreListView> {
 
   Future<void> _loadInitialData() async {
     final storeService = context.read<StoreService>();
+
+    // 1. 먼저 기본 매장 정보 로드
     await storeService.loadStores();
 
-    // 각 매장의 재고 정보 로드
-    for (var store in storeService.stores) {
-      print('매장 재고 로드 시작: ${store.name}');
-      await storeService.loadStoreDailyStock(store.id);
+    // 2. 초기 화면에 보이는 매장들의 재고 정보 로드
+    final initialStores = storeService.stores.take(5);
+    for (var store in initialStores) {
+      if (!_loadedStores.contains(store.id)) {
+        await storeService.loadStoreDailyStock(store.id);
+        await _precacheStoreImages(store);
+        _loadedStores.add(store.id);
+        print('매장 데이터 로드 완료: ${store.name}');
+      }
     }
   }
 
-  // 이미지 프리캐싱 메서드 추가
-  void _precacheStoreImages() {
-    final stores = context.read<StoreService>().stores;
-    for (var store in stores) {
-      for (var imageUrl in store.imageUrls) {
-        precacheImage(NetworkImage(imageUrl), context);
+  Future<void> _precacheStoreImages(Store store) async {
+    final storeService = context.read<StoreService>();
+    if (storeService.isStoreImageLoaded(store.id)) return;
+
+    // 매장 이미지 프리로딩
+    for (var imageUrl in store.imageUrls) {
+      try {
+        await precacheImage(NetworkImage(imageUrl), context);
+      } catch (e) {
+        print('매장 이미지 프리로딩 실패: $imageUrl');
       }
     }
+
+    // 메뉴 이미지 프리로딩
+    for (var product in store.products) {
+      try {
+        await precacheImage(NetworkImage(product.imageUrl), context);
+      } catch (e) {
+        print('메뉴 이미지 프리로딩 실패: ${product.imageUrl}');
+      }
+    }
+
+    storeService.markStoreImageAsLoaded(store.id);
   }
 
   @override
@@ -217,6 +239,14 @@ class _StoreListViewState extends State<StoreListView> {
           itemCount: sortedStores.length,
           itemBuilder: (context, index) {
             final store = sortedStores[index];
+
+            // 아직 로드되지 않은 매장의 데이터만 로드
+            if (!_loadedStores.contains(store.id)) {
+              _loadedStores.add(store.id); // 먼저 추가하여 중복 호출 방지
+              storeService.loadStoreDailyStock(store.id);
+              _precacheStoreImages(store);
+            }
+
             final remainingItems = store.products.fold(
               0,
               (sum, product) => sum + product.stock,
