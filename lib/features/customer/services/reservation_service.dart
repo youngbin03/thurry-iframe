@@ -101,12 +101,25 @@ class ReservationService {
 
   Map<Store, List<CartItem>> _groupItemsByStore(List<CartItem> items) {
     final map = <Store, List<CartItem>>{};
+    final itemsByStoreId = <String, List<CartItem>>{};
 
+    // storeId 기준으로 먼저 그룹화
     for (final item in items) {
-      if (!map.containsKey(item.store)) {
-        map[item.store] = [];
+      final storeId = item.store.id;
+      if (!itemsByStoreId.containsKey(storeId)) {
+        itemsByStoreId[storeId] = [];
       }
-      map[item.store]!.add(item);
+      itemsByStoreId[storeId]!.add(item);
+    }
+
+    // 그룹화된 아이템을 Store 객체와 매핑
+    for (final entry in itemsByStoreId.entries) {
+      final storeId = entry.key;
+      final storeItems = entry.value;
+      if (storeItems.isNotEmpty) {
+        final store = storeItems.first.store;
+        map[store] = storeItems;
+      }
     }
 
     return map;
