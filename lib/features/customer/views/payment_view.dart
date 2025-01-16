@@ -1,8 +1,11 @@
+import 'package:Thurry/theme/foundation/app_theme.dart';
+import 'package:cloud_functions/cloud_functions.dart';
 import 'package:flutter/material.dart';
-import 'package:tosspayments_widget_sdk_flutter/model/payment_info.dart';
-import 'package:tosspayments_widget_sdk_flutter/payment_widget.dart';
-import 'package:tosspayments_widget_sdk_flutter/model/payment_widget_options.dart';
-import 'package:tosspayments_widget_sdk_flutter/widgets/payment_method.dart';
+import 'package:provider/provider.dart';
+import 'package:Thurry/theme/light_theme.dart';
+import 'package:Thurry/services/theme_service.dart';
+import 'package:intl/intl.dart';
+import 'kakaopay_webview.dart';
 
 class PaymentView extends StatefulWidget {
   final int totalAmount;
@@ -14,73 +17,255 @@ class PaymentView extends StatefulWidget {
 }
 
 class _PaymentViewState extends State<PaymentView> {
-  late PaymentWidget _paymentWidget;
-
-  @override
-  void initState() {
-    super.initState();
-
-    _paymentWidget = PaymentWidget(
-      clientKey: "test_gck_docs_Ovk5rk1EwkEbP0W43n07xlzm", // 실제 키로 교체
-      customerKey: "customer_key_123", // 사용자 식별 키
-    );
-
-    // PaymentMethodWidget 렌더링
-    _initializePaymentMethods();
-  }
-
-  Future<void> _initializePaymentMethods() async {
-    try {
-      await _paymentWidget.renderPaymentMethods(
-        selector: 'methods',
-        amount: Amount(
-          value: widget.totalAmount,
-          currency: Currency.KRW,
-          country: "KR",
-        ),
-      );
-      debugPrint("renderPaymentMethods 성공: ");
-    } catch (e) {
-      debugPrint("결제 방법 렌더링 실패: $e");
-    }
-  }
+  String? _selectedPaymentMethod; // 선택된 결제 수단을 관리하는 상태 변수
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: const Text('결제 페이지')),
-      body: Column(
-        children: [
-          // 결제 수단 위젯
-          Expanded(
-            child: PaymentMethodWidget(
-              paymentWidget: _paymentWidget,
-              selector: 'methods', // renderPaymentMethods와 동일한 selector
-            ),
-          ),
-          // 결제 버튼
-          ElevatedButton(
-            onPressed: () async {
-              try {
-                final paymentResult = await _paymentWidget.requestPayment(
-                  paymentInfo: PaymentInfo(
-                    orderId: "order_${DateTime.now().millisecondsSinceEpoch}",
-                    orderName: "장바구니 결제",
-                  ),
-                );
+    final theme = context.theme;
 
-                if (paymentResult.success != null) {
-                  debugPrint("결제 성공: ${paymentResult.success}");
-                } else if (paymentResult.fail != null) {
-                  debugPrint("결제 실패: ${paymentResult.fail?.errorMessage}");
-                }
-              } catch (e) {
-                debugPrint("결제 오류: $e");
-              }
-            },
-            child: const Text('결제하기'),
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(
+          '결제 페이지',
+          style: theme.typo.headline2.copyWith(color: theme.color.text),
+        ),
+      ),
+      body: Padding(
+        padding: const EdgeInsets.all(16.0),
+        child: Column(
+          children: [
+            // 결제 금액 표시
+            Container(
+              padding: const EdgeInsets.all(16.0),
+              decoration: BoxDecoration(
+                color: theme.color.surface,
+                borderRadius: BorderRadius.circular(12),
+                boxShadow: [
+                  BoxShadow(
+                    color: theme.color.background,
+                    blurRadius: 8,
+                    offset: const Offset(0, 4),
+                  ),
+                ],
+              ),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Text(
+                    '총 결제 금액:',
+                    style: theme.typo.body1.copyWith(color: theme.color.text),
+                  ),
+                  Text(
+                    '₩${NumberFormat('#,###').format(widget.totalAmount)}',
+                    style: theme.typo.headline3.copyWith(
+                      color: theme.color.primary,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 24),
+            // 결제 수단 선택
+            Expanded(
+              child: ListView(
+                children: [
+                  PaymentOption(
+                    title: '카카오페이',
+                    icon: Icons.payment,
+                    theme: theme,
+                    isSelected: _selectedPaymentMethod == '카카오페이',
+                    onTap: () {
+                      setState(() {
+                        _selectedPaymentMethod =
+                            _selectedPaymentMethod == '카카오페이' ? null : '카카오페이';
+                      });
+                    },
+                  ),
+                  PaymentOption(
+                    title: '네이버페이',
+                    icon: Icons.payments_outlined,
+                    theme: theme,
+                    isSelected: _selectedPaymentMethod == '네이버페이',
+                    onTap: () {
+                      setState(() {
+                        _selectedPaymentMethod =
+                            _selectedPaymentMethod == '네이버페이' ? null : '네이버페이';
+                      });
+                    },
+                  ),
+                  PaymentOption(
+                    title: '신용카드',
+                    icon: Icons.credit_card,
+                    theme: theme,
+                    isSelected: _selectedPaymentMethod == '신용카드',
+                    onTap: () {
+                      setState(() {
+                        _selectedPaymentMethod =
+                            _selectedPaymentMethod == '신용카드' ? null : '신용카드';
+                      });
+                    },
+                  ),
+                ],
+              ),
+            ),
+            // 결제 버튼
+            Padding(
+              padding: const EdgeInsets.only(top: 16.0, bottom: 32.0),
+              child: ElevatedButton(
+                onPressed: _selectedPaymentMethod != null
+                    ? () {
+                        _handlePayment();
+                      }
+                    : null, // 결제 수단이 선택되지 않으면 버튼 비활성화
+                style: ElevatedButton.styleFrom(
+                  minimumSize: const Size.fromHeight(50),
+                  backgroundColor: _selectedPaymentMethod != null
+                      ? theme.color.primary
+                      : theme.color.subtext,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(16),
+                  ),
+                ),
+                child: Text(
+                  '결제하기',
+                  style: TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.w200,
+                    color: theme.color.surface,
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  void _handlePayment() {
+    switch (_selectedPaymentMethod) {
+      case '카카오페이':
+        _handleKakaoPay();
+        break;
+      case '네이버페이':
+        _handleNaverPay();
+        break;
+      case '신용카드':
+        _handleCreditCard();
+        break;
+      default:
+        print('결제 수단이 선택되지 않았습니다.');
+    }
+  }
+
+  void _handleKakaoPay() async {
+    try {
+      // 1. Firebase Functions 또는 서버 호출로 결제 URL 가져오기
+      final HttpsCallable callable =
+          FirebaseFunctions.instance.httpsCallable('kakaoPayReady');
+
+      final response = await callable.call({
+        'totalAmount': widget.totalAmount.toString(), // 결제 금액
+        'orderId': 'order123', // 주문 ID
+        'userId': 'user123', // 사용자 ID
+        'itemName': '테스트 상품', // 상품 이름
+      });
+
+      final data = response.data as Map<String, dynamic>;
+      if (data['success'] == true) {
+        final paymentUrl = data['next_redirect_url'];
+
+        // 2. 웹뷰를 열고 결제 진행
+        final result = await Navigator.push(
+          context,
+          MaterialPageRoute(
+            builder: (context) => KakaoPayWebView(paymentUrl: paymentUrl),
           ),
-        ],
+        );
+
+        // 3. 결제 결과 처리
+        if (result == "결제 성공") {
+          print("결제 성공");
+          // 결제 성공 로직 추가
+        } else if (result == "결제 취소") {
+          print("결제 취소");
+          // 결제 취소 로직 추가
+        } else if (result == "결제 실패") {
+          print("결제 실패");
+          // 결제 실패 로직 추가
+        }
+      } else {
+        print('결제 준비 실패: ${data['message']}');
+        // 실패 메시지 표시
+      }
+    } catch (e) {
+      print('결제 준비 오류: $e');
+      // 오류 처리
+    }
+  }
+
+  void _handleNaverPay() {
+    // 네이버페이 결제 로직
+    print('네이버페이 결제 진행');
+  }
+
+  void _handleCreditCard() {
+    // 신용카드 결제 로직
+    print('신용카드 결제 진행');
+  }
+}
+
+class PaymentOption extends StatelessWidget {
+  final String title;
+  final IconData icon;
+  final AppTheme theme;
+  final VoidCallback onTap;
+  final bool isSelected;
+
+  const PaymentOption({
+    super.key,
+    required this.title,
+    required this.icon,
+    required this.theme,
+    required this.onTap,
+    required this.isSelected,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        margin: const EdgeInsets.only(bottom: 16.0),
+        padding: const EdgeInsets.all(16.0),
+        decoration: BoxDecoration(
+          color: isSelected ? theme.color.inactive : theme.color.surface,
+          borderRadius: BorderRadius.circular(12),
+          boxShadow: [
+            BoxShadow(
+              color: theme.color.background,
+              blurRadius: 8,
+              offset: const Offset(0, 4),
+            ),
+          ],
+        ),
+        child: Row(
+          children: [
+            Icon(
+              icon,
+              color: theme.color.primary,
+            ),
+            const SizedBox(width: 16),
+            Text(
+              title,
+              style: theme.typo.body1.copyWith(
+                color: isSelected ? theme.color.primary : theme.color.text,
+                fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
