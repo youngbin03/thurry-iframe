@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_database/firebase_database.dart';
+import 'package:package_info_plus/package_info_plus.dart';
 import 'package:provider/provider.dart';
 import '../../../services/theme_service.dart';
 import '../../../widgets/bottom_button.dart';
@@ -16,11 +17,13 @@ class _ProfileViewState extends State<ProfileView> {
   String? _userName;
   String? _userEmail;
   bool _isLoading = true;
+  String _appVersion = '버전 정보를 불러오는 중...';
 
   @override
   void initState() {
     super.initState();
     _fetchUserData();
+    _fetchAppVersion();
   }
 
   Future<void> _fetchUserData() async {
@@ -33,7 +36,6 @@ class _ProfileViewState extends State<ProfileView> {
       final database = FirebaseDatabase.instance;
       final userRef = database.ref("users/${currentUser.uid}");
 
-      // 사용자 정보 가져오기
       final snapshot = await userRef.get();
       if (snapshot.exists) {
         final data = snapshot.value as Map;
@@ -59,20 +61,29 @@ class _ProfileViewState extends State<ProfileView> {
     }
   }
 
+  Future<void> _fetchAppVersion() async {
+    try {
+      final packageInfo = await PackageInfo.fromPlatform();
+      setState(() {
+        _appVersion = '버전: ${packageInfo.version} ';
+      });
+    } catch (e) {
+      print("앱 버전 가져오기 실패: $e");
+      setState(() {
+        _appVersion = '버전 정보를 불러오지 못했습니다.';
+      });
+    }
+  }
+
   Future<void> _logout(BuildContext context) async {
     try {
       final currentUser = FirebaseAuth.instance.currentUser;
       final email = currentUser?.email ?? '알 수 없음';
 
       await FirebaseAuth.instance.signOut();
-
-      // 로그 출력
       debugPrint('[$email] 계정으로부터 로그아웃 성공');
-
-      // 로그아웃 후 이동
       Navigator.of(context).pushReplacementNamed('/login');
     } catch (e) {
-      // 에러 처리
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text('로그아웃에 실패했습니다. 다시 시도해주세요.')),
       );
@@ -93,19 +104,16 @@ class _ProfileViewState extends State<ProfileView> {
       final database = FirebaseDatabase.instance;
       final requestRef = database.ref("account_deletion_requests");
 
-      // 탈퇴 요청 정보 저장
       await requestRef.child(currentUser.uid).set({
         'uid': currentUser.uid,
         'email': currentUser.email ?? '알 수 없음',
         'requestTime': DateTime.now().toIso8601String(),
       });
 
-      // 사용자에게 탈퇴 요청 완료 메시지 표시
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('회원 탈퇴 요청이 완료되었습니다. 관리자가 처리할 예정입니다.')),
       );
 
-      // 로그아웃 처리
       await FirebaseAuth.instance.signOut();
       Navigator.of(context).pushReplacementNamed('/login');
     } catch (e) {
@@ -166,43 +174,58 @@ class _ProfileViewState extends State<ProfileView> {
             ? const Center(
                 child: CircularProgressIndicator(),
               )
-            : Center(
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    CircleAvatar(
-                      radius: 50,
-                      backgroundColor: theme.color.primary,
-                      child: Icon(
-                        Icons.person,
-                        size: 50,
-                        color: theme.color.surface,
+            : Column(
+                children: [
+                  Expanded(
+                    child: Center(
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          CircleAvatar(
+                            radius: 50,
+                            backgroundColor: theme.color.primary,
+                            child: Icon(
+                              Icons.person,
+                              size: 50,
+                              color: theme.color.surface,
+                            ),
+                          ),
+                          const SizedBox(height: 20),
+                          Text(
+                            _userName ?? '사용자 이름',
+                            style: theme.typo.headline2,
+                          ),
+                          const SizedBox(height: 10),
+                          Text(
+                            _userEmail ?? 'user@email.com',
+                            style: theme.typo.body1.copyWith(
+                              color: theme.color.subtext,
+                            ),
+                          ),
+                          const SizedBox(height: 30),
+                          GestureDetector(
+                            onTap: () => _showDeleteRequestDialog(context),
+                            child: Text(
+                              '회원 탈퇴',
+                              style: theme.typo.body1.copyWith(
+                                color: theme.color.primary,
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
                     ),
-                    const SizedBox(height: 20),
-                    Text(
-                      _userName ?? '사용자 이름',
-                      style: theme.typo.headline2,
-                    ),
-                    const SizedBox(height: 10),
-                    Text(
-                      _userEmail ?? 'user@email.com',
-                      style: theme.typo.body1.copyWith(
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 7),
+                    child: Text(
+                      _appVersion,
+                      style: theme.typo.body2.copyWith(
                         color: theme.color.subtext,
                       ),
                     ),
-                    const SizedBox(height: 30),
-                    GestureDetector(
-                      onTap: () => _showDeleteRequestDialog(context),
-                      child: Text(
-                        '회원 탈퇴',
-                        style: theme.typo.body1.copyWith(
-                          color: theme.color.primary,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
+                  ),
+                ],
               ),
         floatingActionButtonLocation: FloatingActionButtonLocation.centerDocked,
         floatingActionButton: BottomButton(
