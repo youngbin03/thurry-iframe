@@ -1,3 +1,4 @@
+import 'package:Thurry/core/services/firebase_auth_service.dart';
 import 'package:Thurry/features/manager/views/discount_manager_view.dart';
 import 'package:Thurry/features/manager/views/manager_receipt_view.dart';
 import 'package:Thurry/features/manager/views/store_manager_view.dart';
@@ -6,6 +7,8 @@ import 'package:flutter_svg/flutter_svg.dart';
 import 'package:provider/provider.dart';
 import '../../../theme/foundation/app_theme.dart';
 import '../../../services/theme_service.dart';
+import 'package:firebase_database/firebase_database.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 
 class ManagerMainView extends StatefulWidget {
   const ManagerMainView({Key? key}) : super(key: key);
@@ -16,21 +19,59 @@ class ManagerMainView extends StatefulWidget {
 
 class _ManagerMainViewState extends State<ManagerMainView> {
   int _selectedIndex = 0;
+  String storeId = '';
+  bool _isLoading = true;
 
-  final List<Widget> _screens = [
-    StoreManagerView(storeName: '한양 베이커리'),
-    const ManagerReceiptView(),
-    const DiscountManagerView(),
-  ];
+  final GlobalKey<DiscountManagerViewState> _discountManagerKey = GlobalKey();
+
+  @override
+  void initState() {
+    super.initState();
+    _initializeStoreId();
+  }
+
+  Future<void> _initializeStoreId() async {
+    final authService = context.read<FirebaseAuthService>();
+    final userId = authService.getCurrentUserUid();
+
+    if (userId != null) {
+      final database = FirebaseDatabase.instance;
+      final userRef = database.ref("users/$userId");
+      final snapshot = await userRef.get();
+
+      if (snapshot.exists) {
+        final userData = snapshot.value as Map<dynamic, dynamic>;
+        setState(() {
+          storeId = userData['storeId'] as String;
+          _isLoading = false;
+        });
+      }
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
+    if (_isLoading) {
+      return Container(
+        color: Colors.black.withOpacity(0.3),
+        child: const Center(
+          child: CircularProgressIndicator(),
+        ),
+      );
+    }
+
+    final List<Widget> screens = [
+      StoreManagerView(storeName: '한양 베이커리'),
+      ManagerReceiptView(storeId: storeId),
+      DiscountManagerView(key: _discountManagerKey),
+    ];
+
     final theme = context.watch<ThemeService>().theme;
 
     return Scaffold(
       body: IndexedStack(
         index: _selectedIndex,
-        children: _screens,
+        children: screens,
       ),
       bottomNavigationBar: Container(
         padding: const EdgeInsets.only(top: 8),
@@ -102,6 +143,10 @@ class _ManagerMainViewState extends State<ManagerMainView> {
             setState(() {
               _selectedIndex = index;
             });
+
+            if (index == 2) {
+              _discountManagerKey.currentState?.refreshData();
+            }
           },
         ),
       ),

@@ -20,6 +20,7 @@ class Product {
   // JSON에서 Product 객체로 변환
   factory Product.fromJson(Map<String, dynamic> json) {
     return Product(
+      id: json['id'] as String? ?? '',
       name: json['name'] as String,
       price: json['price'] as int,
       discountRate: (json['discountRate'] as num?)?.toDouble() ?? 0.0,
@@ -32,6 +33,7 @@ class Product {
   // Product 객체를 JSON으로 변환
   Map<String, dynamic> toJson() {
     return {
+      'id': id,
       'name': name,
       'price': price,
       'discountRate': discountRate,

@@ -1,4 +1,5 @@
 import 'package:Thurry/theme/foundation/app_theme.dart';
+import 'package:Thurry/widgets/custom_toast.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_database/firebase_database.dart';
 import 'package:firebase_storage/firebase_storage.dart';
@@ -295,8 +296,11 @@ class _StoreRegisterViewState extends State<StoreRegisterView> {
       }
     } catch (e) {
       print('매장 등록 실패: $e');
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('매장 등록에 실패했습니다: $e')),
+      showCustomToast(
+        context: context,
+        message: '매장 등록에 실패했습니다',
+        theme: context.read<ThemeService>().theme,
+        isSuccess: false,
       );
     } finally {
       setState(() => _isLoading = false);
@@ -334,8 +338,11 @@ class _StoreRegisterViewState extends State<StoreRegisterView> {
       }
     } catch (e) {
       print('이미지 선택 실패: $e');
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('이미지 선택에 실패했습니다: $e')),
+      showCustomToast(
+        context: context,
+        message: '이미지 선택에 실패했습니다',
+        theme: context.read<ThemeService>().theme,
+        isSuccess: false,
       );
     }
   }

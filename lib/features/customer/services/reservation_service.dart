@@ -1,14 +1,38 @@
 import 'package:Thurry/features/customer/models/reservation.dart';
+import 'package:Thurry/widgets/notification.dart';
 import 'package:firebase_database/firebase_database.dart';
 import '../models/cart_item.dart';
 import '../models/store.dart';
 import '../../../core/services/firebase_auth_service.dart';
+import 'dart:math';
 
 class ReservationService {
   final DatabaseReference _database = FirebaseDatabase.instance.ref();
   final FirebaseAuthService _authService;
+  // 매장별 사용된 예약번호를 저장
+  final Map<String, Set<String>> _storeReservationNumbers = {};
 
   ReservationService(this._authService);
+
+  /// 매장별 예약번호 생성
+  String _generateReservationNumber(String storeId) {
+    final random = Random();
+    String reservationNumber;
+
+    // 해당 매장의 예약번호 Set이 없으면 초기화
+    if (!_storeReservationNumbers.containsKey(storeId)) {
+      _storeReservationNumbers[storeId] = {};
+    }
+
+    do {
+      // 3자리 숫자 생성 (001 ~ 999)
+      reservationNumber = (random.nextInt(999) + 1).toString().padLeft(3, '0');
+    } while (_storeReservationNumbers[storeId]!.contains(reservationNumber));
+
+    // 예약번호를 매장별 Set에 추가
+    _storeReservationNumbers[storeId]!.add(reservationNumber);
+    return reservationNumber;
+  }
 
   Future<void> createReservations({
     required List<CartItem> items,
@@ -17,51 +41,85 @@ class ReservationService {
     final userId = _authService.getCurrentUserUid();
     if (userId == null) throw Exception('사용자가 로그인되어 있지 않습니다.');
 
-    // 매장별로 아이템 그룹화
     final itemsByStore = _groupItemsByStore(items);
 
-    // 각 매장별로 예약 생성
     for (final entry in itemsByStore.entries) {
       final store = entry.key;
       final storeItems = entry.value;
-
       final storeTotal = storeItems.fold(
         0,
         (sum, item) => sum + (item.product.discountedPrice * item.count),
       );
 
-      final now = DateTime.now();
-      final pickupTime = now.add(const Duration(minutes: 30)); // 30분 후 픽업
+      try {
+        final reservationNum = _generateReservationNumber(store.id);
+        final now = DateTime.now();
+        final pickupTime = now.add(const Duration(minutes: 30));
 
-      final newReservationRef = _database.child('reservations').push();
-      await newReservationRef.set({
-        'userId': userId,
-        'storeName': store.name,
-        'storeId': store.id,
-        'items': storeItems
-            .map((item) => {
-                  'productName': item.product.name,
-                  'quantity': item.count,
-                  'price': item.product.discountedPrice,
-                })
-            .toList(),
-        'totalAmount': storeTotal,
-        'paymentMethod': paymentMethod,
-        'status': 'pending',
-        'createdAt': now.toIso8601String(),
-        'pickupTime': pickupTime.toIso8601String(),
-      });
+        final newReservationRef = _database.child('reservations').push();
+        await newReservationRef.set({
+          'id': newReservationRef.key,
+          'userId': userId,
+          'storeName': store.name,
+          'storeId': store.id,
+          'items': storeItems
+              .map((item) => {
+                    'productName': item.product.name,
+                    'quantity': item.count,
+                    'price': item.product.discountedPrice,
+                    'imageUrl': item.product.imageUrl,
+                  })
+              .toList(),
+          'totalAmount': storeTotal,
+          'paymentMethod': paymentMethod,
+          'status': 'pending',
+          'createdAt': now.toIso8601String(),
+          'pickupTime': pickupTime.toIso8601String(),
+          'reservationNum': reservationNum,
+        });
+
+        // 매장 관리자에게 알림 전송
+        final itemText = storeItems.length > 1
+            ? '${storeItems[0].product.name} 외 ${storeItems.length - 1}개'
+            : storeItems[0].product.name;
+
+        try {
+          await NotificationService.showNotification(
+            userId: store.staffs.first, // staffs의 첫 번째 값을 ownerId로 사용
+            title: '새로운 예약',
+            body: '$itemText 메뉴의 새로운 예약이 들어왔습니다.',
+          );
+        } catch (e) {
+          print('알림 전송 실패: $e');
+        }
+      } catch (e) {
+        print('예약 생성 실패: $e');
+        throw Exception('예약 생성에 실패했습니다.');
+      }
     }
   }
 
   Map<Store, List<CartItem>> _groupItemsByStore(List<CartItem> items) {
     final map = <Store, List<CartItem>>{};
+    final itemsByStoreId = <String, List<CartItem>>{};
 
+    // storeId 기준으로 먼저 그룹화
     for (final item in items) {
-      if (!map.containsKey(item.store)) {
-        map[item.store] = [];
+      final storeId = item.store.id;
+      if (!itemsByStoreId.containsKey(storeId)) {
+        itemsByStoreId[storeId] = [];
       }
-      map[item.store]!.add(item);
+      itemsByStoreId[storeId]!.add(item);
+    }
+
+    // 그룹화된 아이템을 Store 객체와 매핑
+    for (final entry in itemsByStoreId.entries) {
+      final storeId = entry.key;
+      final storeItems = entry.value;
+      if (storeItems.isNotEmpty) {
+        final store = storeItems.first.store;
+        map[store] = storeItems;
+      }
     }
 
     return map;
@@ -84,29 +142,56 @@ class ReservationService {
       return data.entries.map((entry) {
         final reservation = entry.value as Map<dynamic, dynamic>;
         return Reservation(
-          id: entry.key.toString(),
-          userId: reservation['userId']?.toString() ?? '',
-          storeName: reservation['storeName']?.toString() ?? '',
-          storeId: reservation['storeId']?.toString() ?? '',
-          items: ((reservation['items'] ?? []) as List)
-              .map((item) => ReservationItem(
-                    productName: item['productName']?.toString() ?? '',
-                    quantity: (item['quantity'] as num?)?.toInt() ?? 0,
-                    price: (item['price'] as num?)?.toInt() ?? 0,
-                  ))
-              .toList(),
-          totalAmount: (reservation['totalAmount'] as num?)?.toInt() ?? 0,
-          paymentMethod: reservation['paymentMethod']?.toString() ?? 'card',
-          status: reservation['status']?.toString() ?? 'pending',
-          createdAt:
-              DateTime.tryParse(reservation['createdAt']?.toString() ?? '') ??
-                  DateTime.now(),
-          pickupTime:
-              DateTime.tryParse(reservation['pickupTime']?.toString() ?? '') ??
-                  DateTime.now(),
+          id: entry.key,
+          userId: reservation['userId'] ?? '',
+          storeName: reservation['storeName'] ?? '',
+          storeId: reservation['storeId'] ?? '',
+          items: ((reservation['items'] ?? []) as List).map((item) {
+            final itemMap = item as Map<dynamic, dynamic>;
+            return ReservationItem(
+              productName: itemMap['productName'] ?? '',
+              quantity: itemMap['quantity'] ?? 0,
+              price: itemMap['price'] ?? 0,
+              imageUrl: itemMap['imageUrl'] ?? '',
+            );
+          }).toList(),
+          totalAmount: reservation['totalAmount'] ?? 0,
+          paymentMethod: reservation['paymentMethod'] ?? 'card',
+          status: reservation['status'] ?? 'pending',
+          createdAt: DateTime.tryParse(reservation['createdAt'] ?? '') ??
+              DateTime.now(),
+          pickupTime: DateTime.tryParse(reservation['pickupTime'] ?? '') ??
+              DateTime.now(),
+          reservationNum: reservation['reservationNum']?.toString() ?? '',
         );
       }).toList()
-        ..sort((a, b) => b.createdAt.compareTo(a.createdAt)); // 최신순 정렬
+        ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
     });
+  }
+
+  Future<void> cancelReservation(String reservationId) async {
+    try {
+      await _database
+          .child('reservations')
+          .child(reservationId)
+          .update({'status': 'cancelled'});
+    } catch (e) {
+      print('예약 취소 실패: $e');
+      throw Exception('예약 취소에 실패했습니다.');
+    }
+  }
+
+  // 예약 상태 변경 시 알림 보내기
+  Future<void> updateReservationStatus(
+      String reservationId, String newStatus) async {
+    try {
+      await _database
+          .child('reservations')
+          .child(reservationId)
+          .update({'status': newStatus});
+    } catch (e) {
+      print('예약 상태 업데이트 실패: $e');
+      throw Exception('예약 상태 업데이트에 실패했습니다.');
+    }
   }
 }

@@ -29,8 +29,8 @@ class CartService with ChangeNotifier {
   }
 
   int getStock(String productName) {
-    final totalStock = _stockMap[productName] ?? 0;
-    final cartItem = cartItemList.firstWhere(
+    final dailyStock = _storeService.getDailyStock(productName);
+    final existingItem = cartItemList.firstWhere(
       (item) => item.product.name == productName,
       orElse: () => CartItem(
         product: Product(
@@ -45,7 +45,8 @@ class CartService with ChangeNotifier {
         store: _storeService.currentStore ?? _storeService.stores.first,
       ),
     );
-    return totalStock - cartItem.count;
+
+    return dailyStock - existingItem.count;
   }
 
   void _updateStock(String productName, int quantityDiff) {
@@ -108,12 +109,20 @@ class CartService with ChangeNotifier {
         (sum, item) => sum + (item.product.price * item.count),
       );
 
-  void addOrUpdateProduct(String productName, int quantity) {
-    final product = _storeService.findProductByName(productName);
-    if (product == null) return;
+  void addOrUpdateProduct(String productName, int quantity, Store store) {
+    final product = store.products.firstWhere(
+      (p) => p.name == productName,
+      orElse: () => Product(
+        name: productName,
+        price: 0,
+        stock: 0,
+        imageUrl: '',
+        description: '',
+      ),
+    );
 
     final existingItemIndex = cartItemList.indexWhere(
-      (item) => item.product.name == productName,
+      (item) => item.product.name == productName && item.store.id == store.id,
     );
 
     final currentStock = getStock(productName);
@@ -128,7 +137,7 @@ class CartService with ChangeNotifier {
             product: product,
             count: quantity,
             isSelected: true,
-            store: _storeService.currentStore ?? _storeService.stores.first,
+            store: store,
           ),
         );
       }
@@ -139,7 +148,7 @@ class CartService with ChangeNotifier {
             product: product,
             count: quantity,
             isSelected: true,
-            store: _storeService.currentStore ?? _storeService.stores.first,
+            store: store,
           ),
         );
       }
