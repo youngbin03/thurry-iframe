@@ -4,10 +4,12 @@ import 'package:Thurry/features/customer/views/cart_veiw.dart';
 import 'package:Thurry/features/customer/views/customer_main_view.dart';
 import 'package:Thurry/features/customer/views/store_home_view.dart';
 import 'package:Thurry/features/manager/views/manager_main_view.dart';
+import 'package:Thurry/services/manager_reservation_service.dart';
 import 'package:flutter/material.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:provider/provider.dart';
 import 'package:kakao_flutter_sdk_user/kakao_flutter_sdk_user.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 
 import 'core/services/firebase_auth_service.dart';
 import 'features/auth/views/login_view.dart';
@@ -16,6 +18,7 @@ import 'package:firebase_auth/firebase_auth.dart' as firebase_auth;
 import 'services/theme_service.dart';
 import 'features/customer/services/store_service.dart';
 import 'package:firebase_database/firebase_database.dart';
+import 'package:Thurry/features/manager/views/manager_setting_view.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -29,6 +32,7 @@ void main() async {
     nativeAppKey: '55222ace9e1d39f1e42c974e33c9d7c3',
     javaScriptAppKey: '3603235ce533a9b3b7a8192bf07c5908',
   );
+
 
   firebase_auth.User? user = firebase_auth.FirebaseAuth.instance.currentUser;
   if (user != null) {
@@ -68,11 +72,22 @@ class MyApp extends StatelessWidget {
       providers: [
         ChangeNotifierProvider(create: (_) => ThemeService()),
         ChangeNotifierProvider(create: (_) => CartService()),
-        ChangeNotifierProvider(create: (_) => FirebaseAuthService()),
         ChangeNotifierProvider(create: (_) => StoreService()),
-        // 필요한 ViewModel 추가 (예시)
-        // ChangeNotifierProvider(create: (_) => StoreManagementViewModel()),
-        // ChangeNotifierProvider(create: (_) => ProductManagementViewModel()),
+
+        // FirebaseAuthService를 ChangeNotifierProvider로 한 번만 등록
+        ChangeNotifierProvider<FirebaseAuthService>(
+          create: (_) => FirebaseAuthService(),
+        ),
+
+        // ManagerReservationService를 ChangeNotifierProxyProvider로 변경
+        ChangeNotifierProxyProvider<FirebaseAuthService,
+            ManagerReservationService>(
+          create: (context) => ManagerReservationService(
+            context.read<FirebaseAuthService>(),
+          ),
+          update: (context, authService, previous) =>
+              previous ?? ManagerReservationService(authService),
+        ),
       ],
       child: Builder(
         builder: (context) {
@@ -87,6 +102,14 @@ class MyApp extends StatelessWidget {
             title: '마감할인 앱',
             // ThemeService의 themeData 사용
             theme: context.watch<ThemeService>().themeData,
+            localizationsDelegates: [
+              GlobalMaterialLocalizations.delegate,
+              GlobalWidgetsLocalizations.delegate,
+              GlobalCupertinoLocalizations.delegate,
+            ],
+            supportedLocales: const [
+              Locale('ko', 'KR'),
+            ],
             initialRoute: loggedIn
                 ? (userRole == 'manager' ? '/manager_main' : '/customer_main')
                 : '/login',
@@ -100,6 +123,7 @@ class MyApp extends StatelessWidget {
                         (ModalRoute.of(context)?.settings.arguments as Store)
                             .name,
                   ),
+              '/manager_setting': (context) => const ManagerSettingView(),
               // '/register': (context) => const RegisterView(),
               // '/owner/store_management': (context) => const StoreManagementView(),
               // '/owner/product_management': (context) =>

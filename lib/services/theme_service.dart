@@ -1,8 +1,8 @@
-import 'package:provider/provider.dart';
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 import '../theme/foundation/app_theme.dart';
 import '../theme/light_theme.dart';
-import 'package:flutter_svg/flutter_svg.dart';
+import '../theme/dark_theme.dart';
 
 class ThemeService with ChangeNotifier {
   ThemeService({
@@ -13,16 +13,28 @@ class ThemeService with ChangeNotifier {
   AppTheme theme;
 
   /// 테마 변경
+  void switchTheme({required bool isDarkMode}) {
+    theme = isDarkMode ? DarkTheme() : LightTheme();
+    notifyListeners();
+  }
+
   /// Material ThemeData 커스텀
   ThemeData get themeData {
+    final isDarkMode = theme is DarkTheme;
     return ThemeData(
       /// Primary Color 설정
       primaryColor: theme.color.surface,
-      colorScheme: ColorScheme.light(
-        primary: theme.color.surface,
-        surface: theme.color.surface,
-        background: theme.color.surface,
-      ),
+      colorScheme: isDarkMode
+          ? ColorScheme.dark(
+              primary: theme.color.primary,
+              surface: theme.color.surface,
+              background: theme.color.background,
+            )
+          : ColorScheme.light(
+              primary: theme.color.primary,
+              surface: theme.color.surface,
+              background: theme.color.background,
+            ),
 
       /// Scaffold
       scaffoldBackgroundColor: theme.color.surface,

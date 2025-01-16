@@ -5,6 +5,7 @@ import 'package:package_info_plus/package_info_plus.dart';
 import 'package:provider/provider.dart';
 import '../../../services/theme_service.dart';
 import '../../../widgets/bottom_button.dart';
+import '../../../theme/dark_theme.dart';
 
 class ProfileView extends StatefulWidget {
   const ProfileView({Key? key}) : super(key: key);
@@ -169,6 +170,18 @@ class _ProfileViewState extends State<ProfileView> {
           title: Text('프로필', style: theme.typo.headline1),
           backgroundColor: theme.color.surface,
           elevation: 0,
+          actions: [
+            Padding(
+              padding: const EdgeInsets.only(right: 8.0), // 약간 왼쪽으로 이동
+              child: Switch(
+                value: theme is DarkTheme,
+                onChanged: (value) {
+                  context.read<ThemeService>().switchTheme(isDarkMode: value);
+                },
+                activeColor: theme.color.primary,
+              ),
+            ),
+          ],
         ),
         body: _isLoading
             ? const Center(
