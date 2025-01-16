@@ -4,12 +4,16 @@ import 'package:Thurry/services/theme_service.dart';
 import 'package:Thurry/widgets/custom_toast.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:tosspayments_widget_sdk_flutter/model/payment_widget_options.dart';
 import '../services/cart_service.dart';
 import '../models/cart_item.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:intl/intl.dart';
 import '../services/store_service.dart';
 import '../models/store.dart';
+import 'payment_view.dart';
+import 'package:tosspayments_widget_sdk_flutter/model/payment_info.dart';
+import 'package:tosspayments_widget_sdk_flutter/payment_widget.dart';
 
 final _paymentMethodKey = GlobalKey<_PaymentMethodSelectorState>();
 
@@ -225,31 +229,28 @@ class CartView extends StatelessWidget {
                         ),
                         const SizedBox(height: 12),
                         // 매장의 상품 목록
-                        ...storeItems
-                            .map((item) => Padding(
-                                  padding: const EdgeInsets.only(bottom: 12),
-                                  child: _CartItemTile(
-                                    item: item,
-                                    onCountChanged: (count) {
-                                      if (count == 0) {
-                                        cartService.delete([item]);
-                                      } else {
-                                        cartService.update(
-                                          cartService.cartItemList
-                                              .indexOf(item),
-                                          item.copyWith(count: count),
-                                        );
-                                      }
-                                    },
-                                    onSelectChanged: (selected) {
-                                      cartService.update(
-                                        cartService.cartItemList.indexOf(item),
-                                        item.copyWith(isSelected: selected),
-                                      );
-                                    },
-                                  ),
-                                ))
-                            .toList(),
+                        ...storeItems.map((item) => Padding(
+                              padding: const EdgeInsets.only(bottom: 12),
+                              child: _CartItemTile(
+                                item: item,
+                                onCountChanged: (count) {
+                                  if (count == 0) {
+                                    cartService.delete([item]);
+                                  } else {
+                                    cartService.update(
+                                      cartService.cartItemList.indexOf(item),
+                                      item.copyWith(count: count),
+                                    );
+                                  }
+                                },
+                                onSelectChanged: (selected) {
+                                  cartService.update(
+                                    cartService.cartItemList.indexOf(item),
+                                    item.copyWith(isSelected: selected),
+                                  );
+                                },
+                              ),
+                            )),
                       ],
                     );
                   },
@@ -303,31 +304,39 @@ class CartView extends StatelessWidget {
                             ? null
                             : () async {
                                 try {
-                                  final reservationService = ReservationService(
-                                    context.read<FirebaseAuthService>(),
+                                  Navigator.push(
+                                    context,
+                                    MaterialPageRoute(
+                                        builder: (context) => PaymentView(
+                                              totalAmount: cartService
+                                                  .selectedTotalAmount, // 선택된 총 금액 전달
+                                            )),
                                   );
+                                  // final reservationService = ReservationService(
+                                  //   context.read<FirebaseAuthService>(),
+                                  // );
 
-                                  await reservationService.createReservations(
-                                    items: cartService.selectedCartItemList,
-                                    paymentMethod: _paymentMethodKey
-                                            .currentState?.selectedMethod ??
-                                        'card',
-                                  );
+                                  // await reservationService.createReservations(
+                                  //   items: cartService.selectedCartItemList,
+                                  //   paymentMethod: _paymentMethodKey
+                                  //           .currentState?.selectedMethod ??
+                                  //       'card',
+                                  // );
 
-                                  // 장바구니에서 선택된 항목 제거
-                                  cartService
-                                      .delete(cartService.selectedCartItemList);
+                                  // // 장바구니에서 선택된 항목 제거
+                                  // cartService
+                                  //     .delete(cartService.selectedCartItemList);
 
-                                  // SnackBar를 CustomToast로 교체
-                                  showCustomToast(
-                                    context: context,
-                                    message: '예약이 완료되었습니다.',
-                                    theme: context.read<ThemeService>().theme,
-                                    isSuccess: true,
-                                  );
+                                  // // SnackBar를 CustomToast로 교체
+                                  // showCustomToast(
+                                  //   context: context,
+                                  //   message: '예약이 완료되었습니다.',
+                                  //   theme: context.read<ThemeService>().theme,
+                                  //   isSuccess: true,
+                                  // );
 
-                                  // 예약 완료 후 이전 화면으로 이동
-                                  Navigator.pop(context);
+                                  // // 예약 완료 후 이전 화면으로 이동
+                                  // Navigator.pop(context);
                                 } catch (e) {
                                   // 에러 메시지도 CustomToast로 교체
                                   showCustomToast(
@@ -355,6 +364,41 @@ class CartView extends StatelessWidget {
         },
       ),
     );
+  }
+}
+
+Future<void> _startPayment(
+    BuildContext context, CartService cartService) async {
+  try {
+    final PaymentWidget paymentWidget = PaymentWidget(
+      clientKey: "test_gck_docs_Ovk5rk1EwkEbP0W43n07xlzm", // 실제 키
+      customerKey: "customer_key_123", // 사용자 키
+    );
+
+    // 결제 방법 렌더링
+    await paymentWidget.renderPaymentMethods(
+      selector: 'methods', // 랜더링 대상
+      amount: Amount(
+          value: cartService.totalAmount,
+          currency: Currency.KRW,
+          country: "KR"),
+    );
+    final paymentResult = await paymentWidget.requestPayment(
+      paymentInfo: PaymentInfo(
+        orderId: "order_${DateTime.now().millisecondsSinceEpoch}",
+        orderName: "장바구니 결제",
+      ),
+    );
+
+    if (paymentResult.success != null) {
+      // 결제 성공 처리
+      print("결제 성공!");
+    } else if (paymentResult.fail != null) {
+      // 결제 실패 처리
+      print("결제 실패: ${paymentResult.fail?.errorMessage}");
+    }
+  } catch (e) {
+    print("결제 오류: $e");
   }
 }
 
@@ -558,7 +602,7 @@ class _CartItemTile extends StatelessWidget {
 }
 
 class _PaymentMethodSelector extends StatefulWidget {
-  const _PaymentMethodSelector({Key? key}) : super(key: key);
+  const _PaymentMethodSelector({super.key});
 
   @override
   State<_PaymentMethodSelector> createState() => _PaymentMethodSelectorState();
