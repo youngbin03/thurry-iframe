@@ -25,7 +25,6 @@ void main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
   await Firebase.initializeApp(
-    name: "rethurry",
     options: DefaultFirebaseOptions.currentPlatform,
   );
 
@@ -35,7 +34,6 @@ void main() async {
     nativeAppKey: '55222ace9e1d39f1e42c974e33c9d7c3',
     javaScriptAppKey: '3603235ce533a9b3b7a8192bf07c5908',
   );
-
 
   firebase_auth.User? user = firebase_auth.FirebaseAuth.instance.currentUser;
   if (user != null) {

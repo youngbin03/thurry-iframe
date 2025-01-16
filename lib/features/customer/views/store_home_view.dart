@@ -67,7 +67,14 @@ class _StoreHomeViewState extends State<StoreHomeView> {
     final store = context.read<StoreService>().getStoreByName(widget.storeName);
     if (store == null || store.imageUrls.isEmpty) return;
 
+    if (!_pageController.hasClients) return;
+
     _timer = Timer.periodic(const Duration(seconds: 3), (timer) {
+      if (!mounted || !_pageController.hasClients) {
+        timer.cancel();
+        return;
+      }
+
       if (_currentImageIndex < store.imageUrls.length - 1) {
         setState(() {
           _currentImageIndex++;
@@ -361,7 +368,7 @@ class _StoreHomeViewState extends State<StoreHomeView> {
                                         .copyWith(color: theme.color.primary)),
                                 const SizedBox(height: 4),
                                 Text(
-                                  '${store.products.fold(0, (sum, product) => sum + cartService.getStock(product.name))}개',
+                                  '${storeService.getStoreTotalStock(store.id)}개',
                                   style: theme.typo.headline2
                                       .copyWith(color: theme.color.primary),
                                 ),
