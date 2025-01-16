@@ -314,6 +314,200 @@ class ReservationCard extends StatelessWidget {
 
   Future<void> _handleStatusUpdate(
       String newStatus, String successMessage) async {
+    if (newStatus == 'ready') {
+      final insufficientItems =
+          await managerReservationService.checkStockAvailability(
+        reservation.storeId,
+        reservation.items,
+      );
+
+      if (insufficientItems.isNotEmpty && parentContext.mounted) {
+        final warningMessages = insufficientItems.entries.map((entry) {
+          final orderItem = reservation.items
+              .firstWhere((item) => item.productName == entry.key);
+          return '• ${entry.key}\n'
+              '   현재 재고: ${Container(
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+            decoration: BoxDecoration(
+              color: theme.color.primary.withOpacity(0.1),
+              borderRadius: BorderRadius.circular(4),
+            ),
+            child: Text(
+              '${entry.value}개',
+              style: theme.typo.body1.copyWith(
+                color: theme.color.primary,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+          )}\n'
+              '   주문 수량: ${Container(
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+            decoration: BoxDecoration(
+              color: theme.color.primary.withOpacity(0.1),
+              borderRadius: BorderRadius.circular(4),
+            ),
+            child: Text(
+              '${orderItem.quantity}개',
+              style: theme.typo.body1.copyWith(
+                color: theme.color.primary,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+          )}';
+        }).join('\n\n');
+
+        final shouldProceed = await showDialog<bool>(
+          context: parentContext,
+          builder: (context) => AlertDialog(
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(24),
+            ),
+            title: Center(
+              child: Text(
+                '재고 부족 경고',
+                style: theme.typo.headline2.copyWith(
+                  fontWeight: FontWeight.bold,
+                  color: theme.color.primary,
+                ),
+              ),
+            ),
+            contentPadding: const EdgeInsets.fromLTRB(24, 20, 24, 0),
+            content: SizedBox(
+              width: MediaQuery.of(context).size.width * 0.8,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  ...insufficientItems.entries.map((entry) {
+                    final orderItem = reservation.items
+                        .firstWhere((item) => item.productName == entry.key);
+                    return Padding(
+                      padding: const EdgeInsets.only(bottom: 12),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            entry.key,
+                            style: theme.typo.subtitle1.copyWith(
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                          const SizedBox(height: 12),
+                          Row(
+                            children: [
+                              Text('현재 재고: ', style: theme.typo.subtitle2),
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 8,
+                                  vertical: 2,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: theme.color.primary.withOpacity(0.1),
+                                  borderRadius: BorderRadius.circular(8),
+                                ),
+                                child: Text(
+                                  '${entry.value}개',
+                                  style: theme.typo.subtitle1.copyWith(
+                                    color: theme.color.tertiary,
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 4),
+                          Row(
+                            children: [
+                              Text('주문 수량: ', style: theme.typo.subtitle2),
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 8,
+                                  vertical: 2,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: theme.color.primary.withOpacity(0.1),
+                                  borderRadius: BorderRadius.circular(8),
+                                ),
+                                child: Text(
+                                  '${orderItem.quantity}개',
+                                  style: theme.typo.subtitle1.copyWith(
+                                    color: theme.color.primary,
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ],
+                      ),
+                    );
+                  }).toList(),
+                  const SizedBox(height: 8),
+                  Text(
+                    '정말로 수락하시겠습니까?',
+                    style: theme.typo.body1.copyWith(
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                ],
+              ),
+            ),
+            actions: [
+              Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Expanded(
+                    child: OutlinedButton(
+                      onPressed: () => Navigator.pop(context, false),
+                      style: OutlinedButton.styleFrom(
+                        padding: const EdgeInsets.symmetric(vertical: 12),
+                        side: BorderSide(color: theme.color.primary),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                      ),
+                      child: Text(
+                        '취소',
+                        style: theme.typo.subtitle1.copyWith(
+                          color: theme.color.primary,
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: ElevatedButton(
+                      onPressed: () => Navigator.pop(context, true),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: theme.color.primary,
+                        padding: const EdgeInsets.symmetric(vertical: 12),
+                        elevation: 0,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                      ),
+                      child: Text(
+                        '네, 수락합니다',
+                        style: theme.typo.subtitle1.copyWith(
+                          color: theme.color.onPrimary,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+            actionsPadding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
+          ),
+        );
+
+        if (shouldProceed != true) return;
+      }
+    }
+
     try {
       await managerReservationService.updateReservationStatus(
         reservation.id,

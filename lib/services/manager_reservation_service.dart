@@ -259,4 +259,30 @@ class ManagerReservationService extends ChangeNotifier {
       }
     });
   }
+
+  Future<Map<String, int>> checkStockAvailability(
+      String storeId, List<ReservationItem> items) async {
+    final today = DateFormat('yyyyMMdd').format(DateTime.now());
+    final dailyDiscountsRef = _database.child('dailyDiscounts/$storeId/$today');
+    final snapshot = await dailyDiscountsRef.get();
+
+    Map<String, int> insufficientItems = {};
+
+    if (snapshot.exists) {
+      final dailyDiscounts = snapshot.value as Map<dynamic, dynamic>;
+
+      for (final item in items) {
+        dailyDiscounts.forEach((menuId, menuData) {
+          if (menuData['menuName'] == item.productName) {
+            final currentStock = menuData['quantity'] as int;
+            if (item.quantity > currentStock) {
+              insufficientItems[item.productName] = currentStock;
+            }
+          }
+        });
+      }
+    }
+
+    return insufficientItems;
+  }
 }

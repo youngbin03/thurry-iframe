@@ -613,20 +613,46 @@ class DiscountManagerViewState extends State<DiscountManagerView> {
                 .onValue
             : null,
         builder: (context, snapshot) {
-          // 스냅샷이 있을 때만 재고 업데이트
-          if (snapshot.hasData && snapshot.data!.snapshot.exists) {
-            final data = snapshot.data!.snapshot.value as Map<dynamic, dynamic>;
+          // 스냅샷이 있을 때 재고 업데이트
+          if (snapshot.hasData) {
+            final dailyDiscountData =
+                snapshot.data!.snapshot.value as Map<dynamic, dynamic>?;
 
-            // 현재 UI에서 수정중인 재고는 유지하면서 Firebase 데이터 반영
-            data.forEach((menuId, value) {
-              final menuData = value as Map<dynamic, dynamic>;
+            // 모든 메뉴의 재고를 우선 0으로 초기화
+            for (final product in products) {
               if (!_hasChanges) {
-                // 변경사항이 없을 때만 Firebase 데이터로 업데이트
-                _dailyStocks[menuId] = menuData['quantity'] ?? 0;
-                _dailyDiscountRates[menuId] =
-                    (menuData['discountedRate'] ?? 0.0).toDouble();
+                // 변경사항이 없을 때만 초기화
+                _dailyStocks[product.id] = 0;
+                _dailyDiscountRates[product.id] = 0.0;
               }
-            });
+            }
+
+            // dailyDiscounts에 있는 메뉴들의 재고와 할인율 업데이트
+            if (dailyDiscountData != null) {
+              dailyDiscountData.forEach((menuId, value) {
+                final menuData = value as Map<dynamic, dynamic>;
+                final menuName = menuData['menuName'] as String;
+
+                // products 리스트에서 해당 메뉴 찾기
+                final product = products.firstWhere(
+                  (p) => p.name == menuName,
+                  orElse: () => Product(
+                    id: '',
+                    name: '',
+                    price: 0,
+                    imageUrl: '',
+                    stock: 0,
+                    description: '',
+                  ),
+                );
+
+                if (product.id.isNotEmpty && !_hasChanges) {
+                  _dailyStocks[product.id] = menuData['quantity'] as int;
+                  _dailyDiscountRates[product.id] =
+                      (menuData['discountedRate'] ?? 0.0).toDouble();
+                }
+              });
+            }
           }
 
           return _isLoading
