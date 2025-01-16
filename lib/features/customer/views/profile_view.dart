@@ -79,6 +79,77 @@ class _ProfileViewState extends State<ProfileView> {
     }
   }
 
+  Future<void> _requestAccountDeletion(BuildContext context) async {
+    try {
+      final currentUser = FirebaseAuth.instance.currentUser;
+
+      if (currentUser == null) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('로그인된 사용자가 없습니다.')),
+        );
+        return;
+      }
+
+      final database = FirebaseDatabase.instance;
+      final requestRef = database.ref("account_deletion_requests");
+
+      // 탈퇴 요청 정보 저장
+      await requestRef.child(currentUser.uid).set({
+        'uid': currentUser.uid,
+        'email': currentUser.email ?? '알 수 없음',
+        'requestTime': DateTime.now().toIso8601String(),
+      });
+
+      // 사용자에게 탈퇴 요청 완료 메시지 표시
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('회원 탈퇴 요청이 완료되었습니다. 관리자가 처리할 예정입니다.')),
+      );
+
+      // 로그아웃 처리
+      await FirebaseAuth.instance.signOut();
+      Navigator.of(context).pushReplacementNamed('/login');
+    } catch (e) {
+      print("탈퇴 요청 실패: $e");
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('탈퇴 요청에 실패했습니다. 다시 시도해주세요.')),
+      );
+    }
+  }
+
+  Future<void> _showDeleteRequestDialog(BuildContext context) async {
+    final theme = context.read<ThemeService>().theme;
+
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (BuildContext context) {
+        return AlertDialog(
+          title: Text('회원 탈퇴', style: theme.typo.headline2),
+          content: const Text('정말로 회원 탈퇴를 요청하시겠습니까? 요청이 접수되면 관리자가 계정을 삭제합니다. 완전히 탈퇴가 완료되기까지 최대 30일이 소요될 수 있습니다.'),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(false),
+              child: Text(
+                '취소',
+                style: theme.typo.body1.copyWith(color: theme.color.primary),
+              ),
+            ),
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(true),
+              child: Text(
+                '확인',
+                style: theme.typo.body1.copyWith(color: theme.color.subtext),
+              ),
+            ),
+          ],
+        );
+      },
+    );
+
+    if (confirmed == true) {
+      await _requestAccountDeletion(context);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = context.watch<ThemeService>().theme;
@@ -121,6 +192,15 @@ class _ProfileViewState extends State<ProfileView> {
                       ),
                     ),
                     const SizedBox(height: 30),
+                    GestureDetector(
+                      onTap: () => _showDeleteRequestDialog(context),
+                      child: Text(
+                        '회원 탈퇴',
+                        style: theme.typo.body1.copyWith(
+                          color: theme.color.primary,
+                        ),
+                      ),
+                    ),
                   ],
                 ),
               ),
@@ -128,7 +208,7 @@ class _ProfileViewState extends State<ProfileView> {
         floatingActionButton: BottomButton(
           text: '로그아웃',
           onPressed: () => _logout(context),
-          isEnabled: true, // 로그아웃 버튼은 항상 활성화
+          isEnabled: true,
         ),
       ),
     );
