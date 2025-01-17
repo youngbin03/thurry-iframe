@@ -11,7 +11,7 @@
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key>
-	<string>$(PRODUCT_BUNDLE_IDENTIFIER)</string>
+	<string>com.thurry.app</string>
 	<key>CFBundleInfoDictionaryVersion</key>
 	<string>6.0</string>
 	<key>CFBundleName</key>
@@ -29,7 +29,7 @@
 			<string>Editor</string>
 			<key>CFBundleURLSchemes</key>
 			<array>
-				<string>kakao378b566f1b3108f667a1459fbee4d0f9</string>
+				<string>kakao55222ace9e1d39f1e42c974e33c9d7c3</string>
 				<string>app-1-473310657344-ios-03fda19ba3cd87236818a5</string>
 			</array>
 		</dict>
@@ -45,6 +45,8 @@
 		<string>kakaokompassauth</string>
 		<string>kakaolink</string>
 		<string>kakaoplus</string>
+		<string>kakaotalk</string>
+		<string>kakaostory</string>
 		<string>http</string>
 		<string>https</string>
 		<string>tel</string>
@@ -69,6 +71,45 @@
 		<string>UIInterfaceOrientationPortraitUpsideDown</string>
 		<string>UIInterfaceOrientationLandscapeLeft</string>
 		<string>UIInterfaceOrientationLandscapeRight</string>
+	</array>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>주변 매장을 찾기 위해 위치 권한이 필요합니다.</string>
+	<key>NSLocationAlwaysUsageDescription</key>
+	<string>주변 매장을 찾기 위해 위치 권한이 필요합니다.</string>
+	<key>NSAppTransportSecurity</key>
+	<dict>
+		<key>NSAllowsArbitraryLoads</key>
+		<true/>
+		<key>NSAllowsArbitraryLoadsInWebContent</key>
+		<true/>
+		<key>NSExceptionDomains</key>
+		<dict>
+			<key>online-payment.kakaopay.com</key>
+			<dict>
+				<key>NSExceptionAllowsInsecureHTTPLoads</key>
+				<true/>
+				<key>NSIncludesSubdomains</key>
+				<true/>
+			</dict>
+		</dict>
+	</dict>
+	<key>com.apple.developer.web-browser-engine.rendering</key>
+	<true/>
+	<key>com.apple.developer.web-browser-engine.networking</key>
+	<true/>
+	<key>com.apple.developer.web-browser-engine.webcontent</key>
+	<true/>
+	<key>WKAppBoundDomains</key>
+	<array>
+		<string>online-payment.kakaopay.com</string>
+		<string>online-pay.kakao.com</string>
+	</array>
+	<key>FirebaseAppDelegateProxyEnabled</key>
+	<true/>
+	<key>UIBackgroundModes</key>
+	<array>
+		<string>fetch</string>
+		<string>remote-notification</string>
 	</array>
 </dict>
 </plist>
