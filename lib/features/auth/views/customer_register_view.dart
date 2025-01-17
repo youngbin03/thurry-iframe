@@ -229,6 +229,7 @@ class _CustomerRegisterViewState extends State<CustomerRegisterView> {
     return GestureDetector(
       onTap: () => FocusScope.of(context).unfocus(),
       child: Scaffold(
+        resizeToAvoidBottomInset: false,
         appBar: AppBar(
           leading: IconButton(
             icon: Transform.scale(
@@ -266,124 +267,128 @@ class _CustomerRegisterViewState extends State<CustomerRegisterView> {
           backgroundColor: Colors.transparent,
           elevation: 0,
         ),
-        resizeToAvoidBottomInset: false,
         body: SafeArea(
           child: SingleChildScrollView(
             padding: const EdgeInsets.symmetric(horizontal: 24),
-            child: Form(
-              key: _formKey,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const SizedBox(height: 32),
-                  Text('회원정보를\n입력해주세요', style: typo.headline1),
-                  const SizedBox(height: 16),
-                  Text(
-                    '이름대신 닉네임 사용도 가능해요! 😎',
-                    style:
-                        typo.headline4.copyWith(color: color.onHintContainer),
-                  ),
-                  const SizedBox(height: 48),
+            keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+            child: Padding(
+              padding: const EdgeInsets.only(bottom: 100),
+              child: Form(
+                key: _formKey,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const SizedBox(height: 32),
+                    Text('회원정보를\n입력해주세요', style: typo.headline1),
+                    const SizedBox(height: 16),
+                    Text(
+                      '이름대신 닉네임 사용도 가능해요! 😎',
+                      style:
+                          typo.headline4.copyWith(color: color.onHintContainer),
+                    ),
+                    const SizedBox(height: 48),
 
-                  // 이름(또는 닉네임) 입력
-                  CustomTextField(
-                    controller: _nameController,
-                    hintText: '이름(닉네임)',
-                  ),
-                  const SizedBox(height: 24),
+                    // 이름(또는 닉네임) 입력
+                    CustomTextField(
+                      controller: _nameController,
+                      hintText: '이름(닉네임)',
+                    ),
+                    const SizedBox(height: 24),
 
-                  // 전화번호 입력
-                  Row(
-                    children: [
-                      Expanded(
-                        flex: 7,
-                        child: CustomTextField(
-                          controller: _phoneController,
-                          hintText: '휴대폰 번호',
-                          keyboardType: TextInputType.number,
-                          inputFormatters: [
-                            FilteringTextInputFormatter.digitsOnly,
-                            LengthLimitingTextInputFormatter(11),
-                            PhoneNumberFormatter(),
-                          ],
-                          validator: _validatePhoneNumber,
-                        ),
-                      ),
-                      if (_isVerificationCodeSent) ...[
-                        const SizedBox(width: 12),
+                    // 전화번호 입력
+                    Row(
+                      children: [
                         Expanded(
-                          flex: 4,
-                          child: Column(
-                            children: [
-                              const SizedBox(height: 8),
-                              SizedBox(
-                                height: 48,
-                                child: ElevatedButton(
-                                  onPressed: !_isRequestingVerification &&
-                                          _timeLeft == 0
-                                      ? _handleVerificationRequest
-                                      : null,
-                                  style: ElevatedButton.styleFrom(
-                                    padding: const EdgeInsets.symmetric(
-                                        horizontal: 16, vertical: 4),
-                                    backgroundColor: Colors.transparent,
-                                    disabledBackgroundColor: color.background,
-                                    elevation: 0,
-                                    shape: RoundedRectangleBorder(
-                                      borderRadius: BorderRadius.circular(8),
-                                      side: BorderSide(
-                                        color: _timeLeft > 0
-                                            ? color.primary
-                                            : color.secondary,
-                                        width: 1.5,
-                                      ),
-                                    ),
-                                  ),
-                                  child: Column(
-                                    mainAxisAlignment: MainAxisAlignment.center,
-                                    children: [
-                                      Text(
-                                        '인증번호 재발송',
-                                        style: typo.body2.copyWith(
+                          flex: 7,
+                          child: CustomTextField(
+                            controller: _phoneController,
+                            hintText: '휴대폰 번호',
+                            keyboardType: TextInputType.number,
+                            inputFormatters: [
+                              FilteringTextInputFormatter.digitsOnly,
+                              LengthLimitingTextInputFormatter(11),
+                              PhoneNumberFormatter(),
+                            ],
+                            validator: _validatePhoneNumber,
+                          ),
+                        ),
+                        if (_isVerificationCodeSent) ...[
+                          const SizedBox(width: 12),
+                          Expanded(
+                            flex: 4,
+                            child: Column(
+                              children: [
+                                const SizedBox(height: 8),
+                                SizedBox(
+                                  height: 48,
+                                  child: ElevatedButton(
+                                    onPressed: !_isRequestingVerification &&
+                                            _timeLeft == 0
+                                        ? _handleVerificationRequest
+                                        : null,
+                                    style: ElevatedButton.styleFrom(
+                                      padding: const EdgeInsets.symmetric(
+                                          horizontal: 16, vertical: 4),
+                                      backgroundColor: Colors.transparent,
+                                      disabledBackgroundColor: color.background,
+                                      elevation: 0,
+                                      shape: RoundedRectangleBorder(
+                                        borderRadius: BorderRadius.circular(8),
+                                        side: BorderSide(
                                           color: _timeLeft > 0
                                               ? color.primary
                                               : color.secondary,
+                                          width: 1.5,
                                         ),
                                       ),
-                                      if (_timeLeft > 0)
+                                    ),
+                                    child: Column(
+                                      mainAxisAlignment:
+                                          MainAxisAlignment.center,
+                                      children: [
                                         Text(
-                                          _formatTimeLeft(),
-                                          style: typo.body1.copyWith(
-                                            color: color.primary,
+                                          '인증번호 재발송',
+                                          style: typo.body2.copyWith(
+                                            color: _timeLeft > 0
+                                                ? color.primary
+                                                : color.secondary,
                                           ),
                                         ),
-                                    ],
+                                        if (_timeLeft > 0)
+                                          Text(
+                                            _formatTimeLeft(),
+                                            style: typo.body1.copyWith(
+                                              color: color.primary,
+                                            ),
+                                          ),
+                                      ],
+                                    ),
                                   ),
                                 ),
-                              ),
-                            ],
+                              ],
+                            ),
                           ),
-                        ),
+                        ],
                       ],
-                    ],
-                  ),
-                  const SizedBox(height: 24),
-
-                  // 인증번호 입력
-                  if (_isVerificationCodeSent) ...[
-                    CustomTextField(
-                      controller: _verificationCodeController,
-                      hintText: '인증번호 6자리 입력',
-                      keyboardType: TextInputType.number,
-                      inputFormatters: [
-                        FilteringTextInputFormatter.digitsOnly,
-                        LengthLimitingTextInputFormatter(6),
-                      ],
-                      errorText: _verificationError,
                     ),
-                    const SizedBox(height: 16),
+                    const SizedBox(height: 24),
+
+                    // 인증번호 입력
+                    if (_isVerificationCodeSent) ...[
+                      CustomTextField(
+                        controller: _verificationCodeController,
+                        hintText: '인증번호 6자리 입력',
+                        keyboardType: TextInputType.number,
+                        inputFormatters: [
+                          FilteringTextInputFormatter.digitsOnly,
+                          LengthLimitingTextInputFormatter(6),
+                        ],
+                        errorText: _verificationError,
+                      ),
+                      const SizedBox(height: 16),
+                    ],
                   ],
-                ],
+                ),
               ),
             ),
           ),

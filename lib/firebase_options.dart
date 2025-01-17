@@ -76,6 +76,6 @@ class DefaultFirebaseOptions {
     databaseURL:
         'https://thurry-a244e-default-rtdb.asia-southeast1.firebasedatabase.app/',
     storageBucket: 'thurry-a244e.firebasestorage.app',
-    iosBundleId: 'com.example.rethurry',
+    iosBundleId: 'com.thurry.app',
   );
 }

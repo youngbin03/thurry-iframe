@@ -89,17 +89,25 @@ class ManagerReservationService extends ChangeNotifier {
           final userId = reservationData['userId'] as String;
           final storeName = reservationData['storeName'] as String;
 
+          // 메뉴 정보 가져오기
+          final items = List<Map<dynamic, dynamic>>.from(
+              reservationData['items'] as List);
+          final itemText = items.length > 1
+              ? '${items[0]['productName']} 외 ${items.length - 1}개'
+              : items[0]['productName'];
+
           // Firestore에서 사용자의 FCM 토큰 가져오기
           final userDoc = await _db.collection('users').doc(userId).get();
           final fcmToken = userDoc.data()?['fcmToken'] as String?;
 
           if (fcmToken != null) {
-            // Cloud Functions를 통해 FCM 메시지 전송
+            // Firestore에 알림 문서 생성 (Cloud Functions 트리거용)
             await _db.collection('notifications').add({
               'token': fcmToken,
               'title': '예약이 수락되었습니다',
-              'body': '$storeName에서 예약을 수락했습니다.',
-              'type': 'reservation_accepted',
+              'body': '$storeName에서 $itemText 메뉴가 준비되었습니다.',
+              'userId': userId,
+              'type': 'reservation_ready',
               'reservationId': reservationId,
               'createdAt': FieldValue.serverTimestamp(),
             });
@@ -107,10 +115,8 @@ class ManagerReservationService extends ChangeNotifier {
         } catch (e) {
           print('푸시 알림 전송 실패: $e');
         }
-      }
 
-      // 재고 업데이트 로직 (기존 코드)
-      if (newStatus == 'ready') {
+        // 재고 업데이트 로직
         final storeId = reservationData['storeId'] as String;
         final items =
             List<Map<dynamic, dynamic>>.from(reservationData['items'] as List);

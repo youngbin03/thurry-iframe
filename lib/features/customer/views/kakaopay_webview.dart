@@ -1,10 +1,18 @@
+import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:webview_flutter/webview_flutter.dart';
+import 'package:url_launcher/url_launcher.dart'; // 앱스토어로 리다이렉트를 위한 패키지
+import 'dart:async';
 
 class KakaoPayWebView extends StatefulWidget {
   final String paymentUrl;
+  final Function(bool success)? onPaymentComplete; // 결제 완료 콜백 추가
 
-  const KakaoPayWebView({super.key, required this.paymentUrl});
+  const KakaoPayWebView({
+    super.key,
+    required this.paymentUrl,
+    this.onPaymentComplete,
+  });
 
   @override
   State<KakaoPayWebView> createState() => _KakaoPayWebViewState();
@@ -14,6 +22,25 @@ class _KakaoPayWebViewState extends State<KakaoPayWebView> {
   late final WebViewController _controller;
   bool _isLoading = true;
 
+  // 결제 상태 체크 타이머
+  Timer? _paymentCheckTimer;
+
+  void _startPaymentStatusCheck() {
+    // 이전 타이머가 있다면 취소
+    _paymentCheckTimer?.cancel();
+
+    // 3초마다 결제 상태 확인
+    _paymentCheckTimer =
+        Timer.periodic(const Duration(seconds: 3), (timer) async {
+      try {
+        // 원래 결제 페이지로 돌아와서 상태 확인
+        await _controller.loadRequest(Uri.parse(widget.paymentUrl));
+      } catch (e) {
+        print('결제 상태 확인 실패: $e');
+      }
+    });
+  }
+
   @override
   void initState() {
     super.initState();
@@ -21,53 +48,92 @@ class _KakaoPayWebViewState extends State<KakaoPayWebView> {
       ..setJavaScriptMode(JavaScriptMode.unrestricted)
       ..setNavigationDelegate(
         NavigationDelegate(
-          onUrlChange: (change) {
-            final url = change.url ?? '';
-            print("URL 변경: $url");
+          onNavigationRequest: (request) async {
+            final url = request.url;
+            print("URL 요청: $url");
 
-            if (url.contains('kakaoPaySuccess')) {
-              Navigator.pop(context, '결제 성공');
-            } else if (url.contains('kakaoPayCancel')) {
-              Navigator.pop(context, '결제 취소');
-            } else if (url.contains('kakaoPayFail')) {
-              Navigator.pop(context, '결제 실패');
+            // 결제 성공/실패 URL 체크
+            if (url.contains('payment_success') || url.contains('SUCCESS')) {
+              widget.onPaymentComplete?.call(true);
+              Navigator.pop(context, true);
+              return NavigationDecision.prevent;
             }
+
+            if (url.contains('payment_fail') || url.contains('FAIL')) {
+              widget.onPaymentComplete?.call(false);
+              Navigator.pop(context, false);
+              return NavigationDecision.prevent;
+            }
+
+            // 카카오톡으로 바로 열기
+            if (url.contains('online-payment.kakaopay.com')) {
+              try {
+                final uri = Uri.parse(url);
+                await launchUrl(
+                  uri,
+                  mode: LaunchMode.externalApplication, // 외부 앱에서 열기
+                );
+                return NavigationDecision.prevent;
+              } catch (e) {
+                print('URL 실행 오류: $e');
+              }
+            }
+
+            return NavigationDecision.navigate;
           },
           onPageFinished: (url) {
             setState(() {
               _isLoading = false;
             });
-          },
-          onWebResourceError: (error) {
-            print("웹뷰 에러: ${error.description}");
+
+            // 결제 상태 체크를 위한 JavaScript 실행
+            _controller.runJavaScript('''
+              if (document.body.innerText.includes("결제가 완료되었습니다")) {
+                window.location.href = "payment_success";
+              } else if (document.body.innerText.includes("결제가 실패하였습니다")) {
+                window.location.href = "payment_fail";
+              }
+            ''');
           },
         ),
       )
-      ..setUserAgent('Mozilla/5.0')
-      ..enableZoom(false)
       ..loadRequest(Uri.parse(widget.paymentUrl));
   }
 
   @override
+  void dispose() {
+    _paymentCheckTimer?.cancel();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('카카오페이 결제'),
-        leading: IconButton(
-          icon: const Icon(Icons.close),
-          onPressed: () {
-            Navigator.pop(context);
-          },
+    return WillPopScope(
+      onWillPop: () async {
+        // 뒤로가기 시 결제 취소 처리
+        widget.onPaymentComplete?.call(false);
+        return true;
+      },
+      child: Scaffold(
+        appBar: AppBar(
+          title: const Text('카카오페이 결제'),
+          leading: IconButton(
+            icon: const Icon(Icons.close),
+            onPressed: () {
+              widget.onPaymentComplete?.call(false);
+              Navigator.pop(context, false);
+            },
+          ),
         ),
-      ),
-      body: Stack(
-        children: [
-          WebViewWidget(controller: _controller),
-          if (_isLoading)
-            const Center(
-              child: CircularProgressIndicator(),
-            ),
-        ],
+        body: Stack(
+          children: [
+            WebViewWidget(controller: _controller),
+            if (_isLoading)
+              const Center(
+                child: CircularProgressIndicator(),
+              ),
+          ],
+        ),
       ),
     );
   }

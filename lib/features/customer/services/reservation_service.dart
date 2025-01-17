@@ -84,8 +84,8 @@ class ReservationService {
             : storeItems[0].product.name;
 
         try {
-          await NotificationService.showNotification(
-            userId: store.staffs.first, // staffs의 첫 번째 값을 ownerId로 사용
+          await NotificationService.sendNotification(
+            userId: store.staffs.first,
             title: '새로운 예약',
             body: '$itemText 메뉴의 새로운 예약이 들어왔습니다.',
           );

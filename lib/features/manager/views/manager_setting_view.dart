@@ -54,8 +54,8 @@ class _ManagerSettingViewState extends State<ManagerSettingView> {
       if (snapshot.exists) {
         final data = snapshot.value as Map<dynamic, dynamic>;
         setState(() {
-          _managerName = data['name'] ?? '알 수 없음';
-          _managerEmail = data['email'] ?? '알 수 없음';
+          _managerName = data['name'] ?? '사장님';
+          _managerEmail = data['email'] ?? '이메일';
           _isLoading = false;
         });
       }
@@ -97,7 +97,7 @@ class _ManagerSettingViewState extends State<ManagerSettingView> {
       setState(() => _isLoading = true);
 
       final currentUser = FirebaseAuth.instance.currentUser;
-      final email = currentUser?.email ?? '알 수 없음';
+      final email = currentUser?.email ?? '이메일';
 
       await FirebaseAuth.instance.signOut();
 
@@ -128,7 +128,7 @@ class _ManagerSettingViewState extends State<ManagerSettingView> {
 
       await requestRef.child(currentUser.uid).set({
         'uid': currentUser.uid,
-        'email': currentUser.email ?? '알 수 없음',
+        'email': currentUser.email ?? '이메일',
         'requestTime': DateTime.now().toIso8601String(),
       });
 

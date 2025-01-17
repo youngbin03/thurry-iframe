@@ -19,7 +19,8 @@ class _LoginViewState extends State<LoginView> {
   bool _isLoading = false;
 
   Future<void> _handleLogin(String loginType) async {
-    final authService = Provider.of<FirebaseAuthService>(context, listen: false);
+    final authService =
+        Provider.of<FirebaseAuthService>(context, listen: false);
     setState(() => _isLoading = true);
 
     try {
@@ -65,13 +66,25 @@ class _LoginViewState extends State<LoginView> {
         }
       } else if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('$loginType 로그인에 실패했습니다. 다시 시도해주세요.')),
+          const SnackBar(
+            content: Text('로그인에 실패했습니다. 다시 시도해주세요.'),
+          ),
         );
       }
     } catch (e) {
       print("로그인 처리 중 오류 발생: $e");
+      String errorMessage = '로그인에 실패했습니다.';
+
+      if (e.toString().contains('canceled')) {
+        errorMessage = '로그인이 취소되었습니다.';
+      } else if (e.toString().contains('network')) {
+        errorMessage = '네트워크 연결을 확인해주세요.';
+      } else {
+        errorMessage = '로그인 중 오류가 발생했습니다. 다시 시도해주세요.';
+      }
+
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('로그인에 실패했습니다. 다시 시도해주세요.')),
+        SnackBar(content: Text(errorMessage)),
       );
     } finally {
       if (mounted) setState(() => _isLoading = false);

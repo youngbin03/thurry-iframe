@@ -1,70 +1,66 @@
 import 'package:firebase_messaging/firebase_messaging.dart';
-import 'package:flutter_local_notifications/flutter_local_notifications.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 
 class NotificationService {
-  static final FlutterLocalNotificationsPlugin _notificationsPlugin =
-      FlutterLocalNotificationsPlugin();
-  static final FirebaseMessaging _firebaseMessaging =
-      FirebaseMessaging.instance;
+  static final FirebaseMessaging _fcm = FirebaseMessaging.instance;
+  static final FirebaseFirestore _db = FirebaseFirestore.instance;
 
   static Future<void> initialize() async {
     // FCM 권한 요청
-    await _firebaseMessaging.requestPermission(
+    NotificationSettings settings = await _fcm.requestPermission(
       alert: true,
       badge: true,
       sound: true,
     );
 
-    // 로컬 알림 초기화
-    const initializationSettingsAndroid =
-        AndroidInitializationSettings('@mipmap/ic_launcher');
-    const initializationSettingsIOS = DarwinInitializationSettings(
-      requestAlertPermission: true,
-      requestBadgePermission: true,
-      requestSoundPermission: true,
-    );
-    const initializationSettings = InitializationSettings(
-      android: initializationSettingsAndroid,
-      iOS: initializationSettingsIOS,
-    );
+    // FCM 토큰 얻기 및 저장
+    String? token = await _fcm.getToken();
+    if (token != null) {
+      await _saveTokenToDatabase(token);
+    }
 
-    await _notificationsPlugin.initialize(initializationSettings);
+    // 토큰 갱신 리스너
+    _fcm.onTokenRefresh.listen(_saveTokenToDatabase);
+
+    // 포그라운드 메시지 핸들링
+    FirebaseMessaging.onMessage.listen((RemoteMessage message) {
+      print("포그라운드 메시지 수신: ${message.notification?.title}");
+    });
   }
 
-  static Future<void> showNotification({
+  static Future<void> _saveTokenToDatabase(String token) async {
+    final userId = FirebaseAuth.instance.currentUser?.uid;
+    if (userId != null) {
+      await _db.collection('users').doc(userId).update({
+        'fcmToken': token,
+        'lastTokenUpdate': FieldValue.serverTimestamp(),
+      });
+    }
+  }
+
+  static Future<void> sendNotification({
     required String userId,
     required String title,
     required String body,
   }) async {
-    // 현재 로그인한 사용자의 ID와 알림을 받을 사용자의 ID가 일치하는 경우에만 알림 표시
-    final currentUser = FirebaseAuth.instance.currentUser;
-    if (currentUser?.uid != userId) return;
+    try {
+      // 사용자의 FCM 토큰 가져오기
+      final userDoc = await _db.collection('users').doc(userId).get();
+      final fcmToken = userDoc.data()?['fcmToken'] as String?;
 
-    const androidDetails = AndroidNotificationDetails(
-      'reservation_channel',
-      '예약 알림',
-      channelDescription: '예약 상태 변경 알림',
-      importance: Importance.max,
-      priority: Priority.high,
-    );
-
-    const iOSDetails = DarwinNotificationDetails(
-      presentAlert: true,
-      presentBadge: true,
-      presentSound: true,
-    );
-
-    const notificationDetails = NotificationDetails(
-      android: androidDetails,
-      iOS: iOSDetails,
-    );
-
-    await _notificationsPlugin.show(
-      0,
-      title,
-      body,
-      notificationDetails,
-    );
+      if (fcmToken != null) {
+        // Cloud Functions를 통해 FCM 메시지 전송
+        await _db.collection('notifications').add({
+          'token': fcmToken,
+          'title': title,
+          'body': body,
+          'userId': userId,
+          'createdAt': FieldValue.serverTimestamp(),
+        });
+      }
+    } catch (e) {
+      print('FCM 알림 전송 실패: $e');
+    }
   }
 }

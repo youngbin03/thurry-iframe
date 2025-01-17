@@ -23,62 +23,68 @@ import 'widgets/notification.dart';
 import 'package:Thurry/features/manager/views/manager_setting_view.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'dart:io';
+import 'package:Thurry/features/auth/models/kakao_login.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
-  await Firebase.initializeApp(
-    options: DefaultFirebaseOptions.currentPlatform,
-  );
+  try {
+    // KakaoSdk 초기화
+    await KakaoFirebaseAuth.initialize();
 
-  await NotificationService.initialize();
+    // Firebase가 이미 초기화되었는지 확인
+    if (Firebase.apps.isEmpty) {
+      await Firebase.initializeApp(
+        options: DefaultFirebaseOptions.currentPlatform,
+      );
+    }
 
-  // iOS에서만 권한 요청
-  if (Platform.isIOS) {
-    await FirebaseMessaging.instance.requestPermission(
-      alert: true,
-      announcement: false,
-      badge: true,
-      carPlay: false,
-      criticalAlert: false,
-      provisional: false,
-      sound: true,
-    );
-  }
+    await NotificationService.initialize();
 
-  // 플랫폼 체크 후 토큰 가져오기
-  String? fcmToken;
-  if (Platform.isAndroid) {
-    fcmToken = await FirebaseMessaging.instance.getToken();
-  } else if (Platform.isIOS) {
-    fcmToken = await FirebaseMessaging.instance.getAPNSToken();
-  }
+    // iOS에서만 권한 요청
+    if (Platform.isIOS) {
+      await FirebaseMessaging.instance.requestPermission(
+        alert: true,
+        announcement: false,
+        badge: true,
+        carPlay: false,
+        criticalAlert: false,
+        provisional: false,
+        sound: true,
+      );
+    }
 
-  KakaoSdk.init(
-    nativeAppKey: '55222ace9e1d39f1e42c974e33c9d7c3',
-    javaScriptAppKey: '3603235ce533a9b3b7a8192bf07c5908',
-  );
+    // 플랫폼 체크 후 토큰 가져오기
+    String? fcmToken;
+    if (Platform.isAndroid) {
+      fcmToken = await FirebaseMessaging.instance.getToken();
+    } else if (Platform.isIOS) {
+      fcmToken = await FirebaseMessaging.instance.getAPNSToken();
+    }
 
-  firebase_auth.User? user = firebase_auth.FirebaseAuth.instance.currentUser;
-  if (user != null) {
-    final database = FirebaseDatabase.instance;
-    final userRef = database.ref("users/${user.uid}");
-    final snapshot = await userRef.get();
+    firebase_auth.User? user = firebase_auth.FirebaseAuth.instance.currentUser;
+    if (user != null) {
+      final database = FirebaseDatabase.instance;
+      final userRef = database.ref("users/${user.uid}");
+      final snapshot = await userRef.get();
 
-    if (snapshot.exists) {
-      final userData = snapshot.value as Map<dynamic, dynamic>;
-      final userRole = userData['role'] as String?;
+      if (snapshot.exists) {
+        final userData = snapshot.value as Map<dynamic, dynamic>;
+        final userRole = userData['role'] as String?;
+        final userIdentifier = user.email ?? user.uid;
 
-      final userIdentifier = user.email ?? user.uid;
-
-      print("자동 로그인: $userIdentifier (${userRole ?? '역할 미지정'})");
-      runApp(MyApp(loggedIn: true, userRole: userRole));
+        print("자동 로그인: $userIdentifier (${userRole ?? '역할 미지정'})");
+        runApp(MyApp(loggedIn: true, userRole: userRole));
+      } else {
+        print("사용자 정보 없음");
+        runApp(const MyApp(loggedIn: false));
+      }
     } else {
-      print("사용자 정보 없음");
+      print("로그인 필요");
       runApp(const MyApp(loggedIn: false));
     }
-  } else {
-    print("로그인 필요");
+  } catch (e) {
+    print('초기화 오류: $e');
     runApp(const MyApp(loggedIn: false));
   }
 }
