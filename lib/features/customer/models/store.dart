@@ -15,6 +15,8 @@ class Store {
   final List<String> staffs;
   final int createdAt;
   final int updatedAt;
+  final double latitude;
+  final double longitude;
 
   const Store({
     required this.id,
@@ -31,10 +33,37 @@ class Store {
     this.staffs = const [],
     this.createdAt = 0,
     this.updatedAt = 0,
+    this.latitude = 0.0,
+    this.longitude = 0.0,
   });
 
   int get totalRemainingStock {
     return products.fold(0, (sum, product) => sum + product.stock);
+  }
+
+  Store copyWith({
+    String? walkingTime,
+    double? latitude,
+    double? longitude,
+  }) {
+    return Store(
+      id: id,
+      name: name,
+      address: address,
+      closingTime: closingTime,
+      openingTime: openingTime,
+      remainingItems: remainingItems,
+      walkingTime: walkingTime ?? this.walkingTime,
+      products: products,
+      discountRate: discountRate,
+      menuImages: menuImages,
+      imageUrls: imageUrls,
+      staffs: staffs,
+      createdAt: createdAt,
+      updatedAt: updatedAt,
+      latitude: latitude ?? this.latitude,
+      longitude: longitude ?? this.longitude,
+    );
   }
 
   factory Store.fromJson(Map<dynamic, dynamic> json) {
@@ -90,22 +119,33 @@ class Store {
       print('파싱된 imageUrls: $imageUrls');
     }
 
+    double lat = 0.0;
+    double lng = 0.0;
+
+    if (json['latitude'] != null) {
+      lat = (json['latitude'] as num).toDouble();
+    }
+    if (json['longitude'] != null) {
+      lng = (json['longitude'] as num).toDouble();
+    }
+
     final store = Store(
-      id: json['id']?.toString() ?? '',
-      name: json['name']?.toString() ?? '',
-      address: json['address']?.toString() ?? '',
-      closingTime: json['closingTime']?.toString() ?? '',
-      openingTime: json['openingTime']?.toString() ?? '',
-      remainingItems: products.fold(0, (sum, product) => sum + product.stock),
-      walkingTime: json['walkingTime']?.toString() ?? '0분',
-      products: products,
-      menuImages: menuImages,
-      imageUrls: imageUrls,
-      discountRate: (json['discountRate'] as num?)?.toDouble() ?? 0.0,
-      staffs: staffs,
-      createdAt: (json['createdAt'] as num?)?.toInt() ?? 0,
-      updatedAt: (json['updatedAt'] as num?)?.toInt() ?? 0,
-    );
+        id: json['id']?.toString() ?? '',
+        name: json['name']?.toString() ?? '',
+        address: json['address']?.toString() ?? '',
+        closingTime: json['closingTime']?.toString() ?? '',
+        openingTime: json['openingTime']?.toString() ?? '',
+        remainingItems: products.fold(0, (sum, product) => sum + product.stock),
+        walkingTime: json['walkingTime']?.toString() ?? '0분',
+        products: products,
+        menuImages: menuImages,
+        imageUrls: imageUrls,
+        discountRate: (json['discountRate'] as num?)?.toDouble() ?? 0.0,
+        staffs: staffs,
+        createdAt: (json['createdAt'] as num?)?.toInt() ?? 0,
+        updatedAt: (json['updatedAt'] as num?)?.toInt() ?? 0,
+        latitude: lat,
+        longitude: lng);
 
     return store;
   }
