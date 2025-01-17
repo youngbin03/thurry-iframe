@@ -294,8 +294,8 @@ class _ReservationListTabState extends State<ReservationListTab>
                     return Center(
                       child: Text(
                         _selectedDate == null
-                            ? '수락된 예약이 없습니다.'
-                            : '${DateFormat('yyyy년 MM월 dd일').format(_selectedDate!)}에\n수락된 예약이 없습니다.',
+                            ? '등록된 예약이 없습니다.'
+                            : '${DateFormat('yyyy년 MM월 dd일').format(_selectedDate!)}에\n등록된 예약이 없습니다.',
                         textAlign: TextAlign.center,
                         style: theme.typo.body1,
                       ),

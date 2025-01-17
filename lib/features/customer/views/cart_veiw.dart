@@ -181,10 +181,14 @@ class CartView extends StatelessWidget {
                             final newValue =
                                 !storeItems.every((item) => item.isSelected);
                             for (var item in storeItems) {
-                              cartService.update(
-                                cartService.cartItemList.indexOf(item),
-                                item.copyWith(isSelected: newValue),
-                              );
+                              final index =
+                                  cartService.cartItemList.indexOf(item);
+                              if (index != -1) {
+                                cartService.update(
+                                  index,
+                                  item.copyWith(isSelected: newValue),
+                                );
+                              }
                             }
                           },
                           child: Container(
@@ -202,11 +206,15 @@ class CartView extends StatelessWidget {
                                       .every((item) => item.isSelected),
                                   onChanged: (value) {
                                     for (var item in storeItems) {
-                                      cartService.update(
-                                        cartService.cartItemList.indexOf(item),
-                                        item.copyWith(
-                                            isSelected: value ?? false),
-                                      );
+                                      final index = cartService.cartItemList
+                                          .indexOf(item);
+                                      if (index != -1) {
+                                        cartService.update(
+                                          index,
+                                          item.copyWith(
+                                              isSelected: value ?? false),
+                                        );
+                                      }
                                     }
                                   },
                                   activeColor: theme.color.primary,
@@ -532,8 +540,13 @@ class _CartItemTile extends StatelessWidget {
                                   else
                                     IconButton(
                                       icon: const Icon(Icons.remove),
-                                      onPressed: () =>
-                                          onCountChanged(item.count - 1),
+                                      onPressed: () {
+                                        final currentStock = cartService
+                                            .getStock(item.product.name);
+                                        if (item.count > 1) {
+                                          onCountChanged(item.count - 1);
+                                        }
+                                      },
                                     ),
                                   Text(
                                     '${item.count}',
@@ -694,10 +707,12 @@ class _PaymentMethodButton extends StatelessWidget {
 Map<Store, List<CartItem>> _groupItemsByStore(List<CartItem> items) {
   final map = <Store, List<CartItem>>{};
   for (final item in items) {
-    if (!map.containsKey(item.store)) {
-      map[item.store] = [];
+    final store = item.store;
+    if (!map.containsKey(store)) {
+      map[store] = [];
     }
-    map[item.store]!.add(item);
+    map[store]!.add(item);
   }
-  return map;
+  return Map.fromEntries(
+      map.entries.toList()..sort((a, b) => a.key.name.compareTo(b.key.name)));
 }

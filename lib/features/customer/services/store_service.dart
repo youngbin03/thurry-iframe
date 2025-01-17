@@ -1,45 +1,53 @@
-import 'package:Thurry/features/customer/models/product.dart';
+import 'dart:convert';
+import 'dart:math'; // Haversine 계산에 사용
 import 'package:flutter/material.dart';
-import '../models/store.dart';
-import 'cart_service.dart';
 import 'package:firebase_database/firebase_database.dart';
+import 'package:geolocator/geolocator.dart';
+import 'package:http/http.dart' as http;
+import '../models/store.dart';
+import '../models/product.dart';
+import 'cart_service.dart';
 import 'dart:math' as math;
 import 'package:intl/intl.dart';
 
 class StoreService with ChangeNotifier {
   Store? _currentStore;
   Store? get currentStore => _currentStore;
+
+  // 파이어베이스 Realtime Database
   final _database = FirebaseDatabase.instance;
 
-  // 하드코딩된 _stores 리스트를 동적 리스트로 변경
+  // 스토어 목록
   List<Store> _stores = [];
+  // 검색용 필터된 스토어 목록
   List<Store> _filteredStores = [];
+  // 검색어 상태
   String _searchQuery = '';
 
-  // 이미지 URL 캐시 맵 추가
+  // 이미지 URL 캐시
   final Map<String, List<String>> _imageUrlCache = {};
+
+  // Google Geocoding API 키 (테스트용)
+  static const String _apiKey = 'AIzaSyCq3BqYSsHiDfAVLeubeJ9qSJ4GmOCL72Y';
+
+  // 외부에서 스토어 목록 접근 시,
+  // 검색어(_searchQuery)가 없으면 _stores, 있으면 _filteredStores 리턴
 
   final Map<String, int> _dailyStockMap = {};
 
   // 캐시된 상품 목록 추가
-  Map<String, List<Product>> _availableProductsCache = {};
+  final Map<String, List<Product>> _availableProductsCache = {};
 
   // 매장별 일일 할인 정보를 저장할 맵 추가
   final Map<String, Map<String, dynamic>> _dailyDiscountMap = {};
 
+  final Set<String> _loadedStoreImages = {}; // 프리로딩된 이미지 추적
+
   List<Store> get stores => _searchQuery.isEmpty ? _stores : _filteredStores;
 
-  void setCurrentStore(Store store) {
-    _currentStore = store;
-    notifyListeners();
-  }
-
-  // 매장의 이미지 URL 가져오기 (캐시 활용)
-  List<String> getStoreImages(String storeName) {
-    return _imageUrlCache[storeName] ?? [];
-  }
-
-  // Firebase에서 매장 목록을 가져오는 메서드
+  // ─────────────────────────────────────────
+  // (1) Firebase + Geocoding + Haversine 로드
+  // ─────────────────────────────────────────
   Future<void> loadStores() async {
     try {
       print('loadStores 시작');
@@ -49,34 +57,204 @@ class StoreService with ChangeNotifier {
         return;
       }
 
-      print('Firebase 원본 데이터: ${snapshot.value}');
-
       final data = snapshot.value as Map<dynamic, dynamic>;
-      _stores = data.entries.map((e) {
-        print('스토어 파싱 시작: ${e.key}');
-        print('스토어 데이터: ${e.value}');
-        try {
-          final storeData = Map<String, dynamic>.from(e.value as Map);
-          final store = Store.fromJson(storeData);
+      _stores = data.entries
+          .map((e) {
+            // 우선 key, value를 찍어봅시다.
+            print('entry.key = ${e.key}, entry.value = ${e.value}');
 
-          // 이미지 URL 캐시에 저장
-          _imageUrlCache[store.name] = store.imageUrls;
+            // 1) null 체크
+            if (e.value == null) {
+              print('entry.value가 null이어서 스킵합니다. (key: ${e.key})');
+              return null;
+            }
 
-          return store;
-        } catch (e, stack) {
-          print('스토어 파싱 에러: $e');
-          print('스택 트레이스: $stack');
-          rethrow;
-        }
-      }).toList();
+            // 2) Map 형태인지 체크 (아닐 경우 스킵)
+            if (e.value is! Map) {
+              print('entry.value가 Map이 아닙니다: ${e.value}');
+              return null;
+            }
+
+            // 3) 정상 Map이면 Store.fromJson으로 파싱
+            final storeData = Map<String, dynamic>.from(e.value as Map);
+            final store = Store.fromJson(storeData);
+
+            // 이미지 URL 캐시에 저장
+            _imageUrlCache[store.name] = store.imageUrls;
+
+            return store;
+          })
+          .whereType<Store>()
+          .toList();
 
       print('파싱 완료된 스토어 수: ${_stores.length}');
+
+      if (_stores.isEmpty) {
+        notifyListeners();
+        return;
+      }
+
+      // (1) 사용자 현재 위치 얻기
+      final position = await _getCurrentPosition();
+      final userLat = position.latitude;
+      final userLng = position.longitude;
+      print('사용자 현재 좌표: $userLat, $userLng');
+
+      // (2) 각 매장에 대해 주소 -> lat,lng (Geocoding),
+      //     그 후 하버사인 거리 계산 & walkingTime 계산
+      for (int i = 0; i < _stores.length; i++) {
+        var store = _stores[i];
+
+        // 만약 lat/lng == 0.0 이고 address가 비어있지 않다면,
+        // 주소를 Geocoding해서 lat/lng 얻기
+        if ((store.latitude == 0.0 && store.longitude == 0.0) &&
+            store.address.isNotEmpty) {
+          try {
+            final geo = await _getLatLngFromAddress(store.address);
+            final lat = geo['lat'] ?? 0.0;
+            final lng = geo['lng'] ?? 0.0;
+            store = store.copyWith(latitude: lat, longitude: lng);
+          } catch (e) {
+            print('Geocoding 실패: $e');
+          }
+        }
+
+        // 이제 store.latitude, store.longitude가 유효하면,
+        // 하버사인 거리 계산 → 도보 시간 추정
+        if (store.latitude != 0.0 && store.longitude != 0.0) {
+          try {
+            final distanceInMeters = _calculateHaversineDistanceInMeters(
+              lat1: userLat,
+              lon1: userLng,
+              lat2: store.latitude,
+              lon2: store.longitude,
+            );
+
+            final walkingTime = _calculateWalkingTime(distanceInMeters);
+            store = store.copyWith(walkingTime: walkingTime);
+          } catch (e) {
+            print('하버사인 거리 계산 실패: $e');
+            store = store.copyWith(walkingTime: '정보없음');
+          }
+        }
+
+        // 리스트에 반영
+        _stores[i] = store;
+      }
+
       notifyListeners();
     } catch (e) {
       print('스토어 목록 로딩 실패: $e');
       _stores = [];
       notifyListeners();
     }
+  }
+
+  // ─────────────────────────────────────────
+  // (2) 하버사인 공식으로 두 좌표 간 직선거리(m) 계산
+  // ─────────────────────────────────────────
+  double _calculateHaversineDistanceInMeters({
+    required double lat1,
+    required double lon1,
+    required double lat2,
+    required double lon2,
+  }) {
+    const R = 6371000; // 지구 반지름 (m)
+    final dLat = _degToRad(lat2 - lat1);
+    final dLon = _degToRad(lon2 - lon1);
+
+    final a = sin(dLat / 2) * sin(dLat / 2) +
+        cos(_degToRad(lat1)) *
+            cos(_degToRad(lat2)) *
+            sin(dLon / 2) *
+            sin(dLon / 2);
+
+    final c = 2 * atan2(sqrt(a), sqrt(1 - a));
+    final distance = R * c;
+    return distance; // 단위: 미터
+  }
+
+  double _degToRad(double degree) => degree * pi / 180.0;
+
+  // ─────────────────────────────────────────
+  // (3) 80m/1분 가정, 항상 올림 처리
+  // ─────────────────────────────────────────
+  String _calculateWalkingTime(double distanceInMeters) {
+    const double metersPerMinute = 80.0;
+    final raw = distanceInMeters / metersPerMinute;
+    final rounded = raw.ceil(); // 항상 올림
+    return '$rounded분';
+  }
+
+  // ─────────────────────────────────────────
+  // (4) Geocoding API 통해 주소 → (lat,lng)
+  // ─────────────────────────────────────────
+  Future<Map<String, double>> _getLatLngFromAddress(String address) async {
+    // 주소 문자열을 URL 인코딩
+    final encoded = Uri.encodeComponent(address);
+
+    // Google Geocoding API 엔드포인트
+    final url = Uri.parse(
+      'https://maps.googleapis.com/maps/api/geocode/json'
+      '?address=$encoded'
+      '&key=$_apiKey',
+    );
+
+    final response = await http.get(url);
+
+    if (response.statusCode == 200) {
+      final data = json.decode(response.body);
+      if (data['status'] == 'OK') {
+        final results = data['results'] as List<dynamic>;
+        if (results.isNotEmpty) {
+          final location = results.first['geometry']['location'];
+          final lat = location['lat'] as double;
+          final lng = location['lng'] as double;
+          return {'lat': lat, 'lng': lng};
+        }
+      }
+      throw Exception('Geocoding 결과 없음: ${data['status']}');
+    } else {
+      throw Exception('Geocoding API 호출 실패 (status: ${response.statusCode})');
+    }
+  }
+
+  // ─────────────────────────────────────────
+  // (5) 사용자 현재 위치 가져오기
+  // ─────────────────────────────────────────
+  Future<Position> _getCurrentPosition() async {
+    bool serviceEnabled = await Geolocator.isLocationServiceEnabled();
+    if (!serviceEnabled) {
+      throw Exception('위치 서비스가 꺼져 있습니다.');
+    }
+
+    LocationPermission permission = await Geolocator.checkPermission();
+    if (permission == LocationPermission.denied) {
+      permission = await Geolocator.requestPermission();
+      if (permission == LocationPermission.denied) {
+        throw Exception('위치 권한이 거부되었습니다.');
+      }
+    }
+
+    if (permission == LocationPermission.deniedForever) {
+      throw Exception('위치 권한이 영구 거부되었습니다. 앱 설정에서 허용해야 합니다.');
+    }
+
+    return await Geolocator.getCurrentPosition(
+      desiredAccuracy: LocationAccuracy.high,
+    );
+  }
+
+  // ─────────────────────────────────────────
+  // (기존) 기타 메서드들
+  // ─────────────────────────────────────────
+  void setCurrentStore(Store store) {
+    _currentStore = store;
+    notifyListeners();
+  }
+
+  List<String> getStoreImages(String storeName) {
+    return _imageUrlCache[storeName] ?? [];
   }
 
   void searchStores(String query) {
@@ -93,14 +271,12 @@ class StoreService with ChangeNotifier {
     notifyListeners();
   }
 
-  // 매장 정보 초기화 시 CartService의 재고도 초기화
   void initializeStores(CartService cartService) {
     for (var store in _stores) {
       cartService.initializeStoreStock(store);
     }
   }
 
-  // 특정 매장 조회
   Store? getStoreByName(String name) {
     try {
       return _stores.firstWhere((store) => store.name == name);
@@ -193,25 +369,23 @@ class StoreService with ChangeNotifier {
   }
 
   int getDailyStock(String productName) {
-    return _dailyStockMap[productName] ?? 0;
+    final stock = _dailyStockMap[productName] ?? 0;
+    // 음수 재고 방지
+    return stock < 0 ? 0 : stock;
   }
 
-  List<Product> getAvailableProducts(Store store) {
-    // 캐시된 상품이 있으면 반환
-    if (_availableProductsCache.containsKey(store.id)) {
-      return _availableProductsCache[store.id]!;
+  List<Product> getAvailableProducts(String storeId) {
+    if (!_availableProductsCache.containsKey(storeId)) {
+      final store = getStoreByName(storeId);
+      if (store == null) return [];
+
+      _availableProductsCache[storeId] = store.products.where((product) {
+        // 재고가 0보다 큰 상품만 반환
+        final stock = getDailyStock(product.name);
+        return stock > 0;
+      }).toList();
     }
-
-    final products = store.products.where((product) {
-      final dailyStock = getDailyStock(product.name);
-      print('상품 ${product.name}의 재고: $dailyStock');
-      return dailyStock > 0;
-    }).toList();
-
-    // 결과를 캐시에 저장
-    _availableProductsCache[store.id] = products;
-    print('사용 가능한 상품 수: ${products.length}');
-    return products;
+    return _availableProductsCache[storeId] ?? [];
   }
 
   // 상품별 할인 정보 가져오기
@@ -235,11 +409,20 @@ class StoreService with ChangeNotifier {
 
     if (menuItems.isEmpty) return 0.0;
 
-    return menuItems.fold(
-      1.0, // 시작값을 1.0(100%)으로 설정
-      (min, menuData) =>
-          math.min(min, menuData['discountedRate'] as double? ?? 1.0),
-    );
+    return menuItems.fold(1.0, (min, menuData) {
+      final rawRate = menuData['discountedRate'];
+      double rate;
+
+      if (rawRate is int) {
+        rate = rawRate.toDouble();
+      } else if (rawRate is double) {
+        rate = rawRate;
+      } else {
+        rate = 1.0; // 기본값
+      }
+
+      return math.min(min, rate);
+    });
   }
 
   // 상품의 할인된 가격 계산
@@ -423,5 +606,13 @@ class StoreService with ChangeNotifier {
       print('할인율 업데이트 실패: $e');
       throw Exception('할인율 업데이트에 실패했습니다.');
     }
+  }
+
+  bool isStoreImageLoaded(String storeId) {
+    return _loadedStoreImages.contains(storeId);
+  }
+
+  void markStoreImageAsLoaded(String storeId) {
+    _loadedStoreImages.add(storeId);
   }
 }

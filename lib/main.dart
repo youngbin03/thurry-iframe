@@ -5,6 +5,7 @@ import 'package:Thurry/features/customer/views/customer_main_view.dart';
 import 'package:Thurry/features/customer/views/store_home_view.dart';
 import 'package:Thurry/features/manager/views/manager_main_view.dart';
 import 'package:Thurry/services/manager_reservation_service.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:provider/provider.dart';
@@ -19,6 +20,9 @@ import 'services/theme_service.dart';
 import 'features/customer/services/store_service.dart';
 import 'package:firebase_database/firebase_database.dart';
 import 'widgets/notification.dart';
+import 'package:Thurry/features/manager/views/manager_setting_view.dart';
+import 'package:firebase_messaging/firebase_messaging.dart';
+import 'dart:io';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -28,6 +32,27 @@ void main() async {
   );
 
   await NotificationService.initialize();
+
+  // iOS에서만 권한 요청
+  if (Platform.isIOS) {
+    await FirebaseMessaging.instance.requestPermission(
+      alert: true,
+      announcement: false,
+      badge: true,
+      carPlay: false,
+      criticalAlert: false,
+      provisional: false,
+      sound: true,
+    );
+  }
+
+  // 플랫폼 체크 후 토큰 가져오기
+  String? fcmToken;
+  if (Platform.isAndroid) {
+    fcmToken = await FirebaseMessaging.instance.getToken();
+  } else if (Platform.isIOS) {
+    fcmToken = await FirebaseMessaging.instance.getAPNSToken();
+  }
 
   KakaoSdk.init(
     nativeAppKey: '55222ace9e1d39f1e42c974e33c9d7c3',
@@ -44,7 +69,9 @@ void main() async {
       final userData = snapshot.value as Map<dynamic, dynamic>;
       final userRole = userData['role'] as String?;
 
-      print("자동 로그인: ${user.email} (${userRole ?? '역할 미지정'})");
+      final userIdentifier = user.email ?? user.uid;
+
+      print("자동 로그인: $userIdentifier (${userRole ?? '역할 미지정'})");
       runApp(MyApp(loggedIn: true, userRole: userRole));
     } else {
       print("사용자 정보 없음");
@@ -111,7 +138,7 @@ class MyApp extends StatelessWidget {
               Locale('ko', 'KR'),
             ],
             initialRoute: loggedIn
-                ? (userRole == 'manager' ? '/customer_main' : '/customer_main')
+                ? (userRole == 'manager' ? '/manager_main' : '/customer_main')
                 : '/login',
             routes: {
               '/login': (context) => const LoginView(),
@@ -122,6 +149,35 @@ class MyApp extends StatelessWidget {
                     storeName:
                         (ModalRoute.of(context)?.settings.arguments as Store)
                             .name,
+                  ),
+              '/manager_setting': (context) => FutureBuilder(
+                    future: Future.wait([
+                      FirebaseDatabase.instance
+                          .ref(
+                              'users/${FirebaseAuth.instance.currentUser?.uid}')
+                          .get(),
+                      FirebaseAuth.instance.currentUser?.getIdToken() ??
+                          Future.value(null),
+                    ]),
+                    builder: (context, AsyncSnapshot<List<dynamic>> snapshot) {
+                      if (snapshot.connectionState == ConnectionState.waiting) {
+                        return const Center(child: CircularProgressIndicator());
+                      }
+
+                      if (snapshot.hasData &&
+                          snapshot.data?[0]?.value != null) {
+                        final userData =
+                            snapshot.data![0].value as Map<dynamic, dynamic>;
+                        final storeId = userData['storeId'] as String;
+
+                        return ManagerSettingView(
+                          storeId: storeId,
+                        );
+                      }
+                      return const Center(
+                        child: Text('매장 정보를 찾을 수 없습니다.'),
+                      );
+                    },
                   ),
               // '/register': (context) => const RegisterView(),
               // '/owner/store_management': (context) => const StoreManagementView(),

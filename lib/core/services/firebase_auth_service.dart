@@ -5,8 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:firebase_auth/firebase_auth.dart' as firebase_auth;
-import 'package:kakao_flutter_sdk_user/kakao_flutter_sdk_user.dart'
-    as kakao_sdk;
+import 'package:kakao_flutter_sdk_user/kakao_flutter_sdk_user.dart' as kakao_sdk;
 
 class FirebaseAuthService extends ChangeNotifier {
   final FirebaseAuth _firebaseAuth = FirebaseAuth.instance;
@@ -30,20 +29,43 @@ class FirebaseAuthService extends ChangeNotifier {
     }
   }
 
-  // 카카오 로그인 및 Firebase 익명 로그인
+  // 카카오 로그인 및 Firebase 인증
   Future<bool> signInWithKakaoAndFirebase() async {
     try {
-      kakao_sdk.User? kakaoUser = await _signInWithKakao();
-      if (kakaoUser != null) {
-        UserCredential userCredential = await _firebaseAuth.signInAnonymously();
-        return userCredential.user != null;
+      // 카카오 로그인 처리
+      kakao_sdk.OAuthToken token = await (await kakao_sdk.isKakaoTalkInstalled()
+          ? kakao_sdk.UserApi.instance.loginWithKakaoTalk()
+          : kakao_sdk.UserApi.instance.loginWithKakaoAccount());
+
+      // Firebase 인증 처리
+      var provider = OAuthProvider("oidc.kakao");
+      var credential = provider.credential(
+        idToken: token.idToken,
+        accessToken: token.accessToken,
+      );
+
+      UserCredential userCredential =
+          await FirebaseAuth.instance.signInWithCredential(credential);
+
+      if (userCredential.user != null) {
+        // Firebase 사용자 이메일 설정
+        kakao_sdk.User kakaoUser = await kakao_sdk.UserApi.instance.me();
+        await userCredential.user?.updateProfile(
+            displayName: kakaoUser.kakaoAccount?.profile?.nickname ?? "user");
+
+        await userCredential.user?.reload();
+
+        print('카카오 로그인 성공');
+        return true;
       }
+
       return false;
     } catch (e) {
-      print('로그인 실패: $e');
+      print('카카오 로그인 또는 Firebase 인증 실패: $e');
       return false;
     }
   }
+
 
   // 카카오 로그아웃
   Future<void> kakaoLogout() async {
@@ -53,37 +75,6 @@ class FirebaseAuthService extends ChangeNotifier {
       print('카카오 로그아웃 성공');
     } catch (error) {
       print('카카오 로그아웃 실패 $error');
-    }
-  }
-
-  // 내부 메서드: 카카오 로그인
-  Future<kakao_sdk.User?> _signInWithKakao() async {
-    final kakao_sdk.UserApi api = kakao_sdk.UserApi.instance;
-    if (await kakao_sdk.isKakaoTalkInstalled()) {
-      try {
-        await api.loginWithKakaoTalk();
-        return await api.me();
-      } catch (error) {
-        print('카카오톡으로 로그인 실패 $error');
-        if (error is PlatformException && error.code == 'CANCELED') {
-          return null;
-        }
-        try {
-          await api.loginWithKakaoAccount();
-          return await api.me();
-        } catch (error) {
-          print('카카오계정으로 로그인 실패 $error');
-          return null;
-        }
-      }
-    } else {
-      try {
-        await api.loginWithKakaoAccount();
-        return await api.me();
-      } catch (error) {
-        print('카카오계정으로 로그인 실패 $error');
-        return null;
-      }
     }
   }
 

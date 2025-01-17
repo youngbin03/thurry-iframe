@@ -5,6 +5,7 @@ import '../core/services/firebase_auth_service.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import '../widgets/notification.dart';
 import 'package:intl/intl.dart';
+import 'package:firebase_messaging/firebase_messaging.dart';
 
 class ManagerReservationService extends ChangeNotifier {
   final DatabaseReference _database = FirebaseDatabase.instance.ref();
@@ -73,16 +74,43 @@ class ManagerReservationService extends ChangeNotifier {
   Future<void> updateReservationStatus(
       String reservationId, String newStatus) async {
     try {
-      // 예약 상태가 'ready'로 변경될 때만 재고 업데이트
+      // 예약 정보 가져오기
+      final reservationSnapshot =
+          await _database.child('reservations').child(reservationId).get();
+
+      if (!reservationSnapshot.exists) return;
+
+      final reservationData =
+          reservationSnapshot.value as Map<dynamic, dynamic>;
+
+      // 예약이 수락 상태로 변경될 때 FCM 알림 전송
       if (newStatus == 'ready') {
-        // 1. 해당 예약 정보 가져오기
-        final reservationSnapshot =
-            await _database.child('reservations').child(reservationId).get();
+        try {
+          final userId = reservationData['userId'] as String;
+          final storeName = reservationData['storeName'] as String;
 
-        if (!reservationSnapshot.exists) return;
+          // Firestore에서 사용자의 FCM 토큰 가져오기
+          final userDoc = await _db.collection('users').doc(userId).get();
+          final fcmToken = userDoc.data()?['fcmToken'] as String?;
 
-        final reservationData =
-            reservationSnapshot.value as Map<dynamic, dynamic>;
+          if (fcmToken != null) {
+            // Cloud Functions를 통해 FCM 메시지 전송
+            await _db.collection('notifications').add({
+              'token': fcmToken,
+              'title': '예약이 수락되었습니다',
+              'body': '$storeName에서 예약을 수락했습니다.',
+              'type': 'reservation_accepted',
+              'reservationId': reservationId,
+              'createdAt': FieldValue.serverTimestamp(),
+            });
+          }
+        } catch (e) {
+          print('푸시 알림 전송 실패: $e');
+        }
+      }
+
+      // 재고 업데이트 로직 (기존 코드)
+      if (newStatus == 'ready') {
         final storeId = reservationData['storeId'] as String;
         final items =
             List<Map<dynamic, dynamic>>.from(reservationData['items'] as List);
@@ -258,5 +286,31 @@ class ManagerReservationService extends ChangeNotifier {
         return [];
       }
     });
+  }
+
+  Future<Map<String, int>> checkStockAvailability(
+      String storeId, List<ReservationItem> items) async {
+    final today = DateFormat('yyyyMMdd').format(DateTime.now());
+    final dailyDiscountsRef = _database.child('dailyDiscounts/$storeId/$today');
+    final snapshot = await dailyDiscountsRef.get();
+
+    Map<String, int> insufficientItems = {};
+
+    if (snapshot.exists) {
+      final dailyDiscounts = snapshot.value as Map<dynamic, dynamic>;
+
+      for (final item in items) {
+        dailyDiscounts.forEach((menuId, menuData) {
+          if (menuData['menuName'] == item.productName) {
+            final currentStock = menuData['quantity'] as int;
+            if (item.quantity > currentStock) {
+              insufficientItems[item.productName] = currentStock;
+            }
+          }
+        });
+      }
+    }
+
+    return insufficientItems;
   }
 }
