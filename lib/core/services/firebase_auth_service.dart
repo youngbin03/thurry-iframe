@@ -9,34 +9,21 @@ import 'package:kakao_flutter_sdk_user/kakao_flutter_sdk_user.dart'
     as kakao_sdk;
 
 class FirebaseAuthService extends ChangeNotifier {
-  final firebase_auth.FirebaseAuth _firebaseAuth =
-      firebase_auth.FirebaseAuth.instance;
+  final FirebaseAuth _firebaseAuth = FirebaseAuth.instance;
 
   // 애플 로그인
-  Future<User?> signInWithApple(BuildContext context) async {
+  Future<User?> signInWithApple() async {
     try {
       final appleProvider = AppleAuthProvider();
       UserCredential userCredential;
 
       if (kIsWeb) {
-        userCredential =
-            await FirebaseAuth.instance.signInWithPopup(appleProvider);
+        userCredential = await _firebaseAuth.signInWithPopup(appleProvider);
       } else {
-        userCredential =
-            await FirebaseAuth.instance.signInWithProvider(appleProvider);
+        userCredential = await _firebaseAuth.signInWithProvider(appleProvider);
       }
 
-      final user = userCredential.user;
-      if (user != null) {
-        Navigator.pushReplacement(
-          context,
-          MaterialPageRoute(
-            builder: (context) => CheckRoleView(loginType: 'apple'),
-          ),
-        );
-        return user;
-      }
-      return null;
+      return userCredential.user;
     } catch (e) {
       print('Apple Sign-In Error: $e');
       return null;
@@ -44,23 +31,12 @@ class FirebaseAuthService extends ChangeNotifier {
   }
 
   // 카카오 로그인 및 Firebase 익명 로그인
-  Future<bool> signInWithKakaoAndFirebase(BuildContext context) async {
+  Future<bool> signInWithKakaoAndFirebase() async {
     try {
       kakao_sdk.User? kakaoUser = await _signInWithKakao();
       if (kakaoUser != null) {
-        firebase_auth.UserCredential userCredential =
-            await _firebaseAuth.signInAnonymously();
-        final user = userCredential.user;
-
-        if (user != null) {
-          Navigator.pushReplacement(
-            context,
-            MaterialPageRoute(
-              builder: (context) => CheckRoleView(loginType: 'kakao'),
-            ),
-          );
-          return true;
-        }
+        UserCredential userCredential = await _firebaseAuth.signInAnonymously();
+        return userCredential.user != null;
       }
       return false;
     } catch (e) {

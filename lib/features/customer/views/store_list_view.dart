@@ -1,3 +1,5 @@
+import 'package:Thurry/features/customer/models/store.dart';
+import 'package:Thurry/features/customer/views/store_home_view.dart';
 import 'package:Thurry/theme/component/counter_badge.dart';
 import 'package:Thurry/theme/component/input_field.dart';
 import 'package:Thurry/theme/foundation/app_theme.dart';
@@ -19,16 +21,23 @@ class StoreListView extends StatefulWidget {
 class _StoreListViewState extends State<StoreListView> {
   bool _showSearch = false;
   final FocusNode _searchFocusNode = FocusNode();
+  final Set<String> _loadedStores = {};
 
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) async {
-      final storeService = context.read<StoreService>();
-      await storeService.loadStores();
-      // 스토어 로드 후 이미지 프리캐싱
-      _precacheStoreImages();
-    });
+    _loadInitialData();
+  }
+
+  Future<void> _loadInitialData() async {
+    final storeService = context.read<StoreService>();
+    await storeService.loadStores();
+
+    // 각 매장의 재고 정보 로드
+    for (var store in storeService.stores) {
+      print('매장 재고 로드 시작: ${store.name}');
+      await storeService.loadStoreDailyStock(store.id);
+    }
   }
 
   // 이미지 프리캐싱 메서드 추가
@@ -45,6 +54,79 @@ class _StoreListViewState extends State<StoreListView> {
   void dispose() {
     _searchFocusNode.dispose();
     super.dispose();
+  }
+
+  Widget _buildStoreCard(Store store, AppTheme theme) {
+    final storeService = context.read<StoreService>();
+    final availableProducts = storeService.getAvailableProducts(store);
+
+    // 총 재고 수량 계산
+    final totalStock = availableProducts.fold(0, (sum, product) {
+      final dailyStock = storeService.getDailyStock(product.name);
+      return sum + dailyStock;
+    });
+
+    // 평균 할인율 계산 (재고가 있는 상품만)
+    double averageDiscount = 0;
+    if (availableProducts.isNotEmpty) {
+      averageDiscount = availableProducts.fold(0.0, (sum, product) {
+            final dailyStock = storeService.getDailyStock(product.name);
+            if (dailyStock > 0) {
+              return sum + product.discountRate;
+            }
+            return sum;
+          }) /
+          availableProducts.length;
+    }
+
+    return Card(
+      // ... existing card properties ...
+      child: Column(
+        children: [
+          // ... existing store image and info ...
+          Container(
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              color: theme.color.primary.withOpacity(0.1),
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceAround,
+              children: [
+                Column(
+                  children: [
+                    Text('남은 수량',
+                        style: theme.typo.body2
+                            .copyWith(color: theme.color.primary)),
+                    const SizedBox(height: 4),
+                    Text(
+                      '${totalStock}개',
+                      style: theme.typo.headline2.copyWith(
+                        color: theme.color.primary,
+                      ),
+                    ),
+                  ],
+                ),
+                Column(
+                  children: [
+                    Text('평균 할인율',
+                        style: theme.typo.body2
+                            .copyWith(color: theme.color.primary)),
+                    const SizedBox(height: 4),
+                    Text(
+                      '${(averageDiscount * 100).toStringAsFixed(0)}%',
+                      style: theme.typo.headline2.copyWith(
+                        color: theme.color.primary,
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
   }
 
   @override
@@ -149,6 +231,18 @@ class _StoreListViewState extends State<StoreListView> {
               theme: theme,
               store: store,
               remainingItems: remainingItems,
+              onTap: () async {
+                final storeService = context.read<StoreService>();
+                await storeService.loadStoreDailyStock(store.id);
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (context) => StoreHomeView(
+                      storeName: store.name,
+                    ),
+                  ),
+                );
+              },
             );
           },
         ),

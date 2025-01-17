@@ -1,4 +1,5 @@
 import 'package:Thurry/features/customer/models/reservation.dart';
+import 'package:Thurry/widgets/notification.dart';
 import 'package:firebase_database/firebase_database.dart';
 import '../models/cart_item.dart';
 import '../models/store.dart';
@@ -51,10 +52,7 @@ class ReservationService {
       );
 
       try {
-        // 새로운 예약번호 생성
         final reservationNum = _generateReservationNumber(store.id);
-        print('생성된 예약번호: $reservationNum');
-
         final now = DateTime.now();
         final pickupTime = now.add(const Duration(minutes: 30));
 
@@ -80,7 +78,20 @@ class ReservationService {
           'reservationNum': reservationNum,
         });
 
-        print('예약 생성 완료: ${newReservationRef.key}, 예약번호: $reservationNum');
+        // 매장 관리자에게 알림 전송
+        final itemText = storeItems.length > 1
+            ? '${storeItems[0].product.name} 외 ${storeItems.length - 1}개'
+            : storeItems[0].product.name;
+
+        try {
+          await NotificationService.showNotification(
+            userId: store.staffs.first, // staffs의 첫 번째 값을 ownerId로 사용
+            title: '새로운 예약',
+            body: '$itemText 메뉴의 새로운 예약이 들어왔습니다.',
+          );
+        } catch (e) {
+          print('알림 전송 실패: $e');
+        }
       } catch (e) {
         print('예약 생성 실패: $e');
         throw Exception('예약 생성에 실패했습니다.');
@@ -90,12 +101,25 @@ class ReservationService {
 
   Map<Store, List<CartItem>> _groupItemsByStore(List<CartItem> items) {
     final map = <Store, List<CartItem>>{};
+    final itemsByStoreId = <String, List<CartItem>>{};
 
+    // storeId 기준으로 먼저 그룹화
     for (final item in items) {
-      if (!map.containsKey(item.store)) {
-        map[item.store] = [];
+      final storeId = item.store.id;
+      if (!itemsByStoreId.containsKey(storeId)) {
+        itemsByStoreId[storeId] = [];
       }
-      map[item.store]!.add(item);
+      itemsByStoreId[storeId]!.add(item);
+    }
+
+    // 그룹화된 아이템을 Store 객체와 매핑
+    for (final entry in itemsByStoreId.entries) {
+      final storeId = entry.key;
+      final storeItems = entry.value;
+      if (storeItems.isNotEmpty) {
+        final store = storeItems.first.store;
+        map[store] = storeItems;
+      }
     }
 
     return map;
@@ -154,6 +178,20 @@ class ReservationService {
     } catch (e) {
       print('예약 취소 실패: $e');
       throw Exception('예약 취소에 실패했습니다.');
+    }
+  }
+
+  // 예약 상태 변경 시 알림 보내기
+  Future<void> updateReservationStatus(
+      String reservationId, String newStatus) async {
+    try {
+      await _database
+          .child('reservations')
+          .child(reservationId)
+          .update({'status': newStatus});
+    } catch (e) {
+      print('예약 상태 업데이트 실패: $e');
+      throw Exception('예약 상태 업데이트에 실패했습니다.');
     }
   }
 }

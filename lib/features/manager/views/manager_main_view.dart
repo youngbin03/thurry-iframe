@@ -22,6 +22,8 @@ class _ManagerMainViewState extends State<ManagerMainView> {
   String storeId = '';
   bool _isLoading = true;
 
+  final GlobalKey<DiscountManagerViewState> _discountManagerKey = GlobalKey();
+
   @override
   void initState() {
     super.initState();
@@ -61,7 +63,7 @@ class _ManagerMainViewState extends State<ManagerMainView> {
     final List<Widget> screens = [
       StoreManagerView(storeName: '한양 베이커리'),
       ManagerReceiptView(storeId: storeId),
-      const DiscountManagerView(),
+      DiscountManagerView(key: _discountManagerKey),
     ];
 
     final theme = context.watch<ThemeService>().theme;
@@ -141,6 +143,10 @@ class _ManagerMainViewState extends State<ManagerMainView> {
             setState(() {
               _selectedIndex = index;
             });
+
+            if (index == 2) {
+              _discountManagerKey.currentState?.refreshData();
+            }
           },
         ),
       ),

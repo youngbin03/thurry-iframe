@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import '../features/customer/models/reservation.dart';
 import '../core/services/firebase_auth_service.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import '../widgets/notification.dart';
+import 'package:intl/intl.dart';
 
 class ManagerReservationService extends ChangeNotifier {
   final DatabaseReference _database = FirebaseDatabase.instance.ref();
@@ -69,12 +71,68 @@ class ManagerReservationService extends ChangeNotifier {
 
   /// 예약 상태 업데이트 (준비중 -> 준비완료 -> 픽업완료)
   Future<void> updateReservationStatus(
-      String reservationId, String status) async {
+      String reservationId, String newStatus) async {
     try {
+      // 예약 상태가 'ready'로 변경될 때만 재고 업데이트
+      if (newStatus == 'ready') {
+        // 1. 해당 예약 정보 가져오기
+        final reservationSnapshot =
+            await _database.child('reservations').child(reservationId).get();
+
+        if (!reservationSnapshot.exists) return;
+
+        final reservationData =
+            reservationSnapshot.value as Map<dynamic, dynamic>;
+        final storeId = reservationData['storeId'] as String;
+        final items =
+            List<Map<dynamic, dynamic>>.from(reservationData['items'] as List);
+
+        // 2. 오늘 날짜의 dailyDiscounts 참조
+        final today = DateFormat('yyyyMMdd').format(DateTime.now());
+        final dailyDiscountsRef =
+            _database.child('dailyDiscounts/$storeId/$today');
+
+        // 3. 현재 dailyDiscounts 데이터 가져오기
+        final dailyDiscountsSnapshot = await dailyDiscountsRef.get();
+        if (!dailyDiscountsSnapshot.exists) return;
+
+        final dailyDiscounts =
+            dailyDiscountsSnapshot.value as Map<dynamic, dynamic>;
+
+        // 4. 각 메뉴의 재고 업데이트
+        final updates = <String, dynamic>{};
+
+        for (final item in items) {
+          final menuName = item['productName'] as String;
+          final orderQuantity = item['quantity'] as int;
+
+          // dailyDiscounts에서 해당 메뉴 찾기
+          dailyDiscounts.forEach((menuId, menuData) {
+            if (menuData['menuName'] == menuName) {
+              final currentQuantity = menuData['quantity'] as int;
+              final newQuantity = currentQuantity - orderQuantity;
+
+              // 재고가 0 이하면 해당 메뉴 삭제, 아니면 수량 업데이트
+              if (newQuantity <= 0) {
+                updates['$today/$menuId'] = null;
+              } else {
+                updates['$today/$menuId/quantity'] = newQuantity;
+              }
+            }
+          });
+        }
+
+        // 5. dailyDiscounts 업데이트
+        if (updates.isNotEmpty) {
+          await _database.child('dailyDiscounts/$storeId').update(updates);
+        }
+      }
+
+      // 기존 예약 상태 업데이트 로직
       await _database
           .child('reservations')
           .child(reservationId)
-          .update({'status': status});
+          .update({'status': newStatus});
     } catch (e) {
       print('예약 상태 업데이트 실패: $e');
       throw Exception('예약 상태 업데이트에 실패했습니다.');
@@ -200,5 +258,31 @@ class ManagerReservationService extends ChangeNotifier {
         return [];
       }
     });
+  }
+
+  Future<Map<String, int>> checkStockAvailability(
+      String storeId, List<ReservationItem> items) async {
+    final today = DateFormat('yyyyMMdd').format(DateTime.now());
+    final dailyDiscountsRef = _database.child('dailyDiscounts/$storeId/$today');
+    final snapshot = await dailyDiscountsRef.get();
+
+    Map<String, int> insufficientItems = {};
+
+    if (snapshot.exists) {
+      final dailyDiscounts = snapshot.value as Map<dynamic, dynamic>;
+
+      for (final item in items) {
+        dailyDiscounts.forEach((menuId, menuData) {
+          if (menuData['menuName'] == item.productName) {
+            final currentStock = menuData['quantity'] as int;
+            if (item.quantity > currentStock) {
+              insufficientItems[item.productName] = currentStock;
+            }
+          }
+        });
+      }
+    }
+
+    return insufficientItems;
   }
 }
