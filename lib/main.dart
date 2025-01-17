@@ -5,6 +5,7 @@ import 'package:Thurry/features/customer/views/customer_main_view.dart';
 import 'package:Thurry/features/customer/views/store_home_view.dart';
 import 'package:Thurry/features/manager/views/manager_main_view.dart';
 import 'package:Thurry/services/manager_reservation_service.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:provider/provider.dart';
@@ -149,7 +150,35 @@ class MyApp extends StatelessWidget {
                         (ModalRoute.of(context)?.settings.arguments as Store)
                             .name,
                   ),
-              '/manager_setting': (context) => const ManagerSettingView(),
+              '/manager_setting': (context) => FutureBuilder(
+                    future: Future.wait([
+                      FirebaseDatabase.instance
+                          .ref(
+                              'users/${FirebaseAuth.instance.currentUser?.uid}')
+                          .get(),
+                      FirebaseAuth.instance.currentUser?.getIdToken() ??
+                          Future.value(null),
+                    ]),
+                    builder: (context, AsyncSnapshot<List<dynamic>> snapshot) {
+                      if (snapshot.connectionState == ConnectionState.waiting) {
+                        return const Center(child: CircularProgressIndicator());
+                      }
+
+                      if (snapshot.hasData &&
+                          snapshot.data?[0]?.value != null) {
+                        final userData =
+                            snapshot.data![0].value as Map<dynamic, dynamic>;
+                        final storeId = userData['storeId'] as String;
+
+                        return ManagerSettingView(
+                          storeId: storeId,
+                        );
+                      }
+                      return const Center(
+                        child: Text('매장 정보를 찾을 수 없습니다.'),
+                      );
+                    },
+                  ),
               // '/register': (context) => const RegisterView(),
               // '/owner/store_management': (context) => const StoreManagementView(),
               // '/owner/product_management': (context) =>

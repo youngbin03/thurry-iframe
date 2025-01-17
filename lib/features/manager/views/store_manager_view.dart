@@ -196,6 +196,7 @@ class _StoreManagerViewState extends State<StoreManagerView> {
                 ),
                 actions: [
                   IconButton(
+                    padding: const EdgeInsets.only(right: 16),
                     icon: Icon(Icons.settings, color: theme.color.primary),
                     onPressed: _navigateToSettings,
                   ),
@@ -205,6 +206,7 @@ class _StoreManagerViewState extends State<StoreManagerView> {
                 key: _formKey,
                 child: SingleChildScrollView(
                   padding: EdgeInsets.only(
+                    top: 12,
                     bottom: MediaQuery.of(context).padding.bottom + 100,
                   ),
                   child: Column(
