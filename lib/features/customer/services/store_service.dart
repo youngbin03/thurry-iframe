@@ -27,6 +27,8 @@ class StoreService with ChangeNotifier {
   // 매장별 일일 할인 정보를 저장할 맵 추가
   final Map<String, Map<String, dynamic>> _dailyDiscountMap = {};
 
+  final Set<String> _loadedStoreImages = {}; // 프리로딩된 이미지 추적
+
   List<Store> get stores => _searchQuery.isEmpty ? _stores : _filteredStores;
 
   void setCurrentStore(Store store) {
@@ -193,25 +195,23 @@ class StoreService with ChangeNotifier {
   }
 
   int getDailyStock(String productName) {
-    return _dailyStockMap[productName] ?? 0;
+    final stock = _dailyStockMap[productName] ?? 0;
+    // 음수 재고 방지
+    return stock < 0 ? 0 : stock;
   }
 
-  List<Product> getAvailableProducts(Store store) {
-    // 캐시된 상품이 있으면 반환
-    if (_availableProductsCache.containsKey(store.id)) {
-      return _availableProductsCache[store.id]!;
+  List<Product> getAvailableProducts(String storeId) {
+    if (!_availableProductsCache.containsKey(storeId)) {
+      final store = getStoreByName(storeId);
+      if (store == null) return [];
+
+      _availableProductsCache[storeId] = store.products.where((product) {
+        // 재고가 0보다 큰 상품만 반환
+        final stock = getDailyStock(product.name);
+        return stock > 0;
+      }).toList();
     }
-
-    final products = store.products.where((product) {
-      final dailyStock = getDailyStock(product.name);
-      print('상품 ${product.name}의 재고: $dailyStock');
-      return dailyStock > 0;
-    }).toList();
-
-    // 결과를 캐시에 저장
-    _availableProductsCache[store.id] = products;
-    print('사용 가능한 상품 수: ${products.length}');
-    return products;
+    return _availableProductsCache[storeId] ?? [];
   }
 
   // 상품별 할인 정보 가져오기
@@ -235,11 +235,20 @@ class StoreService with ChangeNotifier {
 
     if (menuItems.isEmpty) return 0.0;
 
-    return menuItems.fold(
-      1.0, // 시작값을 1.0(100%)으로 설정
-      (min, menuData) =>
-          math.min(min, menuData['discountedRate'] as double? ?? 1.0),
-    );
+    return menuItems.fold(1.0, (min, menuData) {
+      final rawRate = menuData['discountedRate'];
+      double rate;
+
+      if (rawRate is int) {
+        rate = rawRate.toDouble();
+      } else if (rawRate is double) {
+        rate = rawRate;
+      } else {
+        rate = 1.0; // 기본값
+      }
+
+      return math.min(min, rate);
+    });
   }
 
   // 상품의 할인된 가격 계산
@@ -423,5 +432,13 @@ class StoreService with ChangeNotifier {
       print('할인율 업데이트 실패: $e');
       throw Exception('할인율 업데이트에 실패했습니다.');
     }
+  }
+
+  bool isStoreImageLoaded(String storeId) {
+    return _loadedStoreImages.contains(storeId);
+  }
+
+  void markStoreImageAsLoaded(String storeId) {
+    _loadedStoreImages.add(storeId);
   }
 }

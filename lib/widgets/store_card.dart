@@ -50,7 +50,7 @@ class _StoreCardState extends State<StoreCard> {
           boxShadow: [
             BoxShadow(
               color:
-                  widget.theme.color.text.withOpacity(_isPressed ? 0.03 : 0.05),
+                  widget.theme.color.hint.withOpacity(_isPressed ? 0.03 : 0.05),
               blurRadius: _isPressed ? 5 : 10,
               offset: Offset(0, _isPressed ? 2 : 4),
             ),
@@ -134,7 +134,7 @@ class _StoreCardState extends State<StoreCard> {
                     final menuDiscount = storeService.getMenuDailyDiscount(
                         widget.store.id, product.name);
                     return menuDiscount != null &&
-                        (menuDiscount['quantity'] as int) > 0;
+                        (menuDiscount['quantity'] as int? ?? 0) > 0;
                   }).toList();
 
                   if (availableProducts.isEmpty) {

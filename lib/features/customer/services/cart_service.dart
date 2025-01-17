@@ -30,23 +30,13 @@ class CartService with ChangeNotifier {
 
   int getStock(String productName) {
     final dailyStock = _storeService.getDailyStock(productName);
-    final existingItem = cartItemList.firstWhere(
-      (item) => item.product.name == productName,
-      orElse: () => CartItem(
-        product: Product(
-          name: productName,
-          price: 0,
-          stock: 0,
-          imageUrl: '',
-          description: '',
-        ),
-        count: 0,
-        isSelected: true,
-        store: _storeService.currentStore ?? _storeService.stores.first,
-      ),
-    );
 
-    return dailyStock - existingItem.count;
+    // 장바구니에 있는 동일 상품의 총 수량 계산
+    final cartQuantity = cartItemList
+        .where((item) => item.product.name == productName)
+        .fold(0, (sum, item) => sum + item.count);
+
+    return dailyStock - cartQuantity;
   }
 
   void _updateStock(String productName, int quantityDiff) {
@@ -64,8 +54,21 @@ class CartService with ChangeNotifier {
   void update(int selectedIndex, CartItem newCartItem) {
     final oldCartItem = cartItemList[selectedIndex];
     final quantityDiff = newCartItem.count - oldCartItem.count;
-    final currentStock = getStock(newCartItem.product.name) + oldCartItem.count;
 
+    // isSelected만 변경되는 경우는 재고 체크를 하지 않음
+    if (oldCartItem.count == newCartItem.count) {
+      cartItemList = cartItemList
+          .asMap()
+          .entries
+          .map(
+              (entry) => entry.key == selectedIndex ? newCartItem : entry.value)
+          .toList()
+          .toImmutable();
+      notifyListeners();
+      return;
+    }
+
+    final currentStock = getStock(newCartItem.product.name) + oldCartItem.count;
     if (currentStock >= newCartItem.count) {
       cartItemList = cartItemList
           .asMap()
