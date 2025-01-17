@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:Thurry/core/services/firebase_auth_service.dart';
+import 'package:Thurry/features/customer/models/cart_item.dart';
 import 'package:Thurry/features/customer/models/reservation.dart';
 import 'package:Thurry/features/customer/services/reservation_service.dart';
 import 'package:Thurry/features/customer/services/store_service.dart';
@@ -15,7 +16,14 @@ import 'package:firebase_database/firebase_database.dart';
 import 'package:Thurry/widgets/notification.dart';
 
 class CustomerReciptView extends StatefulWidget {
-  const CustomerReciptView({super.key});
+  final List<CartItem> items;
+  final int totalAmount;
+
+  const CustomerReciptView({
+    super.key,
+    required this.items,
+    required this.totalAmount,
+  });
 
   @override
   State<CustomerReciptView> createState() => _CustomerReciptViewState();

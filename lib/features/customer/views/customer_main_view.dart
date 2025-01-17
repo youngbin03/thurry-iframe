@@ -8,7 +8,12 @@ import 'customer_recipt_view.dart';
 import 'profile_view.dart';
 
 class CustomerMainView extends StatefulWidget {
-  const CustomerMainView({Key? key}) : super(key: key);
+  final int initialIndex;
+
+  const CustomerMainView({
+    super.key,
+    this.initialIndex = 0,
+  });
 
   @override
   State<CustomerMainView> createState() => _CustomerMainViewState();
@@ -19,9 +24,15 @@ class _CustomerMainViewState extends State<CustomerMainView> {
 
   final List<Widget> _screens = [
     const StoreListView(),
-    const CustomerReciptView(),
+    const CustomerReciptView(items: [], totalAmount: 0),
     const ProfileView(),
   ];
+
+  @override
+  void initState() {
+    super.initState();
+    _selectedIndex = widget.initialIndex;
+  }
 
   @override
   Widget build(BuildContext context) {

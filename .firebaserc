@@ -1,5 +1,9 @@
 {
   "projects": {
-    "default": "thurry-a244e"
-  }
+    "default": "thurry-a244e",
+    "dev": "thurry-a244e"
+  },
+  "targets": {},
+  "etags": {},
+  "dataconnectEmulatorConfig": {}
 }

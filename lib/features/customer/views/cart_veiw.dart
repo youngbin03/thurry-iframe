@@ -1,15 +1,23 @@
 import 'package:Thurry/core/services/firebase_auth_service.dart';
 import 'package:Thurry/features/customer/services/reservation_service.dart';
+import 'package:Thurry/features/customer/views/customer_main_view.dart';
+import 'package:Thurry/features/customer/views/customer_recipt_view.dart';
+import 'package:Thurry/features/customer/views/kakaopay_webview.dart';
 import 'package:Thurry/services/theme_service.dart';
 import 'package:Thurry/widgets/custom_toast.dart';
+import 'package:cloud_functions/cloud_functions.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:tosspayments_widget_sdk_flutter/model/payment_widget_options.dart';
 import '../services/cart_service.dart';
 import '../models/cart_item.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:intl/intl.dart';
 import '../services/store_service.dart';
 import '../models/store.dart';
+import 'payment_view.dart';
+import 'package:tosspayments_widget_sdk_flutter/model/payment_info.dart';
+import 'package:tosspayments_widget_sdk_flutter/payment_widget.dart';
 
 final _paymentMethodKey = GlobalKey<_PaymentMethodSelectorState>();
 
@@ -233,31 +241,28 @@ class CartView extends StatelessWidget {
                         ),
                         const SizedBox(height: 12),
                         // 매장의 상품 목록
-                        ...storeItems
-                            .map((item) => Padding(
-                                  padding: const EdgeInsets.only(bottom: 12),
-                                  child: _CartItemTile(
-                                    item: item,
-                                    onCountChanged: (count) {
-                                      if (count == 0) {
-                                        cartService.delete([item]);
-                                      } else {
-                                        cartService.update(
-                                          cartService.cartItemList
-                                              .indexOf(item),
-                                          item.copyWith(count: count),
-                                        );
-                                      }
-                                    },
-                                    onSelectChanged: (selected) {
-                                      cartService.update(
-                                        cartService.cartItemList.indexOf(item),
-                                        item.copyWith(isSelected: selected),
-                                      );
-                                    },
-                                  ),
-                                ))
-                            .toList(),
+                        ...storeItems.map((item) => Padding(
+                              padding: const EdgeInsets.only(bottom: 12),
+                              child: _CartItemTile(
+                                item: item,
+                                onCountChanged: (count) {
+                                  if (count == 0) {
+                                    cartService.delete([item]);
+                                  } else {
+                                    cartService.update(
+                                      cartService.cartItemList.indexOf(item),
+                                      item.copyWith(count: count),
+                                    );
+                                  }
+                                },
+                                onSelectChanged: (selected) {
+                                  cartService.update(
+                                    cartService.cartItemList.indexOf(item),
+                                    item.copyWith(isSelected: selected),
+                                  );
+                                },
+                              ),
+                            )),
                       ],
                     );
                   },
@@ -311,36 +316,110 @@ class CartView extends StatelessWidget {
                             ? null
                             : () async {
                                 try {
-                                  final reservationService = ReservationService(
-                                    context.read<FirebaseAuthService>(),
-                                  );
+                                  final HttpsCallable callable =
+                                      FirebaseFunctions.instance
+                                          .httpsCallable('kakaoPayReady');
 
-                                  await reservationService.createReservations(
-                                    items: cartService.selectedCartItemList,
-                                    paymentMethod: _paymentMethodKey
-                                            .currentState?.selectedMethod ??
-                                        'card',
-                                  );
+                                  final response = await callable.call({
+                                    'totalAmount':
+                                        cartService.selectedTotalAmount,
+                                    'orderId':
+                                        'order_${DateTime.now().millisecondsSinceEpoch}',
+                                    'userId': 'user123', // 실제 사용자 ID로 교체 필요
+                                    'itemName': 'Thurry',
+                                  });
 
-                                  // 장바구니에서 선택된 항목 제거
-                                  cartService
-                                      .delete(cartService.selectedCartItemList);
+                                  final data =
+                                      response.data as Map<String, dynamic>;
+                                  print('Firebase Functions Response: $data');
 
-                                  // SnackBar를 CustomToast로 교체
-                                  showCustomToast(
-                                    context: context,
-                                    message: '예약이 완료되었습니다.',
-                                    theme: context.read<ThemeService>().theme,
-                                    isSuccess: true,
-                                  );
+                                  if (data['success'] == true) {
+                                    final nextRedirectUrl =
+                                        data['next_redirect_url'];
+                                    print('Redirect URL: $nextRedirectUrl');
 
-                                  // 예약 완료 후 이전 화면으로 이동
-                                  Navigator.pop(context);
+                                    final result = await Navigator.push(
+                                      context,
+                                      MaterialPageRoute(
+                                        builder: (context) => KakaoPayWebView(
+                                            paymentUrl: nextRedirectUrl),
+                                      ),
+                                    );
+
+                                    if (result == '결제 성공') {
+                                      // 1. 예약 생성
+                                      final reservationService =
+                                          ReservationService(
+                                        context.read<FirebaseAuthService>(),
+                                      );
+
+                                      await reservationService
+                                          .createReservations(
+                                        items: cartService.selectedCartItemList,
+                                        paymentMethod: 'kakaopay',
+                                      );
+
+                                      // 2. 장바구니에서 선택된 항목 제거
+                                      cartService.delete(
+                                          cartService.selectedCartItemList);
+
+                                      // 3. CustomerMainView로 이동하면서 예약 내역 탭(인덱스 1) 선택
+                                      Navigator.pushAndRemoveUntil(
+                                        context,
+                                        MaterialPageRoute(
+                                          builder: (context) =>
+                                              const CustomerMainView(
+                                            initialIndex: 1,
+                                          ),
+                                        ),
+                                        (route) => false,
+                                      );
+
+                                      // 4. 성공 토스트 메시지 표시
+                                      showCustomToast(
+                                        context: context,
+                                        message: '결제가 완료되었습니다.',
+                                        theme:
+                                            context.read<ThemeService>().theme,
+                                        isSuccess: true,
+                                      );
+                                    } else {
+                                      // 결제 실패 또는 취소 시
+                                      String errorMessage = '결제에 실패했습니다.';
+                                      if (result == '결제 취소') {
+                                        errorMessage = '결제가 취소되었습니다.';
+                                      }
+
+                                      // 웹뷰와 현재 CartView를 스택에서 제거하고 새로운 CartView로 교체
+                                      Navigator.pushReplacement(
+                                        context,
+                                        MaterialPageRoute(
+                                          builder: (context) =>
+                                              const CartView(),
+                                        ),
+                                      );
+
+                                      // 실패 토스트 메시지 표시
+                                      showCustomToast(
+                                        context: context,
+                                        message: errorMessage,
+                                        theme:
+                                            context.read<ThemeService>().theme,
+                                        isSuccess: false,
+                                      );
+                                    }
+                                  } else {
+                                    showCustomToast(
+                                      context: context,
+                                      message: '결제 준비 실패: ${data['message']}',
+                                      theme: context.read<ThemeService>().theme,
+                                      isSuccess: false,
+                                    );
+                                  }
                                 } catch (e) {
-                                  // 에러 메시지도 CustomToast로 교체
                                   showCustomToast(
                                     context: context,
-                                    message: '예약 중 오류가 발생했습니다: $e',
+                                    message: '결제 중 오류가 발생했습니다: $e',
                                     theme: context.read<ThemeService>().theme,
                                     isSuccess: false,
                                   );
@@ -363,6 +442,41 @@ class CartView extends StatelessWidget {
         },
       ),
     );
+  }
+}
+
+Future<void> _startPayment(
+    BuildContext context, CartService cartService) async {
+  try {
+    final PaymentWidget paymentWidget = PaymentWidget(
+      clientKey: "test_gck_docs_Ovk5rk1EwkEbP0W43n07xlzm", // 실제 키
+      customerKey: "customer_key_123", // 사용자 키
+    );
+
+    // 결제 방법 렌더링
+    await paymentWidget.renderPaymentMethods(
+      selector: 'methods', // 랜더링 대상
+      amount: Amount(
+          value: cartService.totalAmount,
+          currency: Currency.KRW,
+          country: "KR"),
+    );
+    final paymentResult = await paymentWidget.requestPayment(
+      paymentInfo: PaymentInfo(
+        orderId: "order_${DateTime.now().millisecondsSinceEpoch}",
+        orderName: "장바구니 결제",
+      ),
+    );
+
+    if (paymentResult.success != null) {
+      // 결제 성공 처리
+      print("결제 성공!");
+    } else if (paymentResult.fail != null) {
+      // 결제 실패 처리
+      print("결제 실패: ${paymentResult.fail?.errorMessage}");
+    }
+  } catch (e) {
+    print("결제 오류: $e");
   }
 }
 
@@ -571,39 +685,104 @@ class _CartItemTile extends StatelessWidget {
 }
 
 class _PaymentMethodSelector extends StatefulWidget {
-  const _PaymentMethodSelector({Key? key}) : super(key: key);
+  const _PaymentMethodSelector({super.key});
 
   @override
   State<_PaymentMethodSelector> createState() => _PaymentMethodSelectorState();
 }
 
 class _PaymentMethodSelectorState extends State<_PaymentMethodSelector> {
-  String _selectedMethod = 'card';
+  String _selectedMethod = 'kakaopay';
 
   String get selectedMethod => _selectedMethod;
+
+  void _handlePayment(BuildContext context, int totalAmount) async {
+    try {
+      final HttpsCallable callable =
+          FirebaseFunctions.instance.httpsCallable('kakaoPayReady');
+
+      final response = await callable.call({
+        'totalAmount': totalAmount,
+        'orderId': 'order_${DateTime.now().millisecondsSinceEpoch}',
+        'userId': 'user123', // 실제 사용자 ID로 교체 필요
+        'itemName': 'Thurry',
+      });
+
+      final data = response.data as Map<String, dynamic>;
+      print('Firebase Functions Response: $data');
+
+      if (data['success'] == true) {
+        final nextRedirectUrl = data['next_redirect_url'];
+        print('Redirect URL: $nextRedirectUrl');
+
+        final result = await Navigator.push(
+          context,
+          MaterialPageRoute(
+            builder: (context) => KakaoPayWebView(paymentUrl: nextRedirectUrl),
+          ),
+        );
+
+        if (result == '결제 성공') {
+          print('결제가 성공적으로 완료되었습니다.');
+          // 결제 성공 후 처리 로직 추가
+        } else if (result == '결제 취소') {
+          print('결제가 취소되었습니다.');
+        } else if (result == '결제 실패') {
+          print('결제가 실패하였습니다.');
+        }
+      } else {
+        print('결제 준비 실패: ${data['message']}');
+      }
+    } catch (e) {
+      print('결제 준비 오류: $e');
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
     final theme = context.watch<ThemeService>().theme;
+    final cartService = context.watch<CartService>();
 
-    return Row(
+    return Column(
       children: [
-        Expanded(
-          child: _PaymentMethodButton(
-            icon: Icons.credit_card,
-            label: '카드결제',
-            isSelected: _selectedMethod == 'card',
-            onTap: () => setState(() => _selectedMethod = 'card'),
-          ),
-        ),
-        const SizedBox(width: 8),
-        Expanded(
-          child: _PaymentMethodButton(
-            icon: Icons.account_balance_wallet,
-            label: '계좌이체',
-            isSelected: _selectedMethod == 'bank',
-            onTap: () => setState(() => _selectedMethod = 'bank'),
-          ),
+        Row(
+          children: [
+            Expanded(
+              child: _PaymentMethodButton(
+                imagePath: 'assets/images/kakaopay.png',
+                label: '카카오페이',
+                isSelected: _selectedMethod == 'kakaopay',
+                onTap: () {
+                  setState(() => _selectedMethod = 'kakaopay');
+                  _handlePayment(context, cartService.selectedTotalAmount);
+                },
+              ),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: _PaymentMethodButton(
+                imagePath: 'assets/images/tosspay.png',
+                label: '토스페이',
+                isSelected: _selectedMethod == 'tosspay',
+                onTap: () {
+                  setState(() => _selectedMethod = 'tosspay');
+                  // 토스페이 구현 예정
+                },
+              ),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: _PaymentMethodButton(
+                imagePath: 'assets/images/naverpay.png',
+                label: '네이버페이',
+                isSelected: _selectedMethod == 'naverpay',
+                onTap: () {
+                  setState(() => _selectedMethod = 'naverpay');
+                  // 네이버페이 구현 예정
+                },
+              ),
+            ),
+          ],
         ),
       ],
     );
@@ -612,13 +791,15 @@ class _PaymentMethodSelectorState extends State<_PaymentMethodSelector> {
 
 class _PaymentMethodButton extends StatelessWidget {
   const _PaymentMethodButton({
-    required this.icon,
+    this.icon,
+    this.imagePath,
     required this.label,
     required this.isSelected,
     required this.onTap,
-  });
+  }) : assert(icon != null || imagePath != null);
 
-  final IconData icon;
+  final IconData? icon;
+  final String? imagePath;
   final String label;
   final bool isSelected;
   final VoidCallback onTap;
@@ -630,28 +811,42 @@ class _PaymentMethodButton extends StatelessWidget {
     return InkWell(
       onTap: onTap,
       borderRadius: BorderRadius.circular(12),
-      child: Container(
-        padding: const EdgeInsets.symmetric(vertical: 12),
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 50),
         decoration: BoxDecoration(
           border: Border.all(
-            color: isSelected ? theme.color.primary : theme.color.hint,
+            color: isSelected ? theme.color.subtext : theme.color.hint,
+            width: isSelected ? 1.5 : 1,
           ),
           borderRadius: BorderRadius.circular(12),
-          color: isSelected ? theme.color.primary.withOpacity(0.1) : null,
         ),
         child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(
-              icon,
-              color: isSelected ? theme.color.primary : theme.color.hint,
-            ),
-            const SizedBox(height: 4),
-            Text(
-              label,
-              style: theme.typo.body2.copyWith(
+            if (icon != null) ...[
+              Icon(
+                icon,
                 color: isSelected ? theme.color.primary : theme.color.hint,
+                size: 28,
               ),
-            ),
+              const SizedBox(height: 4),
+              Text(
+                label,
+                style: theme.typo.body2.copyWith(
+                  color: isSelected ? theme.color.primary : theme.color.hint,
+                  fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
+                ),
+              ),
+            ] else if (imagePath != null)
+              Padding(
+                padding:
+                    const EdgeInsets.symmetric(vertical: 24, horizontal: 12),
+                child: Image.asset(
+                  imagePath!,
+                  height: 32,
+                  fit: BoxFit.contain,
+                ),
+              ),
           ],
         ),
       ),
