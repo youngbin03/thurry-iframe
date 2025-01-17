@@ -8,7 +8,7 @@ import 'customer_recipt_view.dart';
 import 'profile_view.dart';
 
 class CustomerMainView extends StatefulWidget {
-  const CustomerMainView({Key? key}) : super(key: key);
+  const CustomerMainView({super.key});
 
   @override
   State<CustomerMainView> createState() => _CustomerMainViewState();
