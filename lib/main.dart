@@ -20,6 +20,8 @@ import 'features/customer/services/store_service.dart';
 import 'package:firebase_database/firebase_database.dart';
 import 'widgets/notification.dart';
 import 'package:Thurry/features/manager/views/manager_setting_view.dart';
+import 'package:firebase_messaging/firebase_messaging.dart';
+import 'dart:io';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -29,6 +31,27 @@ void main() async {
   );
 
   await NotificationService.initialize();
+
+  // iOS에서만 권한 요청
+  if (Platform.isIOS) {
+    await FirebaseMessaging.instance.requestPermission(
+      alert: true,
+      announcement: false,
+      badge: true,
+      carPlay: false,
+      criticalAlert: false,
+      provisional: false,
+      sound: true,
+    );
+  }
+
+  // 플랫폼 체크 후 토큰 가져오기
+  String? fcmToken;
+  if (Platform.isAndroid) {
+    fcmToken = await FirebaseMessaging.instance.getToken();
+  } else if (Platform.isIOS) {
+    fcmToken = await FirebaseMessaging.instance.getAPNSToken();
+  }
 
   KakaoSdk.init(
     nativeAppKey: '55222ace9e1d39f1e42c974e33c9d7c3',
