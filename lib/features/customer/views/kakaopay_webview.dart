@@ -21,34 +21,31 @@ class _KakaoPayWebViewState extends State<KakaoPayWebView> {
       ..setJavaScriptMode(JavaScriptMode.unrestricted)
       ..setNavigationDelegate(
         NavigationDelegate(
-          onPageStarted: (url) {
-            setState(() {
-              _isLoading = true;
-            });
-            print("현재 페이지 로드 중 URL: $url");
+          onUrlChange: (change) {
+            final url = change.url ?? '';
+            print("URL 변경: $url");
 
-            if (url.contains("approval_url") && url.contains("pg_token")) {
-              final Uri uri = Uri.parse(url);
-              final String? pgToken = uri.queryParameters['pg_token'];
-
-              if (pgToken != null) {
-                Navigator.pop(context, pgToken);
-              }
-            } else if (url.contains("cancel")) {
-              Navigator.pop(context, "결제 취소");
-            } else if (url.contains("fail")) {
-              Navigator.pop(context, "결제 실패");
+            if (url.contains('kakaoPaySuccess')) {
+              Navigator.pop(context, '결제 성공');
+            } else if (url.contains('kakaoPayCancel')) {
+              Navigator.pop(context, '결제 취소');
+            } else if (url.contains('kakaoPayFail')) {
+              Navigator.pop(context, '결제 실패');
             }
           },
           onPageFinished: (url) {
             setState(() {
               _isLoading = false;
             });
-            print("현재 페이지 로드 완료: $url");
+          },
+          onWebResourceError: (error) {
+            print("웹뷰 에러: ${error.description}");
           },
         ),
       )
-      ..loadRequest(Uri.parse(widget.paymentUrl)); // URL 로드
+      ..setUserAgent('Mozilla/5.0')
+      ..enableZoom(false)
+      ..loadRequest(Uri.parse(widget.paymentUrl));
   }
 
   @override
