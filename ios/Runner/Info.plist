@@ -22,8 +22,6 @@
 	<string>1.0.0</string>
 	<key>CFBundleSignature</key>
 	<string>????</string>
-<<<<<<< HEAD
-=======
 	<key>CFBundleURLTypes</key>
 	<array>
 		<dict>
@@ -38,7 +36,6 @@
 	</array>
 	<key>NSLocationWhenInUseUsageDescription</key>
     <string>사용자의 위치를 가져와 매장까지의 거리를 계산하기 위해 사용합니다.</string>
->>>>>>> feature/payment_view
 	<key>CFBundleVersion</key>
 	<string>1</string>
 	<key>FlutterDeepLinkingEnabled</key>
@@ -54,7 +51,7 @@
 		<string>https</string>
 		<string>tel</string>
 		<string>kakaotalk</string>
-
+		<string>supertoss</string>
 	</array>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
@@ -84,7 +81,6 @@
 		<string>UIInterfaceOrientationLandscapeLeft</string>
 		<string>UIInterfaceOrientationLandscapeRight</string>
 	</array>
-<<<<<<< HEAD
 	<key>FlutterDeepLinkingEnabled</key>
 	<false/>
 	<key>NSAppTransportSecurity</key>
@@ -104,7 +100,5 @@
 			</array>
 		</dict>
 	</array>
-=======
->>>>>>> feature/payment_view
 </dict>
 </plist>

@@ -48,7 +48,8 @@ dependencies:
   collection: ^1.18.0
   flutter_local_notifications: ^18.0.0
   tosspayments_widget_sdk_flutter: ^2.0.8
-
+  toss_payment: ^0.2.6
+  
   http: ^1.2.2
   geolocator: ^9.0.2
   google_maps_flutter: ^2.2.2

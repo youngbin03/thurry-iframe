@@ -1,5 +1,6 @@
 import 'package:Thurry/features/customer/models/store.dart';
 import 'package:Thurry/features/customer/services/cart_service.dart';
+import 'package:Thurry/features/customer/services/payment_service.dart';
 import 'package:Thurry/features/customer/views/cart_veiw.dart';
 import 'package:Thurry/features/customer/views/customer_main_view.dart';
 import 'package:Thurry/features/customer/views/store_home_view.dart';
@@ -11,6 +12,7 @@ import 'package:firebase_core/firebase_core.dart';
 import 'package:provider/provider.dart';
 import 'package:kakao_flutter_sdk_user/kakao_flutter_sdk_user.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:tosspayments_widget_sdk_flutter/payment_widget.dart';
 
 import 'core/services/firebase_auth_service.dart';
 import 'features/auth/views/login_view.dart';
@@ -115,6 +117,16 @@ class MyApp extends StatelessWidget {
           update: (context, authService, previous) =>
               previous ?? ManagerReservationService(authService),
         ),
+
+        // 토스페이먼츠 프로바이더 추가
+        Provider<PaymentWidget>(
+          create: (_) => PaymentWidget(
+            clientKey: 'test_ck_D5GePWvyJnrK9PKLqZVQgLzN97Eo',
+            customerKey: FirebaseAuth.instance.currentUser?.uid ?? 'GUEST_USER',
+          ),
+        ),
+
+        ChangeNotifierProvider(create: (_) => PaymentService()),
       ],
       child: Builder(
         builder: (context) {
@@ -138,7 +150,7 @@ class MyApp extends StatelessWidget {
               Locale('ko', 'KR'),
             ],
             initialRoute: loggedIn
-                ? (userRole == 'manager' ? '/manager_main' : '/customer_main')
+                ? (userRole == 'manager' ? '/customer_main' : '/customer_main')
                 : '/login',
             routes: {
               '/login': (context) => const LoginView(),

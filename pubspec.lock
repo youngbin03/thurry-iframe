@@ -1218,6 +1218,14 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "0.10.0"
+  toss_payment:
+    dependency: "direct main"
+    description:
+      name: toss_payment
+      sha256: "05e7882f1c25a8424b2e143697aa9a29b11da4c01ea270397ddbe9c34f7f7373"
+      url: "https://pub.dev"
+    source: hosted
+    version: "0.2.7"
   tosspayments_webview_flutter:
     dependency: transitive
     description:
