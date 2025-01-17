@@ -12,26 +12,43 @@ class KakaoPayWebView extends StatefulWidget {
 
 class _KakaoPayWebViewState extends State<KakaoPayWebView> {
   late final WebViewController _controller;
+  bool _isLoading = true;
 
   @override
   void initState() {
     super.initState();
     _controller = WebViewController()
-      ..setJavaScriptMode(JavaScriptMode.unrestricted) // 자바스크립트 활성화
+      ..setJavaScriptMode(JavaScriptMode.unrestricted)
       ..setNavigationDelegate(
         NavigationDelegate(
           onPageStarted: (url) {
-            if (url.contains("success")) {
-              Navigator.pop(context, "결제 성공");
+            setState(() {
+              _isLoading = true;
+            });
+            print("현재 페이지 로드 중 URL: $url");
+
+            if (url.contains("approval_url") && url.contains("pg_token")) {
+              final Uri uri = Uri.parse(url);
+              final String? pgToken = uri.queryParameters['pg_token'];
+
+              if (pgToken != null) {
+                Navigator.pop(context, pgToken);
+              }
             } else if (url.contains("cancel")) {
               Navigator.pop(context, "결제 취소");
             } else if (url.contains("fail")) {
               Navigator.pop(context, "결제 실패");
             }
           },
+          onPageFinished: (url) {
+            setState(() {
+              _isLoading = false;
+            });
+            print("현재 페이지 로드 완료: $url");
+          },
         ),
       )
-      ..loadRequest(Uri.parse(widget.paymentUrl)); // 초기 URL 로드
+      ..loadRequest(Uri.parse(widget.paymentUrl)); // URL 로드
   }
 
   @override
@@ -46,7 +63,15 @@ class _KakaoPayWebViewState extends State<KakaoPayWebView> {
           },
         ),
       ),
-      body: WebViewWidget(controller: _controller), // WebView 위젯 사용
+      body: Stack(
+        children: [
+          WebViewWidget(controller: _controller),
+          if (_isLoading)
+            const Center(
+              child: CircularProgressIndicator(),
+            ),
+        ],
+      ),
     );
   }
 }

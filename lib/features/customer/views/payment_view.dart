@@ -115,7 +115,7 @@ class _PaymentViewState extends State<PaymentView> {
               child: ElevatedButton(
                 onPressed: _selectedPaymentMethod != null
                     ? () {
-                        _handlePayment();
+                        _handlePayment(context, widget.totalAmount);
                       }
                     : null, // 결제 수단이 선택되지 않으면 버튼 비활성화
                 style: ElevatedButton.styleFrom(
@@ -143,10 +143,10 @@ class _PaymentViewState extends State<PaymentView> {
     );
   }
 
-  void _handlePayment() {
+  void _handlePayment(BuildContext context, int totalAmount) {
     switch (_selectedPaymentMethod) {
       case '카카오페이':
-        _handleKakaoPay();
+        _handleKakaoPay(context, totalAmount);
         break;
       case '네이버페이':
         _handleNaverPay();
@@ -159,49 +159,48 @@ class _PaymentViewState extends State<PaymentView> {
     }
   }
 
-  void _handleKakaoPay() async {
+  void _handleKakaoPay(BuildContext context, int totalAmount) async {
     try {
-      // 1. Firebase Functions 또는 서버 호출로 결제 URL 가져오기
       final HttpsCallable callable =
           FirebaseFunctions.instance.httpsCallable('kakaoPayReady');
-
+      print(callable.toString());
+      // Firebase Functions 호출
       final response = await callable.call({
-        'totalAmount': widget.totalAmount.toString(), // 결제 금액
-        'orderId': 'order123', // 주문 ID
-        'userId': 'user123', // 사용자 ID
-        'itemName': '테스트 상품', // 상품 이름
+        'totalAmount': totalAmount,
+        'orderId': 'order123',
+        'userId': 'user123',
+        'itemName': 'Thurry',
       });
-
+      print(response.data.toString());
+      // 응답 데이터 확인
       final data = response.data as Map<String, dynamic>;
-      if (data['success'] == true) {
-        final paymentUrl = data['next_redirect_url'];
+      print('Firebase Functions Response: $data');
 
-        // 2. 웹뷰를 열고 결제 진행
+      if (data['success'] == true) {
+        final nextRedirectUrl = data['next_redirect_url'];
+        print('Redirect URL: $nextRedirectUrl');
+
+        // WebView로 URL 열기
         final result = await Navigator.push(
           context,
           MaterialPageRoute(
-            builder: (context) => KakaoPayWebView(paymentUrl: paymentUrl),
+            builder: (context) => KakaoPayWebView(paymentUrl: nextRedirectUrl),
           ),
         );
 
-        // 3. 결제 결과 처리
-        if (result == "결제 성공") {
-          print("결제 성공");
-          // 결제 성공 로직 추가
-        } else if (result == "결제 취소") {
-          print("결제 취소");
-          // 결제 취소 로직 추가
-        } else if (result == "결제 실패") {
-          print("결제 실패");
-          // 결제 실패 로직 추가
+        // 결제 결과 처리
+        if (result == '결제 성공') {
+          print('결제가 성공적으로 완료되었습니다.');
+        } else if (result == '결제 취소') {
+          print('결제가 취소되었습니다.');
+        } else if (result == '결제 실패') {
+          print('결제가 실패하였습니다.');
         }
       } else {
         print('결제 준비 실패: ${data['message']}');
-        // 실패 메시지 표시
       }
     } catch (e) {
       print('결제 준비 오류: $e');
-      // 오류 처리
     }
   }
 

@@ -10,7 +10,12 @@ exports.kakaoPayReady = functions.https.onRequest(async (req, res) => {
   // 데이터 유효성 검증
   if (!totalAmount || !orderId || !userId || !itemName) {
     console.error("필수 데이터가 누락되었습니다.", {totalAmount, orderId, userId, itemName});
-    res.status(400).json({success: false, message: "필수 데이터가 누락되었습니다."});
+    res.status(400).json({
+      data: {
+        success: false,
+        message: "필수 데이터가 누락되었습니다.",
+      },
+    });
     return;
   }
 
@@ -45,9 +50,11 @@ exports.kakaoPayReady = functions.https.onRequest(async (req, res) => {
     console.log("카카오페이 응답 데이터:", data);
 
     res.status(200).json({
-      success: true,
-      next_redirect_url: data.next_redirect_app_url,
-      tid: data.tid,
+      data: {
+        success: true,
+        next_redirect_url: data.next_redirect_app_url,
+        tid: data.tid,
+      },
     });
   } catch (error) {
     console.error("카카오페이 결제 준비 실패:", error.message);
@@ -56,8 +63,10 @@ exports.kakaoPayReady = functions.https.onRequest(async (req, res) => {
       console.error("응답 상태 코드:", error.response.status);
     }
     res.status(500).json({
-      success: false,
-      message: "카카오페이 결제 준비 중 오류가 발생했습니다.",
+      data: {
+        success: false,
+        message: "카카오페이 결제 준비 중 오류가 발생했습니다.",
+      },
     });
   }
 });
@@ -68,7 +77,12 @@ exports.kakaoPaySuccess = functions.https.onRequest((req, res) => {
   console.log("결제 성공 데이터:", query);
 
   // 성공 처리 로직
-  res.status(200).send("결제 성공!");
+  res.status(200).json({
+    data: {
+      success: true,
+      message: "결제가 성공적으로 완료되었습니다.",
+    },
+  });
 });
 
 // 결제 취소 핸들러
@@ -77,7 +91,12 @@ exports.kakaoPayCancel = functions.https.onRequest((req, res) => {
   console.log("결제 취소 데이터:", query);
 
   // 취소 처리 로직
-  res.status(200).send("결제 취소!");
+  res.status(200).json({
+    data: {
+      success: false,
+      message: "결제가 취소되었습니다.",
+    },
+  });
 });
 
 // 결제 실패 핸들러
@@ -86,5 +105,10 @@ exports.kakaoPayFail = functions.https.onRequest((req, res) => {
   console.log("결제 실패 데이터:", query);
 
   // 실패 처리 로직
-  res.status(200).send("결제 실패!");
+  res.status(200).json({
+    data: {
+      success: false,
+      message: "결제가 실패하였습니다.",
+    },
+  });
 });
