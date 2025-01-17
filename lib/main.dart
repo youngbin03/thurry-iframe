@@ -47,7 +47,9 @@ void main() async {
       final userData = snapshot.value as Map<dynamic, dynamic>;
       final userRole = userData['role'] as String?;
 
-      print("자동 로그인: ${user.email} (${userRole ?? '역할 미지정'})");
+      final userIdentifier = user.email ?? user.uid;
+
+      print("자동 로그인: $userIdentifier (${userRole ?? '역할 미지정'})");
       runApp(MyApp(loggedIn: true, userRole: userRole));
     } else {
       print("사용자 정보 없음");
