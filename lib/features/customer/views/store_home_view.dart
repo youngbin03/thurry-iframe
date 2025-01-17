@@ -561,64 +561,113 @@ class _StoreHomeViewState extends State<StoreHomeView> {
                       borderRadius: BorderRadius.circular(12),
                     ),
                     padding: const EdgeInsets.symmetric(horizontal: 20),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Row(
+                    child: LayoutBuilder(
+                      builder: (context, constraints) {
+                        final isNarrow = constraints.maxWidth < 320; // 좁은 화면 기준
+
+                        return Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
                           children: [
-                            Text(
-                              '${NumberFormat('#,###').format(cartService.totalOriginalAmount)}원',
-                              style: theme.typo.body1.copyWith(
-                                color: theme.color.onPrimary,
-                                decoration: TextDecoration.lineThrough,
-                                decorationColor: theme.color.onPrimary,
-                              ),
+                            Flexible(
+                              child: isNarrow
+                                  ? Column(
+                                      mainAxisAlignment:
+                                          MainAxisAlignment.center,
+                                      children: [
+                                        Text(
+                                          '${NumberFormat('#,###').format(cartService.totalOriginalAmount)}원',
+                                          style: theme.typo.body2.copyWith(
+                                            color: theme.color.onPrimary
+                                                .withOpacity(0.8),
+                                            decoration:
+                                                TextDecoration.lineThrough,
+                                            decorationColor:
+                                                theme.color.onPrimary,
+                                          ),
+                                          overflow: TextOverflow.ellipsis,
+                                        ),
+                                        Text(
+                                          '${NumberFormat('#,###').format(cartService.totalAmount)}원',
+                                          style: theme.typo.headline5.copyWith(
+                                            color: theme.color.onPrimary,
+                                            fontWeight: FontWeight.bold,
+                                          ),
+                                          overflow: TextOverflow.ellipsis,
+                                        ),
+                                      ],
+                                    )
+                                  : Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        Text(
+                                          '${NumberFormat('#,###').format(cartService.totalOriginalAmount)}원',
+                                          style: theme.typo.body1.copyWith(
+                                            color: theme.color.onPrimary
+                                                .withOpacity(0.8),
+                                            decoration:
+                                                TextDecoration.lineThrough,
+                                            decorationColor:
+                                                theme.color.onPrimary,
+                                          ),
+                                          overflow: TextOverflow.ellipsis,
+                                        ),
+                                        const SizedBox(width: 8),
+                                        Text(
+                                          '${NumberFormat('#,###').format(cartService.totalAmount)}원',
+                                          style: theme.typo.headline5.copyWith(
+                                            color: theme.color.onPrimary,
+                                            fontWeight: FontWeight.bold,
+                                          ),
+                                          overflow: TextOverflow.ellipsis,
+                                        ),
+                                      ],
+                                    ),
                             ),
-                            const SizedBox(width: 8),
-                            Text(
-                              '${NumberFormat('#,###').format(cartService.totalAmount)}원',
-                              style: theme.typo.headline3.copyWith(
-                                color: theme.color.onPrimary,
-                                fontWeight: FontWeight.bold,
-                              ),
-                            ),
-                          ],
-                        ),
-                        Text(
-                          ' • ',
-                          style: theme.typo.body1.copyWith(
-                            color: theme.color.onPrimary.withOpacity(0.5),
-                          ),
-                        ),
-                        Row(
-                          children: [
-                            Text(
-                              '장바구니 보기',
-                              style: theme.typo.headline3.copyWith(
-                                color: theme.color.onPrimary,
-                              ),
-                            ),
-                            const SizedBox(width: 12),
-                            Container(
-                              width: 24,
-                              height: 24,
-                              decoration: BoxDecoration(
-                                color: theme.color.onPrimary,
-                                shape: BoxShape.circle,
-                              ),
-                              child: Center(
-                                child: Text(
-                                  cartService.totalQuantity.toString(),
-                                  style: theme.typo.body2.copyWith(
-                                    color: theme.color.primary,
-                                    fontWeight: FontWeight.bold,
-                                  ),
+                            Padding(
+                              padding:
+                                  const EdgeInsets.symmetric(horizontal: 4),
+                              child: Text(
+                                '•',
+                                style: theme.typo.subtitle1.copyWith(
+                                  color: theme.color.onPrimary.withOpacity(0.5),
                                 ),
                               ),
                             ),
+                            Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Text(
+                                  isNarrow ? '장바구니' : '장바구니 보기',
+                                  style: (isNarrow
+                                          ? theme.typo.headline3
+                                          : theme.typo.headline3)
+                                      .copyWith(
+                                    color: theme.color.onPrimary,
+                                  ),
+                                ),
+                                const SizedBox(width: 8),
+                                Container(
+                                  width: 20,
+                                  height: 20,
+                                  decoration: BoxDecoration(
+                                    color: theme.color.onPrimary,
+                                    shape: BoxShape.circle,
+                                  ),
+                                  child: Center(
+                                    child: Text(
+                                      cartService.totalQuantity.toString(),
+                                      style: theme.typo.body2.copyWith(
+                                        color: theme.color.primary,
+                                        fontWeight: FontWeight.bold,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
                           ],
-                        ),
-                      ],
+                        );
+                      },
                     ),
                   ),
                 ),

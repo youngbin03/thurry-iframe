@@ -486,20 +486,24 @@ class DiscountManagerViewState extends State<DiscountManagerView>
                                     borderRadius: BorderRadius.circular(10),
                                     items: _discountOptions.map((double value) {
                                       final percentage = (value * 100).toInt();
+                                      final isSmallScreen =
+                                          MediaQuery.of(context).size.width <
+                                              400;
+
                                       return DropdownMenuItem<double>(
                                         value: value,
                                         child: Row(
                                           children: [
-                                            Icon(
-                                              percentage == 0
-                                                  ? Icons.discount_outlined
-                                                  : Icons.discount,
-                                              size: 18,
-                                              color: percentage == 0
-                                                  ? theme.color.subtext
-                                                  : theme.color.primary,
-                                            ),
-                                            const SizedBox(width: 8),
+                                            if (!isSmallScreen &&
+                                                percentage > 0)
+                                              Icon(
+                                                Icons.discount,
+                                                size: 18,
+                                                color: theme.color.primary,
+                                              ),
+                                            if (!isSmallScreen &&
+                                                percentage > 0)
+                                              const SizedBox(width: 8),
                                             Text(
                                               percentage == 0
                                                   ? '할인없음'
