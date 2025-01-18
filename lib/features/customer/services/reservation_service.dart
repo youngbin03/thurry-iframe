@@ -84,8 +84,7 @@ class ReservationService {
             : storeItems[0].product.name;
 
         try {
-          await NotificationService.sendNotification(
-            userId: store.staffs.first,
+          await NotificationService.showLocalNotification(
             title: '새로운 예약',
             body: '$itemText 메뉴의 새로운 예약이 들어왔습니다.',
           );
