@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:firebase_database/firebase_database.dart';
 import 'package:flutter/material.dart';
 import '../features/customer/models/reservation.dart';
@@ -11,6 +12,7 @@ class ManagerReservationService extends ChangeNotifier {
   final DatabaseReference _database = FirebaseDatabase.instance.ref();
   final FirebaseAuthService _authService;
   final FirebaseFirestore _db = FirebaseFirestore.instance;
+  StreamSubscription? _reservationSubscription;
 
   ManagerReservationService(this._authService);
 
@@ -318,5 +320,48 @@ class ManagerReservationService extends ChangeNotifier {
     }
 
     return insufficientItems;
+  }
+
+  void listenToNewReservations(
+    String storeId, {
+    required Function(Reservation) onNewReservation,
+  }) {
+    _reservationSubscription?.cancel();
+
+    final reservationsRef = _database
+        .child('reservations')
+        .orderByChild('storeId')
+        .equalTo(storeId);
+
+    _reservationSubscription = reservationsRef.onChildAdded.listen((event) {
+      if (event.snapshot.value == null) return;
+
+      try {
+        final data = Map<String, dynamic>.from(
+            event.snapshot.value as Map<dynamic, dynamic>);
+        data['id'] = event.snapshot.key;
+
+        final reservation = Reservation.fromJson(data);
+
+        // 새로운 예약(pending)일 경우에만 알림 표시
+        if (reservation.status == 'pending') {
+          // 로컬 알림 표시
+          NotificationService.showLocalNotification(
+            title: '새로운 예약이 들어왔습니다',
+            body:
+                '${reservation.items.first.productName} 외 ${reservation.items.length - 1}개, ${NumberFormat('#,###').format(reservation.totalAmount)}원',
+          );
+
+          onNewReservation(reservation);
+        }
+      } catch (e) {
+        print('예약 알림 처리 중 오류 발생: $e');
+      }
+    });
+  }
+
+  void disposeReservationListener() {
+    _reservationSubscription?.cancel();
+    _reservationSubscription = null;
   }
 }

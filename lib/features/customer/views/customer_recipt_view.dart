@@ -121,11 +121,28 @@ class _CustomerReciptViewState extends State<CustomerReciptView> {
                 );
               }
 
+              // 상태에 따른 정렬 우선순위 맵 추가
+              final statusPriority = {
+                'ready': 0, // 픽업대기
+                'pending': 1, // 준비중
+                'rejected': 2, // 거절됨
+                'completed': 3, // 완료
+                'cancelled': 4, // 취소됨
+              };
+
+              // 예약 목록 정렬
+              final sortedReservations = List<Reservation>.from(reservations)
+                ..sort((a, b) {
+                  final priorityA = statusPriority[a.status] ?? 999;
+                  final priorityB = statusPriority[b.status] ?? 999;
+                  return priorityA.compareTo(priorityB);
+                });
+
               return ListView.builder(
                 padding: EdgeInsets.all(horizontalPadding),
-                itemCount: reservations.length,
+                itemCount: sortedReservations.length,
                 itemBuilder: (context, index) {
-                  final reservation = reservations[index];
+                  final reservation = sortedReservations[index];
                   final store =
                       storeService.getStoreByName(reservation.storeName);
 

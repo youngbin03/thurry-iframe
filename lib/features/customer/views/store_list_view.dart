@@ -157,7 +157,7 @@ class _StoreListViewState extends State<StoreListView> {
         }
 
         // 재고가 있는 매장들은 도보 시간으로 정렬
-        return a.walkingTime.compareTo(b.walkingTime);
+        return b.walkingTime.compareTo(a.walkingTime);
       });
 
     return Scaffold(

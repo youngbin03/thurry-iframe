@@ -77,20 +77,6 @@ class ReservationService {
           'pickupTime': pickupTime.toIso8601String(),
           'reservationNum': reservationNum,
         });
-
-        // 매장 관리자에게 알림 전송
-        final itemText = storeItems.length > 1
-            ? '${storeItems[0].product.name} 외 ${storeItems.length - 1}개'
-            : storeItems[0].product.name;
-
-        try {
-          await NotificationService.showLocalNotification(
-            title: '새로운 예약',
-            body: '$itemText 메뉴의 새로운 예약이 들어왔습니다.',
-          );
-        } catch (e) {
-          print('알림 전송 실패: $e');
-        }
       } catch (e) {
         print('예약 생성 실패: $e');
         throw Exception('예약 생성에 실패했습니다.');

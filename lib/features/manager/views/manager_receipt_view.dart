@@ -30,10 +30,46 @@ class _ManagerReceiptViewState extends State<ManagerReceiptView>
   void initState() {
     super.initState();
     _tabController = TabController(length: 2, vsync: this);
+    _setupNotifications();
+  }
+
+  Future<void> _setupNotifications() async {
+    final managerReservationService =
+        Provider.of<ManagerReservationService>(context, listen: false);
+
+    managerReservationService.listenToNewReservations(
+      widget.storeId,
+      onNewReservation: (reservation) {
+        if (!mounted) return;
+
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              '새로운 예약이 들어왔습니다: ${reservation.items.first.productName} 외 ${reservation.items.length - 1}개, ${reservation.totalAmount}원',
+              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                    color: Colors.white,
+                  ),
+            ),
+            backgroundColor: Theme.of(context).primaryColor,
+            duration: const Duration(seconds: 5),
+            action: SnackBarAction(
+              label: '확인하기',
+              textColor: Colors.white,
+              onPressed: () {
+                _tabController.animateTo(0); // 대기중 탭으로 이동
+              },
+            ),
+          ),
+        );
+      },
+    );
   }
 
   @override
   void dispose() {
+    final managerReservationService =
+        Provider.of<ManagerReservationService>(context, listen: false);
+    managerReservationService.disposeReservationListener();
     _tabController.dispose();
     super.dispose();
   }

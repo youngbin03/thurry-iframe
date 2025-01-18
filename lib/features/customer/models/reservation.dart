@@ -1,3 +1,5 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
+
 class Reservation {
   final String id;
   final String userId;
@@ -57,6 +59,12 @@ class Reservation {
       'pickupTime': pickupTime.toIso8601String(),
       'reservationNum': reservationNum,
     };
+  }
+
+  static Reservation fromFirestore(DocumentSnapshot doc) {
+    final data = doc.data() as Map<String, dynamic>;
+    data['id'] = doc.id;
+    return Reservation.fromJson(data);
   }
 }
 
