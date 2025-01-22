@@ -5,14 +5,16 @@ import '../models/cart_item.dart';
 import '../models/store.dart';
 import '../../../core/services/firebase_auth_service.dart';
 import 'dart:math';
+import '../services/store_service.dart';
 
 class ReservationService {
   final DatabaseReference _database = FirebaseDatabase.instance.ref();
   final FirebaseAuthService _authService;
+  final StoreService _storeService;
   // 매장별 사용된 예약번호를 저장
   final Map<String, Set<String>> _storeReservationNumbers = {};
 
-  ReservationService(this._authService);
+  ReservationService(this._authService, this._storeService);
 
   /// 매장별 예약번호 생성
   String _generateReservationNumber(String storeId) {
@@ -46,9 +48,16 @@ class ReservationService {
     for (final entry in itemsByStore.entries) {
       final store = entry.key;
       final storeItems = entry.value;
+
+      // CartView와 동일한 가격 계산 로직 사용
       final storeTotal = storeItems.fold(
         0,
-        (sum, item) => sum + (item.product.discountedPrice * item.count),
+        (sum, item) =>
+            sum +
+            (item.product.getDiscountedPrice(
+                        _storeService.getDiscountRate(store.id, item.product)) *
+                    item.count)
+                .round(),
       );
 
       try {
@@ -66,7 +75,8 @@ class ReservationService {
               .map((item) => {
                     'productName': item.product.name,
                     'quantity': item.count,
-                    'price': item.product.discountedPrice,
+                    'price': item.product.getDiscountedPrice(
+                        _storeService.getDiscountRate(store.id, item.product)),
                     'imageUrl': item.product.imageUrl,
                   })
               .toList(),

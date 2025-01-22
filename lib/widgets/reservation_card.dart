@@ -97,7 +97,7 @@ class ReservationCard extends StatelessWidget {
                 ),
                 const SizedBox(width: 4),
                 Text(
-                  DateFormat('HH:mm').format(reservation.pickupTime),
+                  DateFormat('HH:mm').format(reservation.createdAt),
                   style: theme.typo.body1.copyWith(
                     color: theme.color.primary,
                     fontWeight: FontWeight.bold,

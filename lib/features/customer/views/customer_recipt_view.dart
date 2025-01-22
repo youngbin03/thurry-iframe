@@ -60,8 +60,8 @@ class _CustomerReciptViewState extends State<CustomerReciptView> {
       // 상태가 'ready'로 변경되었을 때 알림 표시
       if (newStatus == 'ready') {
         NotificationService.showLocalNotification(
-          title: '예약 메뉴 준비 완료',
-          body: '주문하신 메뉴가 준비되었습니다. 매장에서 픽업해주세요.',
+          title: '주문하신 메뉴가 준비되었어요!',
+          body: '${reservationData['storeName']}에서 픽업해주세요.',
         );
       }
     });
@@ -88,6 +88,7 @@ class _CustomerReciptViewState extends State<CustomerReciptView> {
     final theme = context.watch<ThemeService>().theme;
     final reservationService = ReservationService(
       context.read<FirebaseAuthService>(),
+      context.read<StoreService>(),
     );
     final storeService = context.read<StoreService>();
 
@@ -187,7 +188,7 @@ class _CustomerReciptViewState extends State<CustomerReciptView> {
                                 crossAxisAlignment: CrossAxisAlignment.end,
                                 children: [
                                   Text(
-                                    _formatDate(reservation.pickupTime),
+                                    _formatDate(reservation.createdAt),
                                     style: theme.typo.body2.copyWith(
                                       color: theme.color.subtext,
                                     ),
@@ -398,7 +399,9 @@ class _CustomerReciptViewState extends State<CustomerReciptView> {
                                 tilePadding:
                                     const EdgeInsets.symmetric(horizontal: 16),
                                 title: Text(
-                                  '${reservation.items[0].productName} 외 ${reservation.items.length - 1}개',
+                                  reservation.items.length > 1
+                                      ? '${reservation.items[0].productName} 외 ${reservation.items.length - 1}개'
+                                      : reservation.items[0].productName,
                                   style: theme.typo.body1,
                                 ),
                                 children: reservation.items.map((item) {

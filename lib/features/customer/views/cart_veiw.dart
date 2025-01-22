@@ -231,7 +231,7 @@ class CartView extends StatelessWidget {
                                 Text(store.name, style: theme.typo.headline3),
                                 const Spacer(),
                                 Text(
-                                  '${NumberFormat('#,###').format(storeItems.where((item) => item.isSelected).fold(0, (sum, item) => sum + (item.product.discountedPrice * item.count)))}원',
+                                  '${NumberFormat('#,###').format(cartService.selectedTotalAmount)}원',
                                   style: theme.typo.headline3.copyWith(
                                     color: theme.color.primary,
                                   ),
@@ -352,6 +352,7 @@ class CartView extends StatelessWidget {
                                         final reservationService =
                                             ReservationService(
                                           context.read<FirebaseAuthService>(),
+                                          context.read<StoreService>(),
                                         );
 
                                         await reservationService
@@ -565,7 +566,7 @@ class _CartItemTile extends StatelessWidget {
                                     ),
                                   ),
                                   Text(
-                                    '₩${item.product.discountedPrice}',
+                                    '₩${item.product.getDiscountedPrice(context.read<StoreService>().getDiscountRate(item.store.id, item.product))}',
                                     style: theme.typo.headline3.copyWith(
                                       color: theme.color.primary,
                                     ),
@@ -700,6 +701,7 @@ class _PaymentMethodSelectorState extends State<_PaymentMethodSelector> {
             final cartService = context.read<CartService>();
             final reservationService = ReservationService(
               context.read<FirebaseAuthService>(),
+              context.read<StoreService>(),
             );
 
             await reservationService.createReservations(

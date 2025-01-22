@@ -93,15 +93,32 @@ class CartService with ChangeNotifier {
   int get totalQuantity =>
       cartItemList.fold(0, (sum, item) => sum + item.count);
 
-  int get totalAmount => cartItemList.fold(
-        0,
-        (sum, item) => sum + (item.product.discountedPrice * item.count),
-      );
+  int get totalAmount {
+    return cartItemList.fold(
+      0,
+      (sum, item) {
+        final storeId = item.store.id;
+        final productName = item.product.name;
+        final discountRate =
+            _storeService.getDiscountRate(storeId, item.product);
+        final discountedPrice =
+            (item.product.price * (1 - discountRate)).round();
+        return sum + (discountedPrice * item.count);
+      },
+    );
+  }
 
-  int get selectedTotalAmount => selectedCartItemList.fold(
-        0,
-        (sum, item) => sum + (item.product.discountedPrice * item.count),
-      );
+  int get selectedTotalAmount {
+    return selectedCartItemList.fold(
+      0,
+      (sum, item) {
+        final storeId = item.store.id;
+        final discountedPrice =
+            _storeService.getDiscountedPrice(storeId, item.product);
+        return sum + (discountedPrice * item.count);
+      },
+    );
+  }
 
   int get totalOriginalAmount => cartItemList.fold(
         0,

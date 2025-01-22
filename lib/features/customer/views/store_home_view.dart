@@ -691,7 +691,8 @@ class _StoreHomeViewState extends State<StoreHomeView> {
         // 실제 할인된 가격 가져오기
         final discountedPrice = store != null
             ? storeService.getDiscountedPrice(store.id, product)
-            : product.discountedPrice;
+            : product.getDiscountedPrice(
+                storeService.getDiscountRate(store!.id, product));
 
         return Container(
           decoration: BoxDecoration(

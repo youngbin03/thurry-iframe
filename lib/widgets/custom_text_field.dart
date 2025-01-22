@@ -103,7 +103,7 @@ class CustomTextField extends StatelessWidget {
             }
 
             return Padding(
-              padding: const EdgeInsets.only(top: 8),
+              padding: EdgeInsets.only(top: errorText != null ? 8 : 0),
               child: Container(
                 padding: const EdgeInsets.symmetric(
                   horizontal: 12,

@@ -44,8 +44,8 @@ class Product {
   }
 
   // 할인된 가격 계산
-  int get discountedPrice {
-    return (price * (1 - discountRate)).round();
+  int getDiscountedPrice(double externalDiscountRate) {
+    return (price * (1 - externalDiscountRate)).round();
   }
 
   // copyWith 메서드

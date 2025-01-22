@@ -450,16 +450,49 @@ class StoreService with ChangeNotifier {
       print('할인가 계산 중 오류 발생: $e');
     }
 
-    return product.discountedPrice;
+    return product.getDiscountedPrice(getDiscountRate(storeId, product));
   }
 
   // 특정 메뉴의 실제 할인율 가져오기
   double getDiscountRate(String storeId, Product product) {
-    final dailyDiscount = getMenuDailyDiscount(storeId, product.name);
-    if (dailyDiscount != null && dailyDiscount['discountedRate'] != null) {
-      return dailyDiscount['discountedRate'];
+    try {
+      print('=== 할인율 계산 디버깅 ===');
+      print('상품명: ${product.name}');
+      print('상품 ID: ${product.id}');
+      print('기본 할인율: ${product.discountRate}');
+
+      if (_dailyDiscountMap.containsKey(storeId)) {
+        print('매장 ID: $storeId');
+        print('일일 할인 데이터: ${_dailyDiscountMap[storeId]}');
+
+        final menuData = _dailyDiscountMap[storeId]!
+            .entries
+            .firstWhere(
+              (entry) => entry.value['menuName'] == product.name,
+              orElse: () => MapEntry('', {}),
+            )
+            .value;
+
+        print('메뉴 데이터: $menuData');
+
+        if (menuData.isNotEmpty && menuData['discountedRate'] != null) {
+          final discountRate = (menuData['discountedRate'] is int)
+              ? (menuData['discountedRate'] as int).toDouble()
+              : menuData['discountedRate'] as double;
+          print('적용될 할인율: $discountRate');
+          return discountRate;
+        }
+      }
+      print('할인 정보 없음, 기본값 0.0 반환');
+      return 0.0;
+    } catch (e) {
+      print('할인율 계산 중 오류 발생: $e');
+      return 0.0;
     }
-    return product.discountRate; // 기본 할인율
+  }
+
+  int getDailyDiscountedPrice(String storeId, Product product) {
+    return getMenuDailyDiscount(storeId, product.name)!['discountedPrice'];
   }
 
   // 특정 메뉴의 할인 정보 가져오기

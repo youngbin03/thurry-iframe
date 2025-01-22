@@ -142,7 +142,7 @@ class _ReservationListTabState extends State<ReservationListTab>
 
       switch (_sortBy) {
         case 'time':
-          return a.pickupTime.compareTo(b.pickupTime);
+          return a.createdAt.compareTo(b.createdAt);
         case 'price_high':
           return b.totalAmount.compareTo(a.totalAmount);
         case 'price_low':
@@ -196,7 +196,7 @@ class _ReservationListTabState extends State<ReservationListTab>
   Map<String, List<Reservation>> _groupReservationsByDate(
       List<Reservation> reservations) {
     return groupBy(reservations, (Reservation r) {
-      return DateFormat('yyyy년 MM월 dd일').format(r.pickupTime);
+      return DateFormat('yyyy년 MM월 dd일').format(r.createdAt);
     });
   }
 
@@ -320,7 +320,7 @@ class _ReservationListTabState extends State<ReservationListTab>
                       ? reservations
                       : reservations.where((r) {
                           final reservationDate =
-                              DateFormat('yyyy-MM-dd').format(r.pickupTime);
+                              DateFormat('yyyy-MM-dd').format(r.createdAt);
                           final selectedDate =
                               DateFormat('yyyy-MM-dd').format(_selectedDate!);
                           return reservationDate == selectedDate;

@@ -2,6 +2,7 @@ import 'dart:io';
 import 'package:Thurry/core/services/firebase_auth_service.dart';
 import 'package:Thurry/features/customer/services/cart_service.dart';
 import 'package:Thurry/features/customer/services/reservation_service.dart';
+import 'package:Thurry/features/customer/services/store_service.dart';
 import 'package:Thurry/features/customer/views/customer_main_view.dart';
 import 'package:Thurry/services/theme_service.dart';
 import 'package:Thurry/widgets/custom_toast.dart';
@@ -46,6 +47,7 @@ class _KakaoPayWebViewState extends State<KakaoPayWebView> {
                 // 1. 예약 생성
                 final reservationService = ReservationService(
                   context.read<FirebaseAuthService>(),
+                  context.read<StoreService>(),
                 );
 
                 final cartService = context.read<CartService>();

@@ -15,6 +15,7 @@ import '../../../widgets/bottom_button.dart';
 import '../../../widgets/custom_text_field.dart';
 import '../../../core/services/firebase_auth_service.dart';
 import 'package:firebase_database/firebase_database.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 class ManagerRegisterView extends StatefulWidget {
   final String loginType;
@@ -46,6 +47,16 @@ class _ManagerRegisterViewState extends State<ManagerRegisterView> {
   bool thirdPartyInfoChecked = false;
   bool optionalMarketingChecked = false;
   bool _isLoading = false;
+
+  // 이용약관 동의 url
+  List<String> stringUrl = [
+    "https://warp-chokeberry-e8a.notion.site/820ab1bef3b24096afb6ff834c42bdd4?pvs=4",
+    "https://warp-chokeberry-e8a.notion.site/ec00f1e0ff5d49da8a7a7acfbdd664c3?pvs=4",
+    "https://warp-chokeberry-e8a.notion.site/3-8692736e0ec7411b9e4867f79ba665f6?pvs=4",
+    "https://warp-chokeberry-e8a.notion.site/05ab17b345294697bef55cd5ee66a05a?pvs=4"
+  ];
+  // 이용약관 한번만 열리게
+  List<int> urlCheck = [0, 0, 0, 0];
 
   final List<String> bankList = [
     "KDB산업은행",
@@ -215,9 +226,20 @@ class _ManagerRegisterViewState extends State<ManagerRegisterView> {
     }
   }
 
+  // 이용약관 url
+  void _openLink(String url) async {
+    final Uri uri = Uri.parse(url);
+    if (await canLaunchUrl(uri)) {
+      await launchUrl(uri, mode: LaunchMode.externalApplication);
+    } else {
+      throw 'Could not launch $url';
+    }
+  }
+
   Widget _buildAgreementTile(
     BuildContext context,
     String title,
+    int idx,
     bool value,
     Function(bool?) onChanged, {
     bool isRequired = false,
@@ -235,10 +257,19 @@ class _ManagerRegisterViewState extends State<ManagerRegisterView> {
               '(필수) ',
               style: typo.body2.copyWith(color: color.primary),
             ),
-          Text(
-            title,
-            style: typo.body1.copyWith(
-              color: color.text,
+          GestureDetector(
+            onTap: () {
+              String url = stringUrl[idx];
+              if (urlCheck[idx] == 0) {
+                urlCheck[idx] = 1;
+                _openLink(url);
+              }
+            },
+            child: Text(
+              title,
+              style: typo.body1.copyWith(
+                color: color.text,
+              ),
             ),
           ),
         ],
@@ -496,6 +527,7 @@ class _ManagerRegisterViewState extends State<ManagerRegisterView> {
                                   _buildAgreementTile(
                                     context,
                                     '서비스 이용약관 동의',
+                                    0,
                                     serviceAgreementChecked,
                                     (value) {
                                       setState(() {
@@ -510,6 +542,7 @@ class _ManagerRegisterViewState extends State<ManagerRegisterView> {
                                   _buildAgreementTile(
                                     context,
                                     '개인정보 수집 및 이용 동의',
+                                    1,
                                     personalInfoChecked,
                                     (value) {
                                       setState(() {
@@ -523,6 +556,7 @@ class _ManagerRegisterViewState extends State<ManagerRegisterView> {
                                   _buildAgreementTile(
                                     context,
                                     '개인정보 제3자 제공 동의',
+                                    2,
                                     thirdPartyInfoChecked,
                                     (value) {
                                       setState(() {
@@ -536,6 +570,7 @@ class _ManagerRegisterViewState extends State<ManagerRegisterView> {
                                   _buildAgreementTile(
                                     context,
                                     '마케팅 정보 수신 동의',
+                                    3,
                                     optionalMarketingChecked,
                                     (value) {
                                       setState(() {

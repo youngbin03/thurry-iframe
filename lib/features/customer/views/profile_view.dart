@@ -200,7 +200,7 @@ class _ProfileViewState extends State<ProfileView> {
                       ],
                     ),
                   ),
-                  const SizedBox(height: 35),
+                  const SizedBox(height: 16),
 
                   // 설정 그룹들
                   _buildSettingGroup(
@@ -232,7 +232,7 @@ class _ProfileViewState extends State<ProfileView> {
                       ),
                     ],
                   ),
-                  const SizedBox(height: 35),
+                  const SizedBox(height: 16),
 
                   _buildSettingGroup(
                     theme,
@@ -253,7 +253,7 @@ class _ProfileViewState extends State<ProfileView> {
                       ),
                     ],
                   ),
-                  const SizedBox(height: 35),
+                  const SizedBox(height: 16),
 
                   _buildSettingGroup(
                     theme,
