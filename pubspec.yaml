@@ -92,7 +92,15 @@ flutter:
    - assets/images/
    - assets/fonts/
    - assets/icons/
+   - assets/index.html
+   - assets/success.html
+   - assets/fail.html
+   - assets/index.js
+   - assets/success.js
+   - assets/fail.js
+   - assets/style.css
 
+  
   fonts:
     - family: Pretendard
       fonts:

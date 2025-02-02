@@ -1,24 +1,14 @@
-import 'package:Thurry/core/services/firebase_auth_service.dart';
-import 'package:Thurry/features/customer/services/reservation_service.dart';
 import 'package:Thurry/services/theme_service.dart';
-import 'package:Thurry/widgets/custom_toast.dart';
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import 'package:tosspayments_widget_sdk_flutter/model/payment_widget_options.dart';
-import '../services/cart_service.dart';
-import '../models/cart_item.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:intl/intl.dart';
-import '../services/store_service.dart';
-import '../models/store.dart';
-import 'payment_view.dart';
-import 'package:tosspayments_widget_sdk_flutter/model/payment_info.dart';
-import 'package:tosspayments_widget_sdk_flutter/payment_widget.dart';
 import 'package:uuid/uuid.dart';
-import 'toss_payment_webview.dart';
-import '../services/payment_service.dart';
-import '../models/payment_data_model.dart' show PaymentDataModel;
+
+import '../services/cart_service.dart';
+import '../models/cart_item.dart';
+import '../models/store.dart';
+import 'toss_payments_screen.dart';
 
 class CartView extends StatelessWidget {
   const CartView({super.key});
@@ -142,9 +132,7 @@ class CartView extends StatelessWidget {
                           borderRadius: BorderRadius.circular(8),
                           child: Padding(
                             padding: const EdgeInsets.symmetric(
-                              horizontal: 12,
-                              vertical: 6,
-                            ),
+                                horizontal: 12, vertical: 6),
                             child: Text(
                               '선택삭제',
                               style: theme.typo.body1.copyWith(
@@ -178,7 +166,6 @@ class CartView extends StatelessWidget {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         if (storeIndex > 0) const SizedBox(height: 24),
-                        // 매장 정보 헤더
                         InkWell(
                           onTap: () {
                             final newValue =
@@ -239,29 +226,30 @@ class CartView extends StatelessWidget {
                           ),
                         ),
                         const SizedBox(height: 12),
-                        // 매장의 상품 목록
-                        ...storeItems.map((item) => Padding(
-                              padding: const EdgeInsets.only(bottom: 12),
-                              child: _CartItemTile(
-                                item: item,
-                                onCountChanged: (count) {
-                                  if (count == 0) {
-                                    cartService.delete([item]);
-                                  } else {
-                                    cartService.update(
-                                      cartService.cartItemList.indexOf(item),
-                                      item.copyWith(count: count),
-                                    );
-                                  }
-                                },
-                                onSelectChanged: (selected) {
+                        ...storeItems.map(
+                          (item) => Padding(
+                            padding: const EdgeInsets.only(bottom: 12),
+                            child: _CartItemTile(
+                              item: item,
+                              onCountChanged: (count) {
+                                if (count == 0) {
+                                  cartService.delete([item]);
+                                } else {
                                   cartService.update(
                                     cartService.cartItemList.indexOf(item),
-                                    item.copyWith(isSelected: selected),
+                                    item.copyWith(count: count),
                                   );
-                                },
-                              ),
-                            )),
+                                }
+                              },
+                              onSelectChanged: (selected) {
+                                cartService.update(
+                                  cartService.cartItemList.indexOf(item),
+                                  item.copyWith(isSelected: selected),
+                                );
+                              },
+                            ),
+                          ),
+                        ),
                       ],
                     );
                   },
@@ -309,10 +297,19 @@ class CartView extends StatelessWidget {
                         ),
                         onPressed: cartService.selectedCartItemList.isEmpty
                             ? null
-                            : () => _handlePayment(
+                            : () {
+                                final orderId = const Uuid().v4();
+                                Navigator.push(
                                   context,
-                                  cartService.selectedTotalAmount,
-                                ),
+                                  MaterialPageRoute(
+                                    builder: (context) => TossPaymentsScreen(
+                                      amount: cartService.selectedTotalAmount,
+                                      orderId: orderId,
+                                      orderName: "장바구니 결제",
+                                    ),
+                                  ),
+                                );
+                              },
                         child: Text(
                           '${NumberFormat('#,###').format(cartService.selectedTotalAmount)}원 결제하기',
                           style: theme.typo.headline3.copyWith(
@@ -331,145 +328,18 @@ class CartView extends StatelessWidget {
       ),
     );
   }
-
-  Future<void> _handlePayment(BuildContext context, int amount) async {
-    try {
-      final orderId = const Uuid().v4();
-      final paymentWidget = PaymentWidget(
-        clientKey: 'test_ck_D5GePWvyJnrK9PKLqZVQgLzN97Eo',
-        customerKey: FirebaseAuth.instance.currentUser?.uid ?? 'GUEST',
-      );
-
-      // 결제 수단 UI 렌더링
-      final methodControl = await paymentWidget.renderPaymentMethods(
-        selector: 'payment-methods',
-        amount: Amount(
-          value: amount,
-          currency: Currency.KRW,
-          country: "KR",
-        ),
-        options: RenderPaymentMethodsOptions(
-          variantKey: "DEFAULT",
-        ),
-      );
-
-      // 약관 동의 UI 렌더링
-      final agreementControl = await paymentWidget.renderAgreement(
-        selector: 'agreement',
-      );
-
-      // 약관 동의 체크
-      final agreementStatus = await agreementControl.getAgreementStatus();
-      if (!agreementStatus.agreedRequiredTerms) {
-        showCustomToast(
-          context: context,
-          message: '결제 약관에 동의해주세요.',
-          theme: context.read<ThemeService>().theme,
-          isSuccess: false,
-        );
-        return;
-      }
-
-      // 결제 요청
-      final paymentResult = await paymentWidget.requestPayment(
-        paymentInfo: PaymentInfo(
-          orderId: orderId,
-          orderName: '장바구니 결제',
-        ),
-      );
-
-      if (paymentResult.success != null) {
-        // 결제 성공 처리
-        final successModel = TossSuccessModel(
-          paymentKey: paymentResult.success!.paymentKey,
-          tossOrderId: paymentResult.success!.orderId,
-          amount: paymentResult.success!.amount.toInt(),
-        );
-
-        // 서버 결제 검증 요청
-        final serverResult = await context.read<PaymentService>().verifyPayment(
-              paymentKey: successModel.paymentKey!,
-              orderId: successModel.tossOrderId!,
-              amount: successModel.amount!,
-            );
-
-        if (serverResult.isSuccess) {
-          // 결제 & 주문 성공
-          context.read<CartService>().clear();
-          showCustomToast(
-            context: context,
-            message: '결제가 완료되었습니다.',
-            theme: context.read<ThemeService>().theme,
-            isSuccess: true,
-          );
-          Navigator.pop(context, {'success': true});
-        } else {
-          // 서버 검증 실패
-          showCustomToast(
-            context: context,
-            message: '결제 검증에 실패했습니다.',
-            theme: context.read<ThemeService>().theme,
-            isSuccess: false,
-          );
-        }
-      } else if (paymentResult.fail != null) {
-        // 결제 실패 처리
-        if (paymentResult.fail!.errorCode == 'PAY_PROCESS_CANCELED') {
-          // 사용자가 결제 취소
-          return;
-        }
-
-        showCustomToast(
-          context: context,
-          message: '결제에 실패했습니다: ${paymentResult.fail!.errorMessage}',
-          theme: context.read<ThemeService>().theme,
-          isSuccess: false,
-        );
-      }
-    } catch (e) {
-      showCustomToast(
-        context: context,
-        message: '결제 중 오류가 발생했습니다: $e',
-        theme: context.read<ThemeService>().theme,
-        isSuccess: false,
-      );
-    }
-  }
 }
 
-Future<void> _startPayment(
-    BuildContext context, CartService cartService) async {
-  try {
-    final PaymentWidget paymentWidget = PaymentWidget(
-      clientKey: "test_ck_D5GePWvyJnrK9PKLqZVQgLzN97Eo",
-      customerKey: FirebaseAuth.instance.currentUser?.uid ?? "GUEST_USER",
-    );
-
-    // 결제 방법 렌더링
-    await paymentWidget.renderPaymentMethods(
-      selector: 'methods', // 랜더링 대상
-      amount: Amount(
-          value: cartService.totalAmount,
-          currency: Currency.KRW,
-          country: "KR"),
-    );
-    final paymentResult = await paymentWidget.requestPayment(
-      paymentInfo: PaymentInfo(
-        orderId: "order_${DateTime.now().millisecondsSinceEpoch}",
-        orderName: "장바구니 결제",
-      ),
-    );
-
-    if (paymentResult.success != null) {
-      // 결제 성공 처리
-      print("결제 성공!");
-    } else if (paymentResult.fail != null) {
-      // 결제 실패 처리
-      print("결제 실패: ${paymentResult.fail?.errorMessage}");
+Map<Store, List<CartItem>> _groupItemsByStore(List<CartItem> items) {
+  final map = <Store, List<CartItem>>{};
+  for (final item in items) {
+    final store = item.store;
+    if (!map.containsKey(store)) {
+      map[store] = [];
     }
-  } catch (e) {
-    print("결제 오류: $e");
+    map[store]!.add(item);
   }
+  return map;
 }
 
 class _CartItemTile extends StatelessWidget {
@@ -486,218 +356,18 @@ class _CartItemTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = context.watch<ThemeService>().theme;
-    final cartService = context.watch<CartService>();
-    final currentStock = cartService.getStock(item.product.name);
 
-    return InkWell(
-      onTap: () => onSelectChanged(!item.isSelected),
-      splashFactory: NoSplash.splashFactory,
-      highlightColor: Colors.transparent,
-      borderRadius: BorderRadius.circular(12),
-      child: AnimatedScale(
-        scale: item.isSelected ? 0.99 : 1.0,
-        duration: const Duration(milliseconds: 150),
-        curve: Curves.easeInOut,
-        child: Stack(
-          children: [
-            Card(
-              elevation: 0,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(12),
-                side: BorderSide(
-                  color: item.isSelected
-                      ? theme.color.primary
-                      : theme.color.hint.withOpacity(0.3),
-                  width: item.isSelected ? 2 : 1,
-                ),
-              ),
-              child: Padding(
-                padding: const EdgeInsets.only(
-                    left: 4, right: 8, top: 12, bottom: 8),
-                child: Row(
-                  children: [
-                    Checkbox(
-                      value: item.isSelected,
-                      onChanged: (value) => onSelectChanged(value ?? false),
-                      activeColor: theme.color.primary,
-                      side: BorderSide(
-                        color: theme.color.hintContainer,
-                        width: 1.5,
-                      ),
-                    ),
-                    ClipRRect(
-                      borderRadius: BorderRadius.circular(8),
-                      child: Image.network(
-                        item.product.imageUrl,
-                        width: 80,
-                        height: 80,
-                        fit: BoxFit.cover,
-                        errorBuilder: (context, error, stackTrace) {
-                          return Container(
-                            width: 80,
-                            height: 80,
-                            color: theme.color.hint.withOpacity(0.1),
-                            child: Icon(
-                              Icons.image_not_supported_outlined,
-                              color: theme.color.hint,
-                            ),
-                          );
-                        },
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          const SizedBox(height: 4),
-                          Text(
-                            item.product.name,
-                            style: theme.typo.headline3,
-                          ),
-                          const SizedBox(height: 4),
-                          Text(
-                            item.product.description,
-                            style: theme.typo.body2.copyWith(
-                              color: theme.color.subtext,
-                            ),
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                          const SizedBox(height: 4),
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                            children: [
-                              Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    '₩${item.product.price}',
-                                    style: theme.typo.body2.copyWith(
-                                      decoration: TextDecoration.lineThrough,
-                                      color: theme.color.subtext,
-                                    ),
-                                  ),
-                                  Text(
-                                    '₩${item.product.discountedPrice}',
-                                    style: theme.typo.headline3.copyWith(
-                                      color: theme.color.primary,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                              Row(
-                                children: [
-                                  if (item.count == 1)
-                                    IconButton(
-                                      icon: SvgPicture.asset(
-                                        'assets/icons/delete.svg',
-                                        colorFilter: ColorFilter.mode(
-                                          theme.color.primary,
-                                          BlendMode.srcIn,
-                                        ),
-                                      ),
-                                      onPressed: () => onCountChanged(0),
-                                    )
-                                  else
-                                    IconButton(
-                                      icon: const Icon(Icons.remove),
-                                      onPressed: () {
-                                        final currentStock = cartService
-                                            .getStock(item.product.name);
-                                        if (item.count > 1) {
-                                          onCountChanged(item.count - 1);
-                                        }
-                                      },
-                                    ),
-                                  Text(
-                                    '${item.count}',
-                                    style: theme.typo.headline3,
-                                  ),
-                                  IconButton(
-                                    icon: Icon(
-                                      Icons.add,
-                                      color: currentStock <= 0
-                                          ? theme.color.hint
-                                          : null,
-                                    ),
-                                    onPressed: currentStock <= 0
-                                        ? null
-                                        : () => onCountChanged(item.count + 1),
-                                  ),
-                                ],
-                              ),
-                            ],
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-            if (currentStock <= 0)
-              Positioned(
-                top: 16,
-                right: 16,
-                child: Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 8,
-                    vertical: 4,
-                  ),
-                  decoration: BoxDecoration(
-                    color: theme.color.primary,
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(
-                        Icons.error_outline,
-                        size: 14,
-                        color: theme.color.onSecondary,
-                      ),
-                      const SizedBox(width: 4),
-                      Text(
-                        '재고 부족',
-                        style: theme.typo.body2.copyWith(
-                          color: theme.color.onSecondary,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-          ],
+    return Row(
+      children: [
+        Checkbox(
+          value: item.isSelected,
+          onChanged: (value) => onSelectChanged(value ?? false),
         ),
-      ),
+        Text(
+          item.product.name,
+          style: theme.typo.body1,
+        ),
+      ],
     );
   }
-}
-
-// 헬퍼 메서드 추가
-Map<Store, List<CartItem>> _groupItemsByStore(List<CartItem> items) {
-  final map = <Store, List<CartItem>>{};
-  for (final item in items) {
-    final store = item.store;
-    if (!map.containsKey(store)) {
-      map[store] = [];
-    }
-    map[store]!.add(item);
-  }
-  return Map.fromEntries(
-      map.entries.toList()..sort((a, b) => a.key.name.compareTo(b.key.name)));
-}
-
-class TossSuccessModel {
-  final String? paymentKey;
-  final String? tossOrderId;
-  final int? amount;
-
-  TossSuccessModel({
-    this.paymentKey,
-    this.tossOrderId,
-    this.amount,
-  });
 }
