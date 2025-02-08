@@ -216,7 +216,7 @@ class CartView extends StatelessWidget {
                                 Text(store.name, style: theme.typo.headline3),
                                 const Spacer(),
                                 Text(
-                                  '${NumberFormat('#,###').format(storeItems.where((item) => item.isSelected).fold(0, (sum, item) => sum + (item.product.discountedPrice * item.count)))}원',
+                                  '${NumberFormat('#,###').format(cartService.selectedTotalAmount)}원',
                                   style: theme.typo.headline3.copyWith(
                                     color: theme.color.primary,
                                   ),

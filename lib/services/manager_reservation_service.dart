@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:firebase_database/firebase_database.dart';
 import 'package:flutter/material.dart';
 import '../features/customer/models/reservation.dart';
@@ -11,6 +12,7 @@ class ManagerReservationService extends ChangeNotifier {
   final DatabaseReference _database = FirebaseDatabase.instance.ref();
   final FirebaseAuthService _authService;
   final FirebaseFirestore _db = FirebaseFirestore.instance;
+  StreamSubscription? _reservationSubscription;
 
   ManagerReservationService(this._authService);
 
@@ -89,17 +91,25 @@ class ManagerReservationService extends ChangeNotifier {
           final userId = reservationData['userId'] as String;
           final storeName = reservationData['storeName'] as String;
 
+          // 메뉴 정보 가져오기
+          final items = List<Map<dynamic, dynamic>>.from(
+              reservationData['items'] as List);
+          final itemText = items.length > 1
+              ? '${items[0]['productName']} 외 ${items.length - 1}개'
+              : items[0]['productName'];
+
           // Firestore에서 사용자의 FCM 토큰 가져오기
           final userDoc = await _db.collection('users').doc(userId).get();
           final fcmToken = userDoc.data()?['fcmToken'] as String?;
 
           if (fcmToken != null) {
-            // Cloud Functions를 통해 FCM 메시지 전송
+            // Firestore에 알림 문서 생성 (Cloud Functions 트리거용)
             await _db.collection('notifications').add({
               'token': fcmToken,
               'title': '예약이 수락되었습니다',
-              'body': '$storeName에서 예약을 수락했습니다.',
-              'type': 'reservation_accepted',
+              'body': '$storeName에서 $itemText 메뉴가 준비되었습니다.',
+              'userId': userId,
+              'type': 'reservation_ready',
               'reservationId': reservationId,
               'createdAt': FieldValue.serverTimestamp(),
             });
@@ -107,10 +117,8 @@ class ManagerReservationService extends ChangeNotifier {
         } catch (e) {
           print('푸시 알림 전송 실패: $e');
         }
-      }
 
-      // 재고 업데이트 로직 (기존 코드)
-      if (newStatus == 'ready') {
+        // 재고 업데이트 로직
         final storeId = reservationData['storeId'] as String;
         final items =
             List<Map<dynamic, dynamic>>.from(reservationData['items'] as List);
@@ -312,5 +320,48 @@ class ManagerReservationService extends ChangeNotifier {
     }
 
     return insufficientItems;
+  }
+
+  void listenToNewReservations(
+    String storeId, {
+    required Function(Reservation) onNewReservation,
+  }) {
+    _reservationSubscription?.cancel();
+
+    final reservationsRef = _database
+        .child('reservations')
+        .orderByChild('storeId')
+        .equalTo(storeId);
+
+    _reservationSubscription = reservationsRef.onChildAdded.listen((event) {
+      if (event.snapshot.value == null) return;
+
+      try {
+        final data = Map<String, dynamic>.from(
+            event.snapshot.value as Map<dynamic, dynamic>);
+        data['id'] = event.snapshot.key;
+
+        final reservation = Reservation.fromJson(data);
+
+        // 새로운 예약(pending)일 경우에만 알림 표시
+        if (reservation.status == 'pending') {
+          // 로컬 알림 표시
+          NotificationService.showLocalNotification(
+            title: '새로운 예약이 들어왔습니다',
+            body:
+                '${reservation.items.first.productName} 외 ${reservation.items.length - 1}개, ${NumberFormat('#,###').format(reservation.totalAmount)}원',
+          );
+
+          onNewReservation(reservation);
+        }
+      } catch (e) {
+        print('예약 알림 처리 중 오류 발생: $e');
+      }
+    });
+  }
+
+  void disposeReservationListener() {
+    _reservationSubscription?.cancel();
+    _reservationSubscription = null;
   }
 }

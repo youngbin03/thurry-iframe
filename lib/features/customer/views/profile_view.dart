@@ -43,14 +43,14 @@ class _ProfileViewState extends State<ProfileView> {
       if (snapshot.exists) {
         final data = snapshot.value as Map;
         setState(() {
-          _userName = data['name'] ?? '알 수 없음';
-          _userEmail = data['email'] ?? '알 수 없음';
+          _userName = data['name'] ?? '소비자';
+          _userEmail = data['email'] ?? ' ';
           _isLoading = false;
         });
       } else {
         setState(() {
-          _userName = '알 수 없음';
-          _userEmail = '알 수 없음';
+          _userName = '소비자';
+          _userEmail = ' ';
           _isLoading = false;
         });
       }
@@ -81,7 +81,7 @@ class _ProfileViewState extends State<ProfileView> {
   Future<void> _logout(BuildContext context) async {
     try {
       final currentUser = FirebaseAuth.instance.currentUser;
-      final email = currentUser?.email ?? '알 수 없음';
+      final email = currentUser?.email ?? ' ';
 
       await FirebaseAuth.instance.signOut();
       debugPrint('[$email] 계정으로부터 로그아웃 성공');
@@ -109,7 +109,7 @@ class _ProfileViewState extends State<ProfileView> {
 
       await requestRef.child(currentUser.uid).set({
         'uid': currentUser.uid,
-        'email': currentUser.email ?? '알 수 없음',
+        'email': currentUser.email ?? '이메일',
         'requestTime': DateTime.now().toIso8601String(),
       });
 
@@ -200,7 +200,7 @@ class _ProfileViewState extends State<ProfileView> {
                       ],
                     ),
                   ),
-                  const SizedBox(height: 35),
+                  const SizedBox(height: 16),
 
                   // 설정 그룹들
                   _buildSettingGroup(
@@ -232,7 +232,7 @@ class _ProfileViewState extends State<ProfileView> {
                       ),
                     ],
                   ),
-                  const SizedBox(height: 35),
+                  const SizedBox(height: 16),
 
                   _buildSettingGroup(
                     theme,
@@ -253,7 +253,7 @@ class _ProfileViewState extends State<ProfileView> {
                       ),
                     ],
                   ),
-                  const SizedBox(height: 35),
+                  const SizedBox(height: 16),
 
                   _buildSettingGroup(
                     theme,

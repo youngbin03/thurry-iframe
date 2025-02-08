@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_svg/svg.dart';
 import 'package:provider/provider.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../../services/theme_service.dart';
 import '../../../utils/phone_number_formatter.dart';
@@ -29,7 +30,8 @@ class CustomerRegisterView extends StatefulWidget {
   State<CustomerRegisterView> createState() => _CustomerRegisterViewState();
 }
 
-class _CustomerRegisterViewState extends State<CustomerRegisterView> {
+class _CustomerRegisterViewState extends State<CustomerRegisterView>
+    with WidgetsBindingObserver {
   final _formKey = GlobalKey<FormState>();
 
   // 입력 컨트롤러
@@ -50,9 +52,32 @@ class _CustomerRegisterViewState extends State<CustomerRegisterView> {
   // AuthService
   final AuthService _authService = AuthService();
 
+  // 약관 동의 상태
+  bool allAgreementsChecked = false;
+  bool serviceAgreementChecked = false;
+  bool personalInfoChecked = false;
+  bool thirdPartyInfoChecked = false;
+  bool optionalMarketingChecked = false;
+  bool _isVerified = false;
+
+  // 이용약관 동의 url
+  List<String> stringUrl = [
+    "https://warp-chokeberry-e8a.notion.site/820ab1bef3b24096afb6ff834c42bdd4?pvs=4",
+    "https://warp-chokeberry-e8a.notion.site/ec00f1e0ff5d49da8a7a7acfbdd664c3?pvs=4",
+    "https://warp-chokeberry-e8a.notion.site/3-8692736e0ec7411b9e4867f79ba665f6?pvs=4",
+    "https://warp-chokeberry-e8a.notion.site/05ab17b345294697bef55cd5ee66a05a?pvs=4"
+  ];
+
+  // 이용약관 한번만 열리게
+  List<int> urlCheck = [0, 0, 0, 0];
+
+  final _scrollController = ScrollController();
+  double? _lastKeyboardHeight;
+
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _nameController.addListener(() => setState(() {}));
     _phoneController.addListener(() => setState(() {}));
     _verificationCodeController.addListener(() => setState(() {}));
@@ -60,11 +85,41 @@ class _CustomerRegisterViewState extends State<CustomerRegisterView> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _timer?.cancel();
     _nameController.dispose();
     _phoneController.dispose();
     _verificationCodeController.dispose();
+    _scrollController.dispose();
     super.dispose();
+  }
+
+  @override
+  void didChangeMetrics() {
+    if (!mounted) return;
+
+    final bottomInset = MediaQuery.of(context).viewInsets.bottom;
+    print('Keyboard height: $bottomInset');
+    print('Scroll position: ${_scrollController.position.pixels}');
+    print('Max scroll extent: ${_scrollController.position.maxScrollExtent}');
+
+    if (bottomInset != _lastKeyboardHeight) {
+      _lastKeyboardHeight = bottomInset;
+      if (bottomInset > 0) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted && _scrollController.hasClients) {
+            final newPosition =
+                _scrollController.position.pixels + bottomInset + 16;
+            print('New scroll position: $newPosition');
+
+            _scrollController.jumpTo(
+              newPosition.clamp(
+                  0.0, _scrollController.position.maxScrollExtent),
+            );
+          }
+        });
+      }
+    }
   }
 
   //==================== 타이머 관련 ====================
@@ -157,36 +212,12 @@ class _CustomerRegisterViewState extends State<CustomerRegisterView> {
     try {
       final success = await _authService.verifyCode(_verificationId, code);
       if (success) {
-        // linkWithCredential 성공
-        _timer?.cancel();
-
-        // 1) Firebase Auth displayName 업데이트 (선택)
-        final firebaseAuthService =
-            Provider.of<FirebaseAuthService>(context, listen: false);
-        await firebaseAuthService.updateUserProfile(_nameController.text);
-
-        // 2) DB에 사용자 정보 저장 (Realtime Database)
-        final cleanPhoneNumber =
-            _phoneController.text.replaceAll(RegExp(r'[^0-9]'), '');
-        final database = FirebaseDatabase.instance;
-        final userRef = database.ref("users/${widget.user.uid}");
-
-        await userRef.update({
-          "name":
-              _nameController.text.isEmpty ? "닉네임 미입력" : _nameController.text,
-          "phoneNumber": cleanPhoneNumber,
-          "loginType": widget.loginType,
-          "updatedAt": DateTime.now().toIso8601String(),
+        setState(() {
+          _isVerified = true;
         });
-
-        // 3) 메인 화면으로 이동
-        Navigator.pushReplacement(
-          context,
-          MaterialPageRoute(builder: (context) => const CustomerMainView()),
-        );
       } else {
         setState(() {
-          _verificationError = '인증 실패. 이미 다른 계정에 연결된 번호일 수도 있습니다.';
+          _verificationError = '인증 실패. 이미 다른 계정에 연결된 번호일 수 있습니다.';
         });
       }
     } catch (e) {
@@ -220,8 +251,112 @@ class _CustomerRegisterViewState extends State<CustomerRegisterView> {
     return _verificationCodeController.text.length == 6;
   }
 
+  // 이용약관 url 열기
+  void _openLink(String url) async {
+    final Uri uri = Uri.parse(url);
+    if (await canLaunchUrl(uri)) {
+      await launchUrl(uri, mode: LaunchMode.externalApplication);
+    } else {
+      throw 'Could not launch $url';
+    }
+  }
+
+  void _toggleAllAgreements(bool? value) {
+    setState(() {
+      allAgreementsChecked = value ?? false;
+      serviceAgreementChecked = allAgreementsChecked;
+      personalInfoChecked = allAgreementsChecked;
+      thirdPartyInfoChecked = allAgreementsChecked;
+      optionalMarketingChecked = allAgreementsChecked;
+    });
+  }
+
+  Widget _buildAgreementTile(
+    BuildContext context,
+    String title,
+    int idx,
+    bool value,
+    Function(bool?) onChanged, {
+    bool isRequired = false,
+  }) {
+    final typo = context.typo;
+    final color = context.color;
+
+    return CheckboxListTile(
+      value: value,
+      onChanged: onChanged,
+      title: Row(
+        children: [
+          if (isRequired)
+            Text(
+              '(필수) ',
+              style: typo.body2.copyWith(color: color.primary),
+            ),
+          GestureDetector(
+            onTap: () {
+              String url = stringUrl[idx];
+              if (urlCheck[idx] == 0) {
+                urlCheck[idx] = 1;
+                _openLink(url);
+              }
+            },
+            child: Text(
+              title,
+              style: typo.body1.copyWith(
+                color: color.text,
+              ),
+            ),
+          ),
+        ],
+      ),
+      controlAffinity: ListTileControlAffinity.leading,
+      contentPadding: const EdgeInsets.symmetric(horizontal: 16),
+      activeColor: color.primary,
+      side: BorderSide(
+        color: color.onHintContainer,
+        width: 1.5,
+      ),
+      checkboxShape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(4),
+      ),
+      dense: true,
+      visualDensity: const VisualDensity(vertical: -2),
+    );
+  }
+
+  // 회원가입 완료 처리
+  Future<void> _completeRegistration() async {
+    // 1) Firebase Auth displayName 업데이트 (선택)
+    final firebaseAuthService =
+        Provider.of<FirebaseAuthService>(context, listen: false);
+    await firebaseAuthService.updateUserProfile(_nameController.text);
+
+    // 2) DB에 사용자 정보 저장 (Realtime Database)
+    final cleanPhoneNumber =
+        _phoneController.text.replaceAll(RegExp(r'[^0-9]'), '');
+    final database = FirebaseDatabase.instance;
+    final userRef = database.ref("users/${widget.user.uid}");
+
+    await userRef.update({
+      "name": _nameController.text.isEmpty ? "닉네임 미입력" : _nameController.text,
+      "phoneNumber": cleanPhoneNumber,
+      "loginType": widget.loginType,
+      "marketingAgreed": optionalMarketingChecked,
+      "updatedAt": DateTime.now().toIso8601String(),
+    });
+
+    // 3) 메인 화면으로 이동
+    if (mounted) {
+      Navigator.pushReplacement(
+        context,
+        MaterialPageRoute(builder: (context) => const CustomerMainView()),
+      );
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
+    final bottomPadding = MediaQuery.of(context).viewInsets.bottom;
     final typo = context.typo;
     final color = context.color;
     final theme = context.watch<ThemeService>().theme;
@@ -229,176 +364,294 @@ class _CustomerRegisterViewState extends State<CustomerRegisterView> {
     return GestureDetector(
       onTap: () => FocusScope.of(context).unfocus(),
       child: Scaffold(
-        appBar: AppBar(
-          leading: IconButton(
-            icon: Transform.scale(
-              scaleX: -1,
-              child: SvgPicture.asset(
-                'assets/icons/chevron-right.svg',
-                colorFilter: ColorFilter.mode(
-                  theme.color.subtext,
-                  BlendMode.srcIn,
-                ),
-                width: 32,
-                height: 32,
-              ),
-            ),
-            onPressed: () => Navigator.pushReplacement(
-              context,
-              PageRouteBuilder(
-                pageBuilder: (ctx, animation, secondaryAnimation) =>
-                    CheckRoleView(loginType: widget.loginType),
-                transitionsBuilder:
-                    (ctx, animation, secondaryAnimation, child) {
-                  const begin = Offset(-1.0, 0.0);
-                  const end = Offset.zero;
-                  const curve = Curves.easeInOut;
-                  var tween = Tween(begin: begin, end: end)
-                      .chain(CurveTween(curve: curve));
-                  var offsetAnimation = animation.drive(tween);
-                  return SlideTransition(
-                      position: offsetAnimation, child: child);
-                },
-                transitionDuration: const Duration(milliseconds: 200),
-              ),
-            ),
-          ),
-          backgroundColor: Colors.transparent,
-          elevation: 0,
-        ),
         resizeToAvoidBottomInset: false,
-        body: SafeArea(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.symmetric(horizontal: 24),
-            child: Form(
-              key: _formKey,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const SizedBox(height: 32),
-                  Text('회원정보를\n입력해주세요', style: typo.headline1),
-                  const SizedBox(height: 16),
-                  Text(
-                    '이름대신 닉네임 사용도 가능해요! 😎',
-                    style:
-                        typo.headline4.copyWith(color: color.onHintContainer),
-                  ),
-                  const SizedBox(height: 48),
-
-                  // 이름(또는 닉네임) 입력
-                  CustomTextField(
-                    controller: _nameController,
-                    hintText: '이름(닉네임)',
-                  ),
-                  const SizedBox(height: 24),
-
-                  // 전화번호 입력
-                  Row(
-                    children: [
-                      Expanded(
-                        flex: 7,
-                        child: CustomTextField(
-                          controller: _phoneController,
-                          hintText: '휴대폰 번호',
-                          keyboardType: TextInputType.number,
-                          inputFormatters: [
-                            FilteringTextInputFormatter.digitsOnly,
-                            LengthLimitingTextInputFormatter(11),
-                            PhoneNumberFormatter(),
-                          ],
-                          validator: _validatePhoneNumber,
+        body: SingleChildScrollView(
+          controller: _scrollController,
+          padding: EdgeInsets.only(
+            left: 24,
+            right: 24,
+            top: 24,
+            bottom: bottomPadding + 160,
+          ),
+          child: Form(
+            key: _formKey,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const SizedBox(height: 24),
+                // 뒤로가기 버튼
+                Transform.translate(
+                  offset: const Offset(-16, 0), // 왼쪽으로 12픽셀 이동
+                  child: IconButton(
+                    icon: Transform.scale(
+                      scaleX: -1,
+                      child: SvgPicture.asset(
+                        'assets/icons/chevron-right.svg',
+                        colorFilter: ColorFilter.mode(
+                          theme.color.subtext,
+                          BlendMode.srcIn,
                         ),
+                        width: 32,
+                        height: 32,
                       ),
-                      if (_isVerificationCodeSent) ...[
-                        const SizedBox(width: 12),
-                        Expanded(
-                          flex: 4,
-                          child: Column(
-                            children: [
-                              const SizedBox(height: 8),
-                              SizedBox(
-                                height: 48,
-                                child: ElevatedButton(
-                                  onPressed: !_isRequestingVerification &&
-                                          _timeLeft == 0
-                                      ? _handleVerificationRequest
-                                      : null,
-                                  style: ElevatedButton.styleFrom(
-                                    padding: const EdgeInsets.symmetric(
-                                        horizontal: 16, vertical: 4),
-                                    backgroundColor: Colors.transparent,
-                                    disabledBackgroundColor: color.background,
-                                    elevation: 0,
-                                    shape: RoundedRectangleBorder(
-                                      borderRadius: BorderRadius.circular(8),
-                                      side: BorderSide(
+                    ),
+                    onPressed: () => Navigator.pushReplacement(
+                      context,
+                      PageRouteBuilder(
+                        pageBuilder: (ctx, animation, secondaryAnimation) =>
+                            CheckRoleView(loginType: widget.loginType),
+                        transitionsBuilder:
+                            (ctx, animation, secondaryAnimation, child) {
+                          const begin = Offset(-1.0, 0.0);
+                          const end = Offset.zero;
+                          const curve = Curves.easeInOut;
+                          var tween = Tween(begin: begin, end: end)
+                              .chain(CurveTween(curve: curve));
+                          var offsetAnimation = animation.drive(tween);
+                          return SlideTransition(
+                              position: offsetAnimation, child: child);
+                        },
+                        transitionDuration: const Duration(milliseconds: 200),
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 32),
+                Text('회원정보를\n입력해주세요', style: typo.headline1),
+                const SizedBox(height: 16),
+                Text(
+                  '이름대신 닉네임 사용도 가능해요! 😎',
+                  style: typo.headline4.copyWith(color: color.onHintContainer),
+                ),
+                const SizedBox(height: 48),
+
+                // 이름(또는 닉네임) 입력
+                CustomTextField(
+                  controller: _nameController,
+                  hintText: '이름(닉네임)',
+                ),
+                const SizedBox(height: 24),
+
+                // 전화번호 입력
+                Row(
+                  children: [
+                    Expanded(
+                      flex: 7,
+                      child: CustomTextField(
+                        controller: _phoneController,
+                        hintText: '휴대폰 번호',
+                        keyboardType: TextInputType.number,
+                        inputFormatters: [
+                          FilteringTextInputFormatter.digitsOnly,
+                          LengthLimitingTextInputFormatter(11),
+                          PhoneNumberFormatter(),
+                        ],
+                        validator: _validatePhoneNumber,
+                      ),
+                    ),
+                    if (_isVerificationCodeSent) ...[
+                      const SizedBox(width: 12),
+                      Expanded(
+                        flex: 4,
+                        child: Column(
+                          children: [
+                            const SizedBox(height: 8),
+                            SizedBox(
+                              height: 48,
+                              child: ElevatedButton(
+                                onPressed:
+                                    !_isRequestingVerification && _timeLeft == 0
+                                        ? _handleVerificationRequest
+                                        : null,
+                                style: ElevatedButton.styleFrom(
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 16, vertical: 4),
+                                  backgroundColor: Colors.transparent,
+                                  disabledBackgroundColor: color.background,
+                                  elevation: 0,
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(8),
+                                    side: BorderSide(
+                                      color: _timeLeft > 0
+                                          ? color.primary
+                                          : color.secondary,
+                                      width: 1.5,
+                                    ),
+                                  ),
+                                ),
+                                child: Column(
+                                  mainAxisAlignment: MainAxisAlignment.center,
+                                  children: [
+                                    Text(
+                                      '인증번호 재발송',
+                                      style: typo.body2.copyWith(
                                         color: _timeLeft > 0
                                             ? color.primary
                                             : color.secondary,
-                                        width: 1.5,
                                       ),
                                     ),
-                                  ),
-                                  child: Column(
-                                    mainAxisAlignment: MainAxisAlignment.center,
-                                    children: [
+                                    if (_timeLeft > 0)
                                       Text(
-                                        '인증번호 재발송',
-                                        style: typo.body2.copyWith(
-                                          color: _timeLeft > 0
-                                              ? color.primary
-                                              : color.secondary,
+                                        _formatTimeLeft(),
+                                        style: typo.body1.copyWith(
+                                          color: color.primary,
                                         ),
                                       ),
-                                      if (_timeLeft > 0)
-                                        Text(
-                                          _formatTimeLeft(),
-                                          style: typo.body1.copyWith(
-                                            color: color.primary,
-                                          ),
-                                        ),
-                                    ],
-                                  ),
+                                  ],
                                 ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+                const SizedBox(height: 24),
+
+                // 인증번호 입력
+                if (_isVerificationCodeSent) ...[
+                  CustomTextField(
+                    controller: _verificationCodeController,
+                    hintText: '인증번호 6자리 입력',
+                    keyboardType: TextInputType.number,
+                    inputFormatters: [
+                      FilteringTextInputFormatter.digitsOnly,
+                      LengthLimitingTextInputFormatter(6),
+                    ],
+                    errorText: _verificationError,
+                  ),
+                  const SizedBox(height: 16),
+                ],
+
+                if (_isVerified) ...[
+                  const SizedBox(height: 16),
+                  Container(
+                    decoration: BoxDecoration(
+                      color: color.background,
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: Column(
+                      children: [
+                        CheckboxListTile(
+                          value: allAgreementsChecked,
+                          onChanged: _toggleAllAgreements,
+                          title: Text(
+                            '약관 전체 동의',
+                            style: typo.headline4
+                                .copyWith(fontWeight: typo.semiBold),
+                          ),
+                          controlAffinity: ListTileControlAffinity.leading,
+                          contentPadding:
+                              const EdgeInsets.symmetric(horizontal: 16),
+                          activeColor: color.primary,
+                          side: BorderSide(
+                            color: color.onHintContainer,
+                            width: 2,
+                          ),
+                          checkboxShape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(4),
+                          ),
+                        ),
+                        Divider(
+                            color: color.secondary.withOpacity(0.5), height: 1),
+                        Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 8),
+                          child: Column(
+                            children: [
+                              _buildAgreementTile(
+                                context,
+                                '서비스 이용약관 동의',
+                                0,
+                                serviceAgreementChecked,
+                                (value) {
+                                  setState(() {
+                                    serviceAgreementChecked = value ?? false;
+                                    if (!value!) allAgreementsChecked = false;
+                                  });
+                                },
+                                isRequired: true,
+                              ),
+                              _buildAgreementTile(
+                                context,
+                                '개인정보 수집 및 이용 동의',
+                                1,
+                                personalInfoChecked,
+                                (value) {
+                                  setState(() {
+                                    personalInfoChecked = value ?? false;
+                                    if (!value!) allAgreementsChecked = false;
+                                  });
+                                },
+                                isRequired: true,
+                              ),
+                              _buildAgreementTile(
+                                context,
+                                '개인정보 제3자 제공 동의',
+                                2,
+                                thirdPartyInfoChecked,
+                                (value) {
+                                  setState(() {
+                                    thirdPartyInfoChecked = value ?? false;
+                                    if (!value!) allAgreementsChecked = false;
+                                  });
+                                },
+                                isRequired: true,
+                              ),
+                              _buildAgreementTile(
+                                context,
+                                '마케팅 정보 수신 동의',
+                                3,
+                                optionalMarketingChecked,
+                                (value) {
+                                  setState(() {
+                                    optionalMarketingChecked = value ?? false;
+                                    if (!value!) allAgreementsChecked = false;
+                                  });
+                                },
+                                isRequired: false,
                               ),
                             ],
                           ),
                         ),
                       ],
-                    ],
-                  ),
-                  const SizedBox(height: 24),
-
-                  // 인증번호 입력
-                  if (_isVerificationCodeSent) ...[
-                    CustomTextField(
-                      controller: _verificationCodeController,
-                      hintText: '인증번호 6자리 입력',
-                      keyboardType: TextInputType.number,
-                      inputFormatters: [
-                        FilteringTextInputFormatter.digitsOnly,
-                        LengthLimitingTextInputFormatter(6),
-                      ],
-                      errorText: _verificationError,
                     ),
-                    const SizedBox(height: 16),
-                  ],
+                  ),
                 ],
-              ),
+              ],
             ),
           ),
         ),
-
-        // 하단 버튼
         floatingActionButtonLocation: FloatingActionButtonLocation.centerDocked,
         floatingActionButton: BottomButton(
-          text: _isVerificationCodeSent ? '인증하기' : '인증번호 요청하기',
-          onPressed: _isVerificationCodeSent
-              ? _verifyCode
-              : _handleVerificationRequest,
-          isEnabled: _isVerificationCodeSent
-              ? _isVerificationCodeValid
-              : _isPhoneNumberValid,
+          text: _isVerified
+              ? '가입 완료하기'
+              : (_isVerificationCodeSent ? '인증하기' : '인증번호 요청하기'),
+          onPressed: _isVerified
+              ? (serviceAgreementChecked &&
+                      personalInfoChecked &&
+                      thirdPartyInfoChecked
+                  ? () async {
+                      FocusScope.of(context).unfocus();
+                      await _completeRegistration();
+                    }
+                  : () {})
+              : (_isVerificationCodeSent
+                  ? () async {
+                      FocusScope.of(context).unfocus();
+                      await _verifyCode();
+                    }
+                  : () async {
+                      FocusScope.of(context).unfocus();
+                      await _handleVerificationRequest();
+                    }),
+          isEnabled: _isVerified
+              ? (serviceAgreementChecked &&
+                  personalInfoChecked &&
+                  thirdPartyInfoChecked)
+              : (_isVerificationCodeSent
+                  ? _isVerificationCodeValid
+                  : _isPhoneNumberValid),
         ),
       ),
     );

@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:Thurry/core/services/firebase_auth_service.dart';
+import 'package:Thurry/features/customer/models/cart_item.dart';
 import 'package:Thurry/features/customer/models/reservation.dart';
 import 'package:Thurry/features/customer/services/reservation_service.dart';
 import 'package:Thurry/features/customer/services/store_service.dart';
@@ -15,7 +16,14 @@ import 'package:firebase_database/firebase_database.dart';
 import 'package:Thurry/widgets/notification.dart';
 
 class CustomerReciptView extends StatefulWidget {
-  const CustomerReciptView({super.key});
+  final List<CartItem> items;
+  final int totalAmount;
+
+  const CustomerReciptView({
+    super.key,
+    required this.items,
+    required this.totalAmount,
+  });
 
   @override
   State<CustomerReciptView> createState() => _CustomerReciptViewState();
@@ -49,14 +57,13 @@ class _CustomerReciptViewState extends State<CustomerReciptView> {
       final reservationData = event.snapshot.value as Map<dynamic, dynamic>;
       final newStatus = reservationData['status'] as String;
 
-      // 상태가 'ready'로 변경되었을 때만 알림 표시
-      // if (newStatus == 'ready') {
-      //   NotificationService.showNotification(
-      //     userId: userId,
-      //     title: '예약 메뉴 준비 완료',
-      //     body: '주문하신 메뉴가 준비되었습니다. 매장에서 픽업해주세요.',
-      //   );
-      // }
+      // 상태가 'ready'로 변경되었을 때 알림 표시
+      if (newStatus == 'ready') {
+        NotificationService.showLocalNotification(
+          title: '주문하신 메뉴가 준비되었어요!',
+          body: '${reservationData['storeName']}에서 픽업해주세요.',
+        );
+      }
     });
   }
 
@@ -81,6 +88,7 @@ class _CustomerReciptViewState extends State<CustomerReciptView> {
     final theme = context.watch<ThemeService>().theme;
     final reservationService = ReservationService(
       context.read<FirebaseAuthService>(),
+      context.read<StoreService>(),
     );
     final storeService = context.read<StoreService>();
 
@@ -114,11 +122,28 @@ class _CustomerReciptViewState extends State<CustomerReciptView> {
                 );
               }
 
+              // 상태에 따른 정렬 우선순위 맵 추가
+              final statusPriority = {
+                'ready': 0, // 픽업대기
+                'pending': 1, // 준비중
+                'rejected': 2, // 거절됨
+                'completed': 3, // 완료
+                'cancelled': 4, // 취소됨
+              };
+
+              // 예약 목록 정렬
+              final sortedReservations = List<Reservation>.from(reservations)
+                ..sort((a, b) {
+                  final priorityA = statusPriority[a.status] ?? 999;
+                  final priorityB = statusPriority[b.status] ?? 999;
+                  return priorityA.compareTo(priorityB);
+                });
+
               return ListView.builder(
                 padding: EdgeInsets.all(horizontalPadding),
-                itemCount: reservations.length,
+                itemCount: sortedReservations.length,
                 itemBuilder: (context, index) {
-                  final reservation = reservations[index];
+                  final reservation = sortedReservations[index];
                   final store =
                       storeService.getStoreByName(reservation.storeName);
 
@@ -163,7 +188,7 @@ class _CustomerReciptViewState extends State<CustomerReciptView> {
                                 crossAxisAlignment: CrossAxisAlignment.end,
                                 children: [
                                   Text(
-                                    _formatDate(reservation.pickupTime),
+                                    _formatDate(reservation.createdAt),
                                     style: theme.typo.body2.copyWith(
                                       color: theme.color.subtext,
                                     ),
@@ -374,7 +399,9 @@ class _CustomerReciptViewState extends State<CustomerReciptView> {
                                 tilePadding:
                                     const EdgeInsets.symmetric(horizontal: 16),
                                 title: Text(
-                                  '${reservation.items[0].productName} 외 ${reservation.items.length - 1}개',
+                                  reservation.items.length > 1
+                                      ? '${reservation.items[0].productName} 외 ${reservation.items.length - 1}개'
+                                      : reservation.items[0].productName,
                                   style: theme.typo.body1,
                                 ),
                                 children: reservation.items.map((item) {

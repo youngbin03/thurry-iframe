@@ -143,13 +143,21 @@ class _StoreListViewState extends State<StoreListView> {
     final cartService = context.watch<CartService>();
     final storeService = context.watch<StoreService>();
 
-    // 매장을 재고 수량에 따라 정렬
+    // 매장을 재고 수량과 도보 시간에 따라 정렬
     final sortedStores = [...storeService.stores]..sort((a, b) {
         final stockA = storeService.getStoreTotalStock(a.id);
         final stockB = storeService.getStoreTotalStock(b.id);
+
+        // 재고가 0인 매장은 맨 아래로
         if (stockA == 0 && stockB > 0) return 1;
         if (stockA > 0 && stockB == 0) return -1;
-        return stockB.compareTo(stockA); // 재고가 많은 순으로 정렬
+        if (stockA == 0 && stockB == 0) {
+          // 둘 다 재고가 0이면 도보 시간으로 정렬
+          return a.walkingTime.compareTo(b.walkingTime);
+        }
+
+        // 재고가 있는 매장들은 도보 시간으로 정렬
+        return b.walkingTime.compareTo(a.walkingTime);
       });
 
     return Scaffold(

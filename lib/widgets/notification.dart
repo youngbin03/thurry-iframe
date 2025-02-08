@@ -1,70 +1,51 @@
-import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
-import 'package:firebase_auth/firebase_auth.dart';
 
 class NotificationService {
-  static final FlutterLocalNotificationsPlugin _notificationsPlugin =
-      FlutterLocalNotificationsPlugin();
-  static final FirebaseMessaging _firebaseMessaging =
-      FirebaseMessaging.instance;
+  static final _localNotifications = FlutterLocalNotificationsPlugin();
 
   static Future<void> initialize() async {
-    // FCM 권한 요청
-    await _firebaseMessaging.requestPermission(
-      alert: true,
-      badge: true,
-      sound: true,
-    );
+    print('디버깅: 알림 서비스 초기화 시작'); // 디버깅 로그
+    try {
+      const androidSettings =
+          AndroidInitializationSettings('@mipmap/ic_launcher');
+      const iosSettings = DarwinInitializationSettings();
 
-    // 로컬 알림 초기화
-    const initializationSettingsAndroid =
-        AndroidInitializationSettings('@mipmap/ic_launcher');
-    const initializationSettingsIOS = DarwinInitializationSettings(
-      requestAlertPermission: true,
-      requestBadgePermission: true,
-      requestSoundPermission: true,
-    );
-    const initializationSettings = InitializationSettings(
-      android: initializationSettingsAndroid,
-      iOS: initializationSettingsIOS,
-    );
-
-    await _notificationsPlugin.initialize(initializationSettings);
+      await _localNotifications.initialize(
+        const InitializationSettings(
+          android: androidSettings,
+          iOS: iosSettings,
+        ),
+      );
+      print('디버깅: 알림 서비스 초기화 성공'); // 디버깅 로그
+    } catch (e) {
+      print('디버깅: 알림 서비스 초기화 실패 - $e'); // 디버깅 로그
+    }
   }
 
-  static Future<void> showNotification({
-    required String userId,
+  static Future<void> showLocalNotification({
     required String title,
     required String body,
   }) async {
-    // 현재 로그인한 사용자의 ID와 알림을 받을 사용자의 ID가 일치하는 경우에만 알림 표시
-    final currentUser = FirebaseAuth.instance.currentUser;
-    if (currentUser?.uid != userId) return;
+    print('디버깅: 로컬 알림 표시 시도 - 제목: $title, 내용: $body'); // 디버깅 로그
+    try {
+      const androidDetails = AndroidNotificationDetails(
+        'reservation_status',
+        '예약 상태 알림',
+        importance: Importance.high,
+        priority: Priority.high,
+      );
+      const iosDetails = DarwinNotificationDetails();
 
-    const androidDetails = AndroidNotificationDetails(
-      'reservation_channel',
-      '예약 알림',
-      channelDescription: '예약 상태 변경 알림',
-      importance: Importance.max,
-      priority: Priority.high,
-    );
-
-    const iOSDetails = DarwinNotificationDetails(
-      presentAlert: true,
-      presentBadge: true,
-      presentSound: true,
-    );
-
-    const notificationDetails = NotificationDetails(
-      android: androidDetails,
-      iOS: iOSDetails,
-    );
-
-    await _notificationsPlugin.show(
-      0,
-      title,
-      body,
-      notificationDetails,
-    );
+      await _localNotifications.show(
+        0,
+        title,
+        body,
+        const NotificationDetails(android: androidDetails, iOS: iosDetails),
+      );
+      print('디버깅: 로컬 알림 표시 성공'); // 디버깅 로그
+    } catch (e) {
+      print('디버깅: 로컬 알림 표시 실패 - $e'); // 디버깅 로그
+      rethrow;
+    }
   }
 }

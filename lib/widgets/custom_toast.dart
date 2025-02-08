@@ -58,6 +58,7 @@ void showCustomToast({
   required String message,
   required AppTheme theme,
   bool isSuccess = true,
+  Duration duration = const Duration(seconds: 2),
 }) {
   final overlay = Overlay.of(context);
   late OverlayEntry overlayEntry;
@@ -86,7 +87,7 @@ void showCustomToast({
 
   overlay.insert(overlayEntry);
 
-  Future.delayed(const Duration(seconds: 2), () {
+  Future.delayed(duration, () {
     if (overlayEntry.mounted) {
       overlayEntry.remove();
     }

@@ -1,5 +1,6 @@
 const functions = require("firebase-functions");
 const axios = require("axios");
+const admin = require("firebase-admin");
 
 // 카카오페이 결제 준비
 exports.kakaoPayReady = functions.https.onRequest(async (req, res) => {
@@ -52,7 +53,7 @@ exports.kakaoPayReady = functions.https.onRequest(async (req, res) => {
     res.status(200).json({
       data: {
         success: true,
-        next_redirect_url: data.next_redirect_app_url,
+        next_redirect_url: data.next_redirect_mobile_url,
         tid: data.tid,
       },
     });
@@ -112,3 +113,33 @@ exports.kakaoPayFail = functions.https.onRequest((req, res) => {
     },
   });
 });
+
+// FCM 알림 전송 함수 추가
+exports.sendFCMNotification = functions.firestore
+  .document('notifications/{notificationId}')
+  .onCreate(async (snap, context) => {
+    const notification = snap.data();
+    
+    try {
+      await admin.messaging().send({
+        token: notification.token,
+        notification: {
+          title: notification.title,
+          body: notification.body,
+        },
+        android: {
+          priority: 'high',
+        },
+        apns: {
+          payload: {
+            aps: {
+              contentAvailable: true,
+              priority: '5',
+            },
+          },
+        },
+      });
+    } catch (error) {
+      console.error('FCM 전송 실패:', error);
+    }
+  });
