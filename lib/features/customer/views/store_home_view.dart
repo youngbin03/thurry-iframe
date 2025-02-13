@@ -19,9 +19,9 @@ class StoreHomeView extends StatefulWidget {
   final String storeName;
 
   const StoreHomeView({
-    Key? key,
+    super.key,
     required this.storeName,
-  }) : super(key: key);
+  });
 
   @override
   State<StoreHomeView> createState() => _StoreHomeViewState();
@@ -162,7 +162,7 @@ class _StoreHomeViewState extends State<StoreHomeView> {
                                 ),
                                 const SizedBox(width: 4),
                                 Text(
-                                  '${store.closingTime}',
+                                  store.closingTime,
                                   style: theme.typo.body2.copyWith(
                                     color: theme.color.primary,
                                     fontWeight: FontWeight.bold,
@@ -757,7 +757,7 @@ class _StoreHomeViewState extends State<StoreHomeView> {
                     left: 8,
                     child: ShakeText(
                       key: _shakeKeys[menuId],
-                      text: '남은수량: ${currentStock}개',
+                      text: '남은수량: $currentStock개',
                       style: theme.typo.body2.copyWith(
                         color: theme.color.primary,
                         fontWeight: FontWeight.bold,
@@ -777,7 +777,7 @@ class _StoreHomeViewState extends State<StoreHomeView> {
                                 return;
                               }
                               cartService.addOrUpdateProduct(
-                                  product.name, 1, store!);
+                                  product.name, 1, store);
                             },
                           )
                         : CounterButton(
@@ -787,7 +787,7 @@ class _StoreHomeViewState extends State<StoreHomeView> {
                                 cartService.delete([existingItem]);
                               } else {
                                 cartService.addOrUpdateProduct(
-                                    product.name, newCount, store!);
+                                    product.name, newCount, store);
                               }
                             },
                             color: theme.color.primary,
@@ -874,11 +874,11 @@ class ShakeText extends StatefulWidget {
   final Color backgroundColor;
 
   const ShakeText({
-    Key? key,
+    super.key,
     required this.text,
     required this.style,
     required this.backgroundColor,
-  }) : super(key: key);
+  });
 
   @override
   State<ShakeText> createState() => _ShakeTextState();
