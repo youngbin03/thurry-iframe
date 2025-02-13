@@ -21,8 +21,8 @@ class CustomerReciptView extends StatefulWidget {
 
   const CustomerReciptView({
     super.key,
-    required this.items,
-    required this.totalAmount,
+    this.items = const [], // 기본값 추가
+    this.totalAmount = 0, // 기본값 추가
   });
 
   @override

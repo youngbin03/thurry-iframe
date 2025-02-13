@@ -1,13 +1,14 @@
 import 'package:Thurry/features/customer/models/reservation.dart';
 import 'package:Thurry/widgets/notification.dart';
 import 'package:firebase_database/firebase_database.dart';
+import 'package:flutter/foundation.dart';
 import '../models/cart_item.dart';
 import '../models/store.dart';
 import '../../../core/services/firebase_auth_service.dart';
 import 'dart:math';
 import '../services/store_service.dart';
 
-class ReservationService {
+class ReservationService extends ChangeNotifier {
   final DatabaseReference _database = FirebaseDatabase.instance.ref();
   final FirebaseAuthService _authService;
   final StoreService _storeService;

@@ -1,3 +1,4 @@
+import 'package:Thurry/features/customer/services/reservation_service.dart';
 import 'package:Thurry/services/theme_service.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -297,9 +298,15 @@ class CartView extends StatelessWidget {
                         ),
                         onPressed: cartService.selectedCartItemList.isEmpty
                             ? null
-                            : () {
+                            : () async {
+                                // ✅ async 추가
                                 final orderId = const Uuid().v4();
-                                Navigator.push(
+                                final reservationService =
+                                    Provider.of<ReservationService>(context,
+                                        listen: false);
+
+                                // ✅ async 함수에서 await 사용 가능
+                                final paymentResult = await Navigator.push(
                                   context,
                                   MaterialPageRoute(
                                     builder: (context) => TossPaymentsScreen(
@@ -309,6 +316,40 @@ class CartView extends StatelessWidget {
                                     ),
                                   ),
                                 );
+
+                                if (paymentResult == true) {
+                                  // ✅ 결제 성공 후 예약 생성
+                                  try {
+                                    await reservationService.createReservations(
+                                      items: cartService.selectedCartItemList,
+                                      paymentMethod: "토스페이먼츠",
+                                    );
+
+                                    // ✅ 장바구니 비우기
+                                    cartService.clear();
+
+                                    // ✅ 성공 알림
+                                    ScaffoldMessenger.of(context).showSnackBar(
+                                      SnackBar(content: Text("예약이 완료되었습니다!")),
+                                    );
+                                    // ✅ 예약 화면으로 이동
+                                    Navigator.popUntil(context,
+                                        (route) => route.isFirst); // 첫 화면으로 이동
+                                    Navigator.pushNamed(
+                                        context, '/reservation'); // 예약 화면으로 이동
+                                  } catch (e) {
+                                    ScaffoldMessenger.of(context).showSnackBar(
+                                      SnackBar(
+                                          content: Text(
+                                              "예약 생성에 실패했습니다. 다시 시도해주세요.")),
+                                    );
+                                  }
+                                } else {
+                                  // ❌ 결제 실패 시 알림 표시
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    SnackBar(content: Text("결제가 취소되었습니다.")),
+                                  );
+                                }
                               },
                         child: Text(
                           '${NumberFormat('#,###').format(cartService.selectedTotalAmount)}원 결제하기',

@@ -1,8 +1,10 @@
 import 'package:Thurry/features/customer/models/store.dart';
 import 'package:Thurry/features/customer/services/cart_service.dart';
 import 'package:Thurry/features/customer/services/payment_service.dart';
+import 'package:Thurry/features/customer/services/reservation_service.dart';
 import 'package:Thurry/features/customer/views/cart_veiw.dart';
 import 'package:Thurry/features/customer/views/customer_main_view.dart';
+import 'package:Thurry/features/customer/views/customer_recipt_view.dart';
 import 'package:Thurry/features/customer/views/store_home_view.dart';
 import 'package:Thurry/features/manager/views/manager_main_view.dart';
 import 'package:Thurry/services/manager_reservation_service.dart';
@@ -114,13 +116,20 @@ class MyApp extends StatelessWidget {
         ChangeNotifierProvider(create: (_) => ThemeService()),
         ChangeNotifierProvider(create: (_) => CartService()),
         ChangeNotifierProvider(create: (_) => StoreService()),
+        ChangeNotifierProvider(create: (_) => FirebaseAuthService()),
 
-        // FirebaseAuthService를 ChangeNotifierProvider로 한 번만 등록
-        ChangeNotifierProvider<FirebaseAuthService>(
-          create: (_) => FirebaseAuthService(),
+        // ✅ 추가된 부분: ReservationService를 ChangeNotifierProxyProvider로 등록
+        ChangeNotifierProxyProvider<FirebaseAuthService, ReservationService>(
+          create: (context) => ReservationService(
+            context.read<FirebaseAuthService>(),
+            context.read<StoreService>(),
+          ),
+          update: (context, authService, previous) =>
+              previous ??
+              ReservationService(authService, context.read<StoreService>()),
         ),
 
-        // ManagerReservationService를 ChangeNotifierProxyProvider로 변경
+        // ✅ 기존 ManagerReservationService도 ChangeNotifierProxyProvider 적용
         ChangeNotifierProxyProvider<FirebaseAuthService,
             ManagerReservationService>(
           create: (context) => ManagerReservationService(
@@ -130,7 +139,7 @@ class MyApp extends StatelessWidget {
               previous ?? ManagerReservationService(authService),
         ),
 
-        // 토스페이먼츠 프로바이더 추가
+        // ✅ 추가된 부분: 토스페이먼츠 프로바이더
         Provider<PaymentWidget>(
           create: (_) => PaymentWidget(
             clientKey: 'test_ck_D5GePWvyJnrK9PKLqZVQgLzN97Eo',
@@ -173,6 +182,7 @@ class MyApp extends StatelessWidget {
               '/cart_view': (context) => const CartView(),
               '/manager_main': (context) => const ManagerMainView(),
               '/customer_main': (context) => const CustomerMainView(),
+              '/reservation': (context) => const CustomerReciptView(),
               '/store_detail_view': (context) => StoreHomeView(
                     storeName:
                         (ModalRoute.of(context)?.settings.arguments as Store)

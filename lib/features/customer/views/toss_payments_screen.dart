@@ -24,7 +24,10 @@ class _TossPaymentsScreenState extends State<TossPaymentsScreen> {
   void initState() {
     super.initState();
 
-    // HTML 콘텐츠 정의
+    // ✅ 성공 & 실패 URL 설정
+    final successUrl = "https://thurry-a244e.firebaseapp.com/success";
+    final failUrl = "https://thurry-a244e.firebaseapp.com/fail";
+
     final htmlContent = '''
     <!DOCTYPE html>
     <html lang="ko">
@@ -41,21 +44,21 @@ class _TossPaymentsScreenState extends State<TossPaymentsScreen> {
             border-radius: 16px;
             cursor: pointer;
             transition: background-color 0.3s ease-in-out;
-            width: 90%; /* 버튼을 더 길게 설정 */
-            max-width: 440px; /* 최대 너비 제한 */
-            display: block; /* 버튼이 div의 너비를 따라감 */
-            margin: 30px auto; /* 상하 30px, 좌우 자동 → 가운데 정렬 */
+            width: 90%;
+            max-width: 440px;
+            display: block;
+            margin: 30px auto;
             text-align: center;
-            user-select: none; /* 텍스트 드래그 방지 */
+            user-select: none;
           }
           #payment-button:hover {
-            background-color: 0xFFFFA56D; /* 마우스 올리면 색 변경 */
+            background-color: #ff8f5e;
           }
           #payment-button:active {
-            transform: scale(0.95); /* 클릭 시 버튼이 살짝 작아지는 효과 */
+            transform: scale(0.95);
           }
           #no-drag {
-            user-select: none; /* 텍스트 드래그 방지 */
+            user-select: none;
           }
         </style>
       </head>
@@ -72,30 +75,23 @@ class _TossPaymentsScreenState extends State<TossPaymentsScreen> {
               customerKey: "ANONYMOUS",
             });
 
-            // 결제 금액 설정
             await widgets.setAmount({
               currency: "KRW",
-              value: ${widget.amount}, // Flutter에서 amount 값 전달
+              value: ${widget.amount},
             });
 
-            // 결제 UI 렌더링
             await Promise.all([
-              widgets.renderPaymentMethods({
-                selector: "#payment-widget",
-              }),
-              widgets.renderAgreement({
-                selector: "#agreement",
-              }),
+              widgets.renderPaymentMethods({ selector: "#payment-widget" }),
+              widgets.renderAgreement({ selector: "#agreement" }),
             ]);
 
-            // 결제 요청
             document.getElementById("payment-button").addEventListener("click", async () => {
               try {
                 await widgets.requestPayment({
-                  orderId: "${widget.orderId}", // Flutter에서 orderId 값 전달
-                  orderName: "${widget.orderName}", // Flutter에서 orderName 값 전달
-                  successUrl: "https://thurry-a244e.firebaseapp.com//success",
-                  failUrl: "https://thurry-a244e.firebaseapp.com//fail",
+                  orderId: "${widget.orderId}",
+                  orderName: "${widget.orderName}",
+                  successUrl: "$successUrl?orderId=${widget.orderId}&amount=${widget.amount}",
+                  failUrl: "$failUrl?orderId=${widget.orderId}",
                 });
               } catch (error) {
                 console.error(error);
@@ -107,9 +103,17 @@ class _TossPaymentsScreenState extends State<TossPaymentsScreen> {
     </html>
     ''';
 
-    // WebViewController 초기화 및 HTML 로드
     _controller = WebViewController()
       ..setJavaScriptMode(JavaScriptMode.unrestricted)
+      ..setNavigationDelegate(NavigationDelegate(
+        onPageFinished: (url) {
+          if (url.startsWith(successUrl)) {
+            Navigator.pop(context, true); // ✅ 결제 성공 반환
+          } else if (url.startsWith(failUrl)) {
+            Navigator.pop(context, false); // ❌ 결제 실패 반환
+          }
+        },
+      ))
       ..loadHtmlString(htmlContent);
   }
 
