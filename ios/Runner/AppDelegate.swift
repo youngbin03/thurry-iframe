@@ -1,5 +1,6 @@
 import Flutter
 import UIKit
+import KakaoSDKCommon   // ✅ Kakao SDK 추가
 
 @main
 @objc class AppDelegate: FlutterAppDelegate {
@@ -10,6 +11,9 @@ import UIKit
     if #available(iOS 10.0, *) {
       UNUserNotificationCenter.current().delegate = self as? UNUserNotificationCenterDelegate
     }
+    
+    KakaoSDK.initSDK(appKey: "55222ace9e1d39f1e42c974e33c9d7c3")  // ✅ 카카오 SDK 초기화 코드 추가
+    
     GeneratedPluginRegistrant.register(with: self)
     return super.application(application, didFinishLaunchingWithOptions: launchOptions)
   }
