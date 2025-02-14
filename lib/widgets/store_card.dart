@@ -152,9 +152,8 @@ class _StoreCardState extends State<StoreCard> {
                         padding: const EdgeInsets.only(left: 20),
                         itemBuilder: (context, index) {
                           final product = availableProducts[index];
-                          final discountRate = storeService.getDiscountedPrice(
-                                  widget.store.id, product) /
-                              product.price;
+                          final discountRate = storeService.getDiscountRate(
+                              widget.store.id, product);
 
                           return Padding(
                             padding: EdgeInsets.only(
@@ -222,7 +221,7 @@ class _StoreCardState extends State<StoreCard> {
                                               BorderRadius.circular(8),
                                         ),
                                         child: Text(
-                                          '${((1 - discountRate) * 100).toInt()}%',
+                                          '${(discountRate * 100).toInt()}%',
                                           style:
                                               widget.theme.typo.body1.copyWith(
                                             color: widget.theme.color.onPrimary,
