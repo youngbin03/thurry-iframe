@@ -1,4 +1,5 @@
 import 'package:Thurry/features/customer/services/reservation_service.dart';
+import 'package:Thurry/features/customer/services/store_service.dart';
 import 'package:Thurry/services/theme_service.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -397,18 +398,192 @@ class _CartItemTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = context.watch<ThemeService>().theme;
+    final cartService = context.watch<CartService>();
+    final currentStock = cartService.getStock(item.product.name);
 
-    return Row(
-      children: [
-        Checkbox(
-          value: item.isSelected,
-          onChanged: (value) => onSelectChanged(value ?? false),
+    return InkWell(
+      onTap: () => onSelectChanged(!item.isSelected),
+      splashFactory: NoSplash.splashFactory,
+      highlightColor: Colors.transparent,
+      borderRadius: BorderRadius.circular(12),
+      child: AnimatedScale(
+        scale: item.isSelected ? 0.99 : 1.0,
+        duration: const Duration(milliseconds: 150),
+        curve: Curves.easeInOut,
+        child: Stack(
+          children: [
+            Card(
+              elevation: 0,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12),
+                side: BorderSide(
+                  color: item.isSelected
+                      ? theme.color.primary
+                      : theme.color.hint.withOpacity(0.3),
+                  width: item.isSelected ? 2 : 1,
+                ),
+              ),
+              child: Padding(
+                padding: const EdgeInsets.only(
+                    left: 4, right: 8, top: 12, bottom: 8),
+                child: Row(
+                  children: [
+                    Checkbox(
+                      value: item.isSelected,
+                      onChanged: (value) => onSelectChanged(value ?? false),
+                      activeColor: theme.color.primary,
+                      side: BorderSide(
+                        color: theme.color.hintContainer,
+                        width: 1.5,
+                      ),
+                    ),
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(8),
+                      child: Image.network(
+                        item.product.imageUrl,
+                        width: 80,
+                        height: 80,
+                        fit: BoxFit.cover,
+                        errorBuilder: (context, error, stackTrace) {
+                          return Container(
+                            width: 80,
+                            height: 80,
+                            color: theme.color.hint.withOpacity(0.1),
+                            child: Icon(
+                              Icons.image_not_supported_outlined,
+                              color: theme.color.hint,
+                            ),
+                          );
+                        },
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const SizedBox(height: 4),
+                          Text(
+                            item.product.name,
+                            style: theme.typo.headline3,
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            item.product.description,
+                            style: theme.typo.body2.copyWith(
+                              color: theme.color.subtext,
+                            ),
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                          const SizedBox(height: 4),
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    '₩${item.product.price}',
+                                    style: theme.typo.body2.copyWith(
+                                      decoration: TextDecoration.lineThrough,
+                                      color: theme.color.subtext,
+                                    ),
+                                  ),
+                                  Text(
+                                    '₩${item.product.getDiscountedPrice(context.read<StoreService>().getDiscountRate(item.store.id, item.product))}',
+                                    style: theme.typo.headline3.copyWith(
+                                      color: theme.color.primary,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              Row(
+                                children: [
+                                  if (item.count == 1)
+                                    IconButton(
+                                      icon: SvgPicture.asset(
+                                        'assets/icons/delete.svg',
+                                        colorFilter: ColorFilter.mode(
+                                          theme.color.primary,
+                                          BlendMode.srcIn,
+                                        ),
+                                      ),
+                                      onPressed: () => onCountChanged(0),
+                                    )
+                                  else
+                                    IconButton(
+                                      icon: const Icon(Icons.remove),
+                                      onPressed: () {
+                                        final currentStock = cartService
+                                            .getStock(item.product.name);
+                                        if (item.count > 1) {
+                                          onCountChanged(item.count - 1);
+                                        }
+                                      },
+                                    ),
+                                  Text(
+                                    '${item.count}',
+                                    style: theme.typo.headline3,
+                                  ),
+                                  IconButton(
+                                    icon: Icon(
+                                      Icons.add,
+                                      color: currentStock <= 0
+                                          ? theme.color.hint
+                                          : null,
+                                    ),
+                                    onPressed: currentStock <= 0
+                                        ? null
+                                        : () => onCountChanged(item.count + 1),
+                                  ),
+                                ],
+                              ),
+                            ],
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            if (currentStock <= 0)
+              Positioned(
+                top: 16,
+                right: 16,
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 4,
+                  ),
+                  decoration: BoxDecoration(
+                    color: theme.color.primary,
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        Icons.error_outline,
+                        size: 14,
+                        color: theme.color.onSecondary,
+                      ),
+                      const SizedBox(width: 4),
+                      Text(
+                        '재고 부족',
+                        style: theme.typo.body2.copyWith(
+                          color: theme.color.onSecondary,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+          ],
         ),
-        Text(
-          item.product.name,
-          style: theme.typo.body1,
-        ),
-      ],
+      ),
     );
   }
 }
