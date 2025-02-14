@@ -9,7 +9,7 @@
 	<key>PLIST_VERSION</key>
 	<string>1</string>
 	<key>BUNDLE_ID</key>
-	<string>com.example.rethurry</string>
+	<string>com.thurry.app</string>
 	<key>PROJECT_ID</key>
 	<string>thurry-a244e</string>
 	<key>STORAGE_BUCKET</key>
@@ -25,7 +25,7 @@
 	<key>IS_SIGNIN_ENABLED</key>
 	<true></true>
 	<key>GOOGLE_APP_ID</key>
-	<string>1:473310657344:ios:03fda19ba3cd87236818a5</string>
+	<string>1:473310657344:ios:eaa77e39bf1474e46818a5</string>
 	<key>DATABASE_URL</key>
 	<string>https://thurry-a244e-default-rtdb.asia-southeast1.firebasedatabase.app</string>
 </dict>
