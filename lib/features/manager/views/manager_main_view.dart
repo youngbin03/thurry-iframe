@@ -41,10 +41,16 @@ class _ManagerMainViewState extends State<ManagerMainView> {
 
       if (snapshot.exists) {
         final userData = snapshot.value as Map<dynamic, dynamic>;
-        setState(() {
-          storeId = userData['storeId'] as String;
-          _isLoading = false;
-        });
+        final String? id = userData['storeId'] as String?;
+        if (id != null) {
+          setState(() {
+            storeId = id;
+            _isLoading = false;
+          });
+        } else {
+          print(userId);
+          print('스토어 ID를 가져올 수 없습니다');
+        }
       }
     }
   }

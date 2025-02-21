@@ -74,14 +74,14 @@ class Store {
     List<String> menuImages = [];
 
     if (json['menus'] != null) {
-      print('menus 데이터 존재: ${json['menus']}');
+      //print('menus 데이터 존재: ${json['menus']}');
       final menusData = json['menus'] as Map<dynamic, dynamic>;
       products = menusData.entries.map((e) {
-        print('메뉴 파싱: ${e.key} - ${e.value}');
+        //print('메뉴 파싱: ${e.key} - ${e.value}');
         final menuData = Map<String, dynamic>.from(e.value as Map);
         final product = Product.fromJson(menuData);
         if (product.imageUrl.isNotEmpty) {
-          print('이미지 URL 추가: ${product.imageUrl}');
+          //print('이미지 URL 추가: ${product.imageUrl}');
           menuImages.add(product.imageUrl);
         }
         return product;
@@ -113,10 +113,10 @@ class Store {
     // imageUrls 파싱 추가
     List<String> imageUrls = [];
     if (json['imageUrls'] != null) {
-      print('imageUrls 데이터: ${json['imageUrls']}');
+      //print('imageUrls 데이터: ${json['imageUrls']}');
       final rawImageUrls = json['imageUrls'] as List;
       imageUrls = rawImageUrls.map((url) => url.toString()).toList();
-      print('파싱된 imageUrls: $imageUrls');
+      //print('파싱된 imageUrls: $imageUrls');
     }
 
     double lat = 0.0;

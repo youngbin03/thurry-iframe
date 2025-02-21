@@ -28,50 +28,56 @@ import 'package:Thurry/features/manager/views/manager_setting_view.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'dart:io';
 import 'package:Thurry/features/auth/models/kakao_login.dart';
+import 'package:Thurry/services/firebase_messaging_service.dart';
+import 'package:Thurry/features/manager/services/manager_notification_service.dart';
+
+final GlobalKey<NavigatorState> navigatorKey = GlobalKey<NavigatorState>();
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
   try {
-    // KakaoSdk 초기화
+    // 1. KakaoFirebaseAuth 초기화
     await KakaoFirebaseAuth.initialize();
+
+    // 2. Firebase 코어 초기화
+    await Firebase.initializeApp(
+      options: DefaultFirebaseOptions.currentPlatform,
+    );
+
+    // 3. FCM 초기화 및 권한 설정
+    await FirebaseMessaging.instance.requestPermission(
+      alert: true,
+      badge: true,
+      sound: true,
+    );
+
+    // 4. FCM 토큰 가져오기 및 저장
+    String? fcmToken = await FirebaseMessaging.instance.getToken();
+    if (fcmToken != null) {
+      print('FCM 토큰: $fcmToken');
+      if (FirebaseAuth.instance.currentUser != null) {
+        await FirebaseDatabase.instance
+            .ref()
+            .child('users')
+            .child(FirebaseAuth.instance.currentUser!.uid)
+            .child('fcmTokens')
+            .update({fcmToken: true});
+      }
+    }
+
+    // 5. 알림 서비스 초기화
     await NotificationService.initialize();
+    await ManagerNotificationService.initialize();
+    ManagerNotificationService.startListening();
 
-    // Firebase가 이미 초기화되었는지 확인
-    if (Firebase.apps.isEmpty) {
-      await Firebase.initializeApp(
-        options: DefaultFirebaseOptions.currentPlatform,
-      );
-    }
-
-    await NotificationService.initialize();
-
-    // iOS에서만 권한 요청
-    if (Platform.isIOS) {
-      await FirebaseMessaging.instance.requestPermission(
-        alert: true,
-        announcement: false,
-        badge: true,
-        carPlay: false,
-        criticalAlert: false,
-        provisional: false,
-        sound: true,
-      );
-    }
-
-    // 플랫폼 체크 후 토큰 가져오기
-    String? fcmToken;
-    if (Platform.isAndroid) {
-      fcmToken = await FirebaseMessaging.instance.getToken();
-    } else if (Platform.isIOS) {
-      fcmToken = await FirebaseMessaging.instance.getAPNSToken();
-    }
-
+    // 6. 카카오 SDK 초기화
     KakaoSdk.init(
       nativeAppKey: '55222ace9e1d39f1e42c974e33c9d7c3',
       javaScriptAppKey: '3603235ce533a9b3b7a8192bf07c5908',
     );
 
+    // 자동 로그인 처리
     firebase_auth.User? user = firebase_auth.FirebaseAuth.instance.currentUser;
     if (user != null) {
       final database = FirebaseDatabase.instance;
@@ -84,29 +90,32 @@ void main() async {
         final userIdentifier = user.email ?? user.uid;
 
         print("자동 로그인: $userIdentifier (${userRole ?? '역할 미지정'})");
-        runApp(MyApp(loggedIn: true, userRole: userRole));
+        runApp(MyApp(
+            loggedIn: true, userRole: userRole, navigatorKey: navigatorKey));
       } else {
         print("사용자 정보 없음");
-        runApp(const MyApp(loggedIn: false));
+        runApp(MyApp(loggedIn: false, navigatorKey: navigatorKey));
       }
     } else {
       print("로그인 필요");
-      runApp(const MyApp(loggedIn: false));
+      runApp(MyApp(loggedIn: false, navigatorKey: navigatorKey));
     }
   } catch (e) {
     print('초기화 오류: $e');
-    runApp(const MyApp(loggedIn: false));
+    runApp(MyApp(loggedIn: false, navigatorKey: navigatorKey));
   }
 }
 
 class MyApp extends StatelessWidget {
   final bool loggedIn;
   final String? userRole;
+  final GlobalKey<NavigatorState> navigatorKey;
 
   const MyApp({
     super.key,
     required this.loggedIn,
     this.userRole,
+    required this.navigatorKey,
   });
 
   @override
@@ -177,6 +186,7 @@ class MyApp extends StatelessWidget {
             initialRoute: loggedIn
                 ? (userRole == 'manager' ? '/manager_main' : '/customer_main')
                 : '/login',
+            navigatorKey: navigatorKey,
             routes: {
               '/login': (context) => const LoginView(),
               '/cart_view': (context) => const CartView(),

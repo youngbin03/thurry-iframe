@@ -30,17 +30,27 @@ class _StoreListViewState extends State<StoreListView> {
   }
 
   Future<void> _loadInitialData() async {
+    // 위젯이 마운트된 상태인지 확인
+    if (!mounted) return;
+
     final storeService = context.read<StoreService>();
 
     // 1. 먼저 기본 매장 정보 로드
     await storeService.loadStores();
 
-    // 2. 초기 화면에 보이는 매장들의 재고 정보 로드
+    // 2. 위젯이 여전히 마운트된 상태인지 다시 확인
+    if (!mounted) return;
+
+    // 3. 초기 화면에 보이는 매장들의 재고 정보 로드
     final initialStores = storeService.stores.take(5);
     for (var store in initialStores) {
       if (!_loadedStores.contains(store.id)) {
         await storeService.loadStoreDailyStock(store.id);
+
+        // 각 작업 전에 mounted 상태 확인
+        if (!mounted) return;
         await _precacheStoreImages(store);
+
         _loadedStores.add(store.id);
         print('매장 데이터 로드 완료: ${store.name}');
       }
@@ -48,11 +58,14 @@ class _StoreListViewState extends State<StoreListView> {
   }
 
   Future<void> _precacheStoreImages(Store store) async {
+    if (!mounted) return;
+
     final storeService = context.read<StoreService>();
     if (storeService.isStoreImageLoaded(store.id)) return;
 
     // 매장 이미지 프리로딩
     for (var imageUrl in store.imageUrls) {
+      if (!mounted) return;
       try {
         await precacheImage(NetworkImage(imageUrl), context);
       } catch (e) {
@@ -62,6 +75,7 @@ class _StoreListViewState extends State<StoreListView> {
 
     // 메뉴 이미지 프리로딩
     for (var product in store.products) {
+      if (!mounted) return;
       try {
         await precacheImage(NetworkImage(product.imageUrl), context);
       } catch (e) {

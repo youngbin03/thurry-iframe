@@ -1,6 +1,7 @@
 import 'package:Thurry/features/customer/services/reservation_service.dart';
 import 'package:Thurry/features/customer/services/store_service.dart';
 import 'package:Thurry/services/theme_service.dart';
+import 'package:Thurry/widgets/custom_toast.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:flutter_svg/flutter_svg.dart';
@@ -300,13 +301,11 @@ class CartView extends StatelessWidget {
                         onPressed: cartService.selectedCartItemList.isEmpty
                             ? null
                             : () async {
-                                // ✅ async 추가
                                 final orderId = const Uuid().v4();
                                 final reservationService =
                                     Provider.of<ReservationService>(context,
                                         listen: false);
 
-                                // ✅ async 함수에서 await 사용 가능
                                 final paymentResult = await Navigator.push(
                                   context,
                                   MaterialPageRoute(
@@ -319,36 +318,39 @@ class CartView extends StatelessWidget {
                                 );
 
                                 if (paymentResult == true) {
-                                  // ✅ 결제 성공 후 예약 생성
                                   try {
                                     await reservationService.createReservations(
                                       items: cartService.selectedCartItemList,
                                       paymentMethod: "토스페이먼츠",
                                     );
 
-                                    // ✅ 장바구니 비우기
                                     cartService.clear();
 
-                                    // ✅ 성공 알림
-                                    ScaffoldMessenger.of(context).showSnackBar(
-                                      SnackBar(content: Text("예약이 완료되었습니다!")),
+                                    showCustomToast(
+                                      context: context,
+                                      message: "예약이 완료되었습니다!",
+                                      theme: theme,
+                                      isSuccess: true,
                                     );
-                                    // ✅ 예약 화면으로 이동
-                                    Navigator.popUntil(context,
-                                        (route) => route.isFirst); // 첫 화면으로 이동
+
+                                    Navigator.popUntil(
+                                        context, (route) => route.isFirst);
                                     Navigator.pushNamed(
-                                        context, '/reservation'); // 예약 화면으로 이동
+                                        context, '/reservation');
                                   } catch (e) {
-                                    ScaffoldMessenger.of(context).showSnackBar(
-                                      SnackBar(
-                                          content: Text(
-                                              "예약 생성에 실패했습니다. 다시 시도해주세요.")),
+                                    showCustomToast(
+                                      context: context,
+                                      message: "예약 생성에 실패했습니다. 다시 시도해주세요.",
+                                      theme: theme,
+                                      isSuccess: false,
                                     );
                                   }
                                 } else {
-                                  // ❌ 결제 실패 시 알림 표시
-                                  ScaffoldMessenger.of(context).showSnackBar(
-                                    SnackBar(content: Text("결제가 취소되었습니다.")),
+                                  showCustomToast(
+                                    context: context,
+                                    message: "결제가 취소되었습니다.",
+                                    theme: theme,
+                                    isSuccess: false,
                                   );
                                 }
                               },

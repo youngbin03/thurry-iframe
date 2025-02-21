@@ -48,21 +48,6 @@
       ]
     },
     {
-      "source": "thurry",
-      "codebase": "thurry",
-      "ignore": [
-        "node_modules",
-        ".git",
-        "firebase-debug.log",
-        "firebase-debug.*.log",
-        "*.local"
-      ],
-      "predeploy": [
-        "npm --prefix \"$RESOURCE_DIR\" run lint",
-        "npm --prefix \"$RESOURCE_DIR\" run build"
-      ]
-    },
-    {
       "source": "thurry-notificatioin",
       "codebase": "thurry-notificatioin",
       "ignore": [
@@ -74,6 +59,17 @@
       ],
       "predeploy": [
         "npm --prefix \"$RESOURCE_DIR\" run build"
+      ]
+    },
+    {
+      "source": "thurry-fcm",
+      "codebase": "thurry-fcm",
+      "ignore": [
+        "node_modules",
+        ".git",
+        "firebase-debug.log",
+        "firebase-debug.*.log",
+        "*.local"
       ]
     }
   ],

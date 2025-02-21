@@ -16,6 +16,7 @@ import '../../customer/models/product.dart';
 import '../../customer/models/store.dart';
 import '../views/manager_main_view.dart';
 import '../../../core/services/firebase_storage_service.dart';
+import '../../../core/services/firebase_auth_service.dart';
 
 class StoreRegisterView extends StatefulWidget {
   final User user;
@@ -286,6 +287,11 @@ class _StoreRegisterViewState extends State<StoreRegisterView> {
       await FirebaseDatabase.instance
           .ref('users/${widget.user.uid}')
           .update({'storeId': storeId, 'role': 'manager'});
+
+      // FCM 토큰 등록 (회원가입 완료 후)
+      final authService =
+          Provider.of<FirebaseAuthService>(context, listen: false);
+      await authService.updateFcmToken();
 
       // 8. 메인 화면으로 이동
       if (mounted) {

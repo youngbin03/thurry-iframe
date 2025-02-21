@@ -326,31 +326,38 @@ class _CustomerRegisterViewState extends State<CustomerRegisterView>
 
   // 회원가입 완료 처리
   Future<void> _completeRegistration() async {
-    // 1) Firebase Auth displayName 업데이트 (선택)
-    final firebaseAuthService =
-        Provider.of<FirebaseAuthService>(context, listen: false);
-    await firebaseAuthService.updateUserProfile(_nameController.text);
+    try {
+      // 1) Firebase Auth displayName 업데이트 (선택)
+      final firebaseAuthService =
+          Provider.of<FirebaseAuthService>(context, listen: false);
+      await firebaseAuthService.updateUserProfile(_nameController.text);
 
-    // 2) DB에 사용자 정보 저장 (Realtime Database)
-    final cleanPhoneNumber =
-        _phoneController.text.replaceAll(RegExp(r'[^0-9]'), '');
-    final database = FirebaseDatabase.instance;
-    final userRef = database.ref("users/${widget.user.uid}");
+      // 2) DB에 사용자 정보 저장 (Realtime Database)
+      final cleanPhoneNumber =
+          _phoneController.text.replaceAll(RegExp(r'[^0-9]'), '');
+      final database = FirebaseDatabase.instance;
+      final userRef = database.ref("users/${widget.user.uid}");
 
-    await userRef.update({
-      "name": _nameController.text.isEmpty ? "닉네임 미입력" : _nameController.text,
-      "phoneNumber": cleanPhoneNumber,
-      "loginType": widget.loginType,
-      "marketingAgreed": optionalMarketingChecked,
-      "updatedAt": DateTime.now().toIso8601String(),
-    });
+      await userRef.update({
+        "name": _nameController.text.isEmpty ? "닉네임 미입력" : _nameController.text,
+        "phoneNumber": cleanPhoneNumber,
+        "loginType": widget.loginType,
+        "marketingAgreed": optionalMarketingChecked,
+        "updatedAt": DateTime.now().toIso8601String(),
+      });
 
-    // 3) 메인 화면으로 이동
-    if (mounted) {
-      Navigator.pushReplacement(
-        context,
-        MaterialPageRoute(builder: (context) => const CustomerMainView()),
-      );
+      // FCM 토큰 등록 (회원가입 완료 후)
+      await firebaseAuthService.updateFcmToken();
+
+      // 3) 메인 화면으로 이동
+      if (mounted) {
+        Navigator.pushReplacement(
+          context,
+          MaterialPageRoute(builder: (context) => const CustomerMainView()),
+        );
+      }
+    } catch (e) {
+      print("회원가입 처리 중 오류: $e");
     }
   }
 

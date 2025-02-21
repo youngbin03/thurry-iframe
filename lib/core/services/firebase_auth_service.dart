@@ -7,9 +7,54 @@ import 'package:flutter/services.dart';
 import 'package:firebase_auth/firebase_auth.dart' as firebase_auth;
 import 'package:kakao_flutter_sdk_user/kakao_flutter_sdk_user.dart'
     as kakao_sdk;
+import 'package:firebase_database/firebase_database.dart';
+import 'package:firebase_messaging/firebase_messaging.dart';
 
 class FirebaseAuthService extends ChangeNotifier {
   final FirebaseAuth _firebaseAuth = FirebaseAuth.instance;
+  final FirebaseDatabase _database = FirebaseDatabase.instance;
+  final FirebaseMessaging _messaging = FirebaseMessaging.instance;
+
+  // FCM 토큰 저장/업데이트 메서드
+  Future<void> updateFcmToken() async {
+    try {
+      final user = _firebaseAuth.currentUser;
+      if (user == null) return;
+
+      // FCM 토큰 획득
+      final token = await _messaging.getToken();
+      if (token == null) return;
+
+      // users/{uid}/fcmTokens/{token} = true 형태로 저장
+      await _database.ref('users/${user.uid}/fcmTokens').child(token).set(true);
+
+      // 토큰 갱신 리스너 설정
+      _messaging.onTokenRefresh.listen((newToken) async {
+        await _database
+            .ref('users/${user.uid}/fcmTokens')
+            .child(newToken)
+            .set(true);
+      });
+    } catch (e) {
+      print('FCM 토큰 업데이트 실패: $e');
+    }
+  }
+
+  // 토큰 삭제 (로그아웃 시 호출)
+  Future<void> removeFcmToken() async {
+    try {
+      final user = _firebaseAuth.currentUser;
+      if (user == null) return;
+
+      final token = await _messaging.getToken();
+      if (token == null) return;
+
+      // 현재 토큰만 삭제
+      await _database.ref('users/${user.uid}/fcmTokens').child(token).remove();
+    } catch (e) {
+      print('FCM 토큰 삭제 실패: $e');
+    }
+  }
 
   // 애플 로그인
   Future<User?> signInWithApple() async {
@@ -21,6 +66,10 @@ class FirebaseAuthService extends ChangeNotifier {
         userCredential = await _firebaseAuth.signInWithPopup(appleProvider);
       } else {
         userCredential = await _firebaseAuth.signInWithProvider(appleProvider);
+      }
+
+      if (userCredential.user != null) {
+        await updateFcmToken(); // FCM 토큰 등록
       }
 
       return userCredential.user;
@@ -63,6 +112,7 @@ class FirebaseAuthService extends ChangeNotifier {
             displayName: kakaoUser.kakaoAccount?.profile?.nickname ?? "user");
 
         await userCredential.user?.reload();
+        await updateFcmToken(); // FCM 토큰 등록
 
         print('카카오 로그인 성공');
         return true;
@@ -79,6 +129,7 @@ class FirebaseAuthService extends ChangeNotifier {
   Future<void> kakaoLogout() async {
     final kakao_sdk.UserApi api = kakao_sdk.UserApi.instance;
     try {
+      await removeFcmToken(); // FCM 토큰 삭제
       await api.logout();
       print('카카오 로그아웃 성공');
     } catch (error) {

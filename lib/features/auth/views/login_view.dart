@@ -1,3 +1,4 @@
+import 'package:Thurry/theme/foundation/app_theme.dart';
 import 'package:Thurry/widgets/custom_toast.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -7,6 +8,7 @@ import 'check_role_view.dart';
 import 'package:Thurry/features/manager/views/manager_main_view.dart';
 import 'package:Thurry/features/customer/views/customer_main_view.dart';
 import 'package:flutter_svg/flutter_svg.dart';
+import 'package:firebase_messaging/firebase_messaging.dart';
 
 class LoginView extends StatefulWidget {
   const LoginView({super.key});
@@ -38,6 +40,17 @@ class _LoginViewState extends State<LoginView> {
           throw Exception("로그인에 실패했습니다. 사용자 정보를 가져올 수 없습니다.");
         }
 
+        try {
+          final token = await FirebaseMessaging.instance.getToken();
+          if (token != null) {
+            final database = FirebaseDatabase.instance;
+            final userRef = database.ref("users/${currentUser.uid}/fcmTokens");
+            await userRef.child(token).set(true);
+          }
+        } catch (e) {
+          print("FCM 토큰 저장 오류: $e");
+        }
+
         final database = FirebaseDatabase.instance;
         final userRef = database.ref("users/${currentUser.uid}");
 
@@ -65,10 +78,11 @@ class _LoginViewState extends State<LoginView> {
           );
         }
       } else if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('로그인에 실패했습니다. 다시 시도해주세요.'),
-          ),
+        showCustomToast(
+          context: context,
+          message: '로그인에 실패했습니다. 다시 시도해주세요.',
+          theme: Theme.of(context).extension<AppTheme>()!,
+          isSuccess: false,
         );
       }
     } catch (e) {
@@ -83,8 +97,11 @@ class _LoginViewState extends State<LoginView> {
         errorMessage = '로그인 중 오류가 발생했습니다. 다시 시도해주세요.';
       }
 
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(errorMessage)),
+      showCustomToast(
+        context: context,
+        message: errorMessage,
+        theme: Theme.of(context).extension<AppTheme>()!,
+        isSuccess: false,
       );
     } finally {
       if (mounted) setState(() => _isLoading = false);

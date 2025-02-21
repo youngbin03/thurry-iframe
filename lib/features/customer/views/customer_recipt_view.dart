@@ -61,7 +61,7 @@ class _CustomerReciptViewState extends State<CustomerReciptView> {
       if (newStatus == 'ready') {
         NotificationService.showLocalNotification(
           title: '주문하신 메뉴가 준비되었어요!',
-          body: '${reservationData['storeName']}에서 픽업해주세요.',
+          body: '${reservationData['storeName']}에서 픽업해주세요. local',
         );
       }
     });
@@ -122,22 +122,9 @@ class _CustomerReciptViewState extends State<CustomerReciptView> {
                 );
               }
 
-              // 상태에 따른 정렬 우선순위 맵 추가
-              final statusPriority = {
-                'ready': 0, // 픽업대기
-                'pending': 1, // 준비중
-                'rejected': 2, // 거절됨
-                'completed': 3, // 완료
-                'cancelled': 4, // 취소됨
-              };
-
-              // 예약 목록 정렬
+              // 최신순으로 정렬
               final sortedReservations = List<Reservation>.from(reservations)
-                ..sort((a, b) {
-                  final priorityA = statusPriority[a.status] ?? 999;
-                  final priorityB = statusPriority[b.status] ?? 999;
-                  return priorityA.compareTo(priorityB);
-                });
+                ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
 
               return ListView.builder(
                 padding: EdgeInsets.all(horizontalPadding),

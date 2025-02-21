@@ -10,6 +10,7 @@ import '../../../theme/dark_theme.dart';
 import 'package:Thurry/theme/foundation/app_theme.dart';
 import 'package:Thurry/features/manager/views/staff_management_view.dart';
 import 'package:Thurry/features/manager/views/store_manager_view.dart';
+import 'package:Thurry/widgets/custom_toast.dart';
 
 class ManagerSettingView extends StatefulWidget {
   final String storeId;
@@ -104,8 +105,11 @@ class _ManagerSettingViewState extends State<ManagerSettingView> {
       debugPrint('[$email] 계정으로부터 로그아웃 성공');
       Navigator.of(context).pushReplacementNamed('/login');
     } catch (e) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('로그아웃에 실패했습니다. 다시 시도해주세요.')),
+      showCustomToast(
+        context: context,
+        message: '로그아웃에 실패했습니다. 다시 시도해주세요.',
+        theme: context.read<ThemeService>().theme,
+        isSuccess: false,
       );
     } finally {
       setState(() => _isLoading = false);
@@ -117,8 +121,11 @@ class _ManagerSettingViewState extends State<ManagerSettingView> {
       final currentUser = FirebaseAuth.instance.currentUser;
 
       if (currentUser == null) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('로그인된 매니저가 없습니다.')),
+        showCustomToast(
+          context: context,
+          message: '로그인된 매니저가 없습니다.',
+          theme: context.read<ThemeService>().theme,
+          isSuccess: false,
         );
         return;
       }
@@ -132,16 +139,22 @@ class _ManagerSettingViewState extends State<ManagerSettingView> {
         'requestTime': DateTime.now().toIso8601String(),
       });
 
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('회원 탈퇴 요청이 완료되었습니다. 관리자가 처리할 예정입니다.')),
+      showCustomToast(
+        context: context,
+        message: '회원 탈퇴 요청이 완료되었습니다. 관리자가 처리할 예정입니다.',
+        theme: context.read<ThemeService>().theme,
+        isSuccess: true,
       );
 
       await FirebaseAuth.instance.signOut();
       Navigator.of(context).pushReplacementNamed('/login');
     } catch (e) {
       print("탈퇴 요청 실패: $e");
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('탈퇴 요청에 실패했습니다. 다시 시도해주세요.')),
+      showCustomToast(
+        context: context,
+        message: '탈퇴 요청에 실패했습니다. 다시 시도해주세요.',
+        theme: context.read<ThemeService>().theme,
+        isSuccess: false,
       );
     }
   }
