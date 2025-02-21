@@ -9,7 +9,7 @@ import '../../../widgets/bottom_button.dart';
 import '../../../theme/dark_theme.dart';
 
 class ProfileView extends StatefulWidget {
-  const ProfileView({Key? key}) : super(key: key);
+  const ProfileView({super.key});
 
   @override
   State<ProfileView> createState() => _ProfileViewState();
@@ -206,19 +206,19 @@ class _ProfileViewState extends State<ProfileView> {
                   _buildSettingGroup(
                     theme,
                     [
-                      _buildSettingTile(
-                        theme,
-                        '다크 모드',
-                        icon: Icons.dark_mode,
-                        trailing: Switch.adaptive(
-                          value: theme is DarkTheme,
-                          onChanged: (value) => context
-                              .read<ThemeService>()
-                              .switchTheme(isDarkMode: value),
-                          activeColor: theme.color.primary,
-                        ),
-                      ),
-                      _buildDivider(theme),
+                      // _buildSettingTile(
+                      //   theme,
+                      //   '다크 모드',
+                      //   icon: Icons.dark_mode,
+                      //   trailing: Switch.adaptive(
+                      //     value: theme is DarkTheme,
+                      //     onChanged: (value) => context
+                      //         .read<ThemeService>()
+                      //         .switchTheme(isDarkMode: value),
+                      //     activeColor: theme.color.primary,
+                      //   ),
+                      // ),
+                      // _buildDivider(theme),
                       _buildSettingTile(
                         theme,
                         '알림',

@@ -18,8 +18,8 @@ class StoreCard extends StatefulWidget {
     required this.store,
     required this.remainingItems,
     required this.onTap,
-    Key? key,
-  }) : super(key: key);
+    super.key,
+  });
 
   @override
   State<StoreCard> createState() => _StoreCardState();
@@ -93,26 +93,26 @@ class _StoreCardState extends State<StoreCard> {
                   const SizedBox(height: 8),
                   Row(
                     children: [
-                      Icon(
-                        Icons.schedule_outlined,
-                        size: 14,
-                        color: widget.theme.color.subtext,
-                      ),
-                      const SizedBox(width: 4),
-                      Text(
-                        widget.store.walkingTime,
-                        style: widget.theme.typo.body1.copyWith(
-                          color: widget.theme.color.subtext,
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      Text(
-                        '•',
-                        style: widget.theme.typo.body2.copyWith(
-                          color: widget.theme.color.subtext,
-                        ),
-                      ),
-                      const SizedBox(width: 8),
+                      // Icon(
+                      //   Icons.schedule_outlined,
+                      //   size: 14,
+                      //   color: widget.theme.color.subtext,
+                      // ),
+                      // const SizedBox(width: 4),
+                      // Text(
+                      //   widget.store.walkingTime,
+                      //   style: widget.theme.typo.body1.copyWith(
+                      //     color: widget.theme.color.subtext,
+                      //   ),
+                      // ),
+                      // const SizedBox(width: 8),
+                      // Text(
+                      //   '•',
+                      //   style: widget.theme.typo.body2.copyWith(
+                      //     color: widget.theme.color.subtext,
+                      //   ),
+                      // ),
+                      // const SizedBox(width: 8),
                       Text(
                         widget.store.address,
                         style: widget.theme.typo.body2.copyWith(
@@ -330,7 +330,7 @@ class _StoreCardState extends State<StoreCard> {
                             ),
                             const SizedBox(width: 4),
                             Text(
-                              '${totalStock}개',
+                              '$totalStock개',
                               style: widget.theme.typo.headline5.copyWith(
                                 color: widget.theme.color.primary,
                                 fontWeight: FontWeight.w700,
