@@ -620,7 +620,9 @@ class _ProfileViewState extends State<ProfileView> {
                           borderRadius: BorderRadius.circular(8),
                         ),
                       ),
-                      child: Text('저장', style: theme.typo.body1),
+                      child: Text('저장',
+                          style: theme.typo.body1
+                              .copyWith(color: theme.color.onPrimary)),
                     ),
                   ),
                 ],
