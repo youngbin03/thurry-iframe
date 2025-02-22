@@ -1,3 +1,4 @@
+import 'package:Thurry/features/customer/services/payment_service.dart';
 import 'package:Thurry/features/customer/services/reservation_service.dart';
 import 'package:Thurry/features/customer/services/store_service.dart';
 import 'package:Thurry/services/theme_service.dart';
@@ -306,6 +307,7 @@ class CartView extends StatelessWidget {
                                     Provider.of<ReservationService>(context,
                                         listen: false);
 
+<<<<<<< HEAD
                                 final paymentResult = await Navigator.push(
                                   context,
                                   MaterialPageRoute(
@@ -318,6 +320,22 @@ class CartView extends StatelessWidget {
                                 );
 
                                 if (paymentResult == true) {
+=======
+                                // ✅ async 함수에서 await 사용 가능
+                                // final paymentResult = await Navigator.push(
+                                //   context,
+                                //   MaterialPageRoute(
+                                //     builder: (context) => TossPaymentsScreen(
+                                //       amount: cartService.selectedTotalAmount,
+                                //       orderId: orderId,
+                                //       orderName: "장바구니 결제",
+                                //     ),
+                                //   ),
+                                // );
+
+                                if (true) {
+                                  // ✅ 결제 성공 후 예약 생성
+>>>>>>> develop-simple
                                   try {
                                     await reservationService.createReservations(
                                       items: cartService.selectedCartItemList,
@@ -332,9 +350,16 @@ class CartView extends StatelessWidget {
                                       theme: theme,
                                       isSuccess: true,
                                     );
+<<<<<<< HEAD
 
                                     Navigator.popUntil(
                                         context, (route) => route.isFirst);
+=======
+                                    // ✅ 예약 화면으로 이동
+                                    Navigator.pop(context);
+                                    Navigator.pop(context);
+
+>>>>>>> develop-simple
                                     Navigator.pushNamed(
                                         context, '/reservation');
                                   } catch (e) {
@@ -355,7 +380,7 @@ class CartView extends StatelessWidget {
                                 }
                               },
                         child: Text(
-                          '${NumberFormat('#,###').format(cartService.selectedTotalAmount)}원 결제하기',
+                          '예약하기',
                           style: theme.typo.headline3.copyWith(
                             color: theme.color.onPrimary,
                           ),

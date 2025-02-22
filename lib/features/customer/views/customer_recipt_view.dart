@@ -222,44 +222,44 @@ class _CustomerReciptViewState extends State<CustomerReciptView> {
                               ),
                               Row(
                                 children: [
-                                  _buildActionButton(
-                                    icon: Icons.phone,
-                                    label: '전화하기',
-                                    onTap: () async {
-                                      final Uri url =
-                                          Uri.parse('tel:0507-1425-0357');
-                                      if (await launcher.canLaunchUrl(url)) {
-                                        await launcher.launchUrl(url);
-                                      }
-                                    },
-                                    theme: theme,
-                                  ),
+                                  // _buildActionButton(
+                                  //   icon: Icons.phone,
+                                  //   label: '전화하기',
+                                  //   onTap: () async {
+                                  //     final Uri url =
+                                  //         Uri.parse('tel:0507-1425-0357');
+                                  //     if (await launcher.canLaunchUrl(url)) {
+                                  //       await launcher.launchUrl(url);
+                                  //     }
+                                  //   },
+                                  //   theme: theme,
+                                  // ),
                                   const SizedBox(width: 16),
-                                  _buildActionButton(
-                                    icon: Icons.map,
-                                    label: '지도보기',
-                                    onTap: () async {
-                                      final address = store?.address ?? '';
-                                      // iOS에서는 Apple Maps, 안드로이드에서는 Google Maps 사용
-                                      final Uri url = Platform.isIOS
-                                          ? Uri.parse(
-                                              'maps://?q=$address') // Apple Maps
-                                          : Uri.parse(
-                                              'https://www.google.com/maps/search/?api=1&query=${Uri.encodeComponent(address)}'); // Google Maps
+                                  // _buildActionButton(
+                                  //   icon: Icons.map,
+                                  //   label: '지도보기',
+                                  //   onTap: () async {
+                                  //     final address = store?.address ?? '';
+                                  //     // iOS에서는 Apple Maps, 안드로이드에서는 Google Maps 사용
+                                  //     final Uri url = Platform.isIOS
+                                  //         ? Uri.parse(
+                                  //             'maps://?q=$address') // Apple Maps
+                                  //         : Uri.parse(
+                                  //             'https://www.google.com/maps/search/?api=1&query=${Uri.encodeComponent(address)}'); // Google Maps
 
-                                      if (await launcher.canLaunchUrl(url)) {
-                                        await launcher.launchUrl(url);
-                                      } else {
-                                        // 지도 앱을 열 수 없는 경우 구글 맵 웹버전으로 폴백
-                                        final fallbackUrl = Uri.parse(
-                                            'https://www.google.com/maps/search/?api=1&query=${Uri.encodeComponent(address)}');
-                                        await launcher.launchUrl(fallbackUrl,
-                                            mode: launcher.LaunchMode
-                                                .externalApplication);
-                                      }
-                                    },
-                                    theme: theme,
-                                  ),
+                                  //     if (await launcher.canLaunchUrl(url)) {
+                                  //       await launcher.launchUrl(url);
+                                  //     } else {
+                                  //       // 지도 앱을 열 수 없는 경우 구글 맵 웹버전으로 폴백
+                                  //       final fallbackUrl = Uri.parse(
+                                  //           'https://www.google.com/maps/search/?api=1&query=${Uri.encodeComponent(address)}');
+                                  //       await launcher.launchUrl(fallbackUrl,
+                                  //           mode: launcher.LaunchMode
+                                  //               .externalApplication);
+                                  //     }
+                                  //   },
+                                  //   theme: theme,
+                                  // ),
                                 ],
                               ),
                             ],
@@ -267,65 +267,65 @@ class _CustomerReciptViewState extends State<CustomerReciptView> {
                           const SizedBox(height: 12),
 
                           // 지도 컨테이너
-                          LayoutBuilder(
-                            builder: (context, constraints) {
-                              return Container(
-                                width: double.infinity,
-                                height: constraints.maxWidth * 0.3, // 반응형 높이
-                                constraints: const BoxConstraints(
-                                  minHeight: 120, // 최소 높이
-                                ),
-                                child: Stack(
-                                  children: [
-                                    ClipRRect(
-                                      borderRadius: BorderRadius.circular(11),
-                                      child: InteractiveViewer(
-                                        transformationController:
-                                            _transformationController,
-                                        boundaryMargin: EdgeInsets.zero,
-                                        minScale: 1.0,
-                                        maxScale: 4.0,
-                                        constrained: true,
-                                        panEnabled: true,
-                                        scaleEnabled: true,
-                                        child: Image.asset(
-                                          'assets/images/mapImage.png',
-                                          fit: BoxFit.cover,
-                                          width: double.infinity,
-                                          height: double.infinity,
-                                        ),
-                                      ),
-                                    ),
-                                    Positioned(
-                                      right: 8,
-                                      bottom: 8,
-                                      child: Container(
-                                        decoration: BoxDecoration(
-                                          color: theme.color.surface
-                                              .withOpacity(0.8),
-                                          borderRadius:
-                                              BorderRadius.circular(8),
-                                        ),
-                                        child: IconButton(
-                                          icon: Icon(
-                                            Icons.zoom_in,
-                                            color: theme.color.primary,
-                                          ),
-                                          onPressed: () {
-                                            _transformationController.value =
-                                                Matrix4.identity()
-                                                  ..scale(2.0)
-                                                  ..translate(-100.0, -50.0);
-                                          },
-                                        ),
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              );
-                            },
-                          ),
-                          const SizedBox(height: 8),
+                          // LayoutBuilder(
+                          //   builder: (context, constraints) {
+                          //     return Container(
+                          //       width: double.infinity,
+                          //       height: constraints.maxWidth * 0.3, // 반응형 높이
+                          //       constraints: const BoxConstraints(
+                          //         minHeight: 120, // 최소 높이
+                          //       ),
+                          //       child: Stack(
+                          //         children: [
+                          //           ClipRRect(
+                          //             borderRadius: BorderRadius.circular(11),
+                          //             child: InteractiveViewer(
+                          //               transformationController:
+                          //                   _transformationController,
+                          //               boundaryMargin: EdgeInsets.zero,
+                          //               minScale: 1.0,
+                          //               maxScale: 4.0,
+                          //               constrained: true,
+                          //               panEnabled: true,
+                          //               scaleEnabled: true,
+                          //               child: Image.asset(
+                          //                 'assets/images/mapImage.png',
+                          //                 fit: BoxFit.cover,
+                          //                 width: double.infinity,
+                          //                 height: double.infinity,
+                          //               ),
+                          //             ),
+                          //           ),
+                          //           Positioned(
+                          //             right: 8,
+                          //             bottom: 8,
+                          //             child: Container(
+                          //               decoration: BoxDecoration(
+                          //                 color: theme.color.surface
+                          //                     .withOpacity(0.8),
+                          //                 borderRadius:
+                          //                     BorderRadius.circular(8),
+                          //               ),
+                          //               child: IconButton(
+                          //                 icon: Icon(
+                          //                   Icons.zoom_in,
+                          //                   color: theme.color.primary,
+                          //                 ),
+                          //                 onPressed: () {
+                          //                   _transformationController.value =
+                          //                       Matrix4.identity()
+                          //                         ..scale(2.0)
+                          //                         ..translate(-100.0, -50.0);
+                          //                 },
+                          //               ),
+                          //             ),
+                          //           ),
+                          //         ],
+                          //       ),
+                          //     );
+                          //   },
+                          // ),
+                          // const SizedBox(height: 8),
 
                           // 전화하기, 지도보기, 영업시간 Wrap
                           Column(
