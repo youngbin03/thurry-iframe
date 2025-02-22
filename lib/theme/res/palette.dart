@@ -13,6 +13,7 @@ abstract class Palette {
 
   /// Greyscale
   static Color white = const Color(0xFFFFFFFF);
+  static Color white2 = const Color(0xFFF2F2F7);
   static Color bluegrey = const Color(0xFF202632);
   static Color lightGrey1 = const Color(0xFFF5F5F5);
   static Color lightGrey2 = const Color(0xFFDBDCDC);

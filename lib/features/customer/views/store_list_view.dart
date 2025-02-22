@@ -287,8 +287,13 @@ class _StoreListViewState extends State<StoreListView> {
       ),
       body: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 8),
-        child: ListView.builder(
+        child: ListView.separated(
           itemCount: sortedStores.length,
+          separatorBuilder: (context, index) => Divider(
+            color: theme.color.secondary.withOpacity(0.3),
+            height: 1,
+            thickness: 1,
+          ),
           itemBuilder: (context, index) {
             final store = sortedStores[index];
 

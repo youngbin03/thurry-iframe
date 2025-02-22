@@ -1,4 +1,7 @@
+import 'dart:ffi';
+
 import 'package:Thurry/theme/foundation/app_theme.dart';
+import 'package:Thurry/theme/res/palette.dart';
 import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_database/firebase_database.dart';
@@ -8,6 +11,8 @@ import '../../../services/theme_service.dart';
 import '../../../widgets/bottom_button.dart';
 import '../../../theme/dark_theme.dart';
 import '../../../widgets/custom_toast.dart';
+import 'package:settings_ui/settings_ui.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 class ProfileView extends StatefulWidget {
   const ProfileView({super.key});
@@ -20,8 +25,11 @@ class _ProfileViewState extends State<ProfileView> {
   String? _userName;
   String? _userEmail;
   bool _isLoading = true;
-  String _appVersion = '버전 정보를 불러오는 중...';
+  String? _appVersion;
   bool _notificationsEnabled = true;
+  bool _privacyAgreed = true;
+  String? _userPhone;
+  String? _loginType;
 
   @override
   void initState() {
@@ -46,12 +54,16 @@ class _ProfileViewState extends State<ProfileView> {
         setState(() {
           _userName = data['name'] ?? '소비자';
           _userEmail = data['email'] ?? ' ';
+          _userPhone = data['phoneNumber'] ?? '';
+          _loginType = data['loginType'] ?? '';
           _isLoading = false;
         });
       } else {
         setState(() {
           _userName = '소비자';
           _userEmail = ' ';
+          _userPhone = '';
+          _loginType = '';
           _isLoading = false;
         });
       }
@@ -60,23 +72,18 @@ class _ProfileViewState extends State<ProfileView> {
       setState(() {
         _userName = '오류 발생';
         _userEmail = '오류 발생';
+        _userPhone = '';
+        _loginType = '';
         _isLoading = false;
       });
     }
   }
 
   Future<void> _fetchAppVersion() async {
-    try {
-      final packageInfo = await PackageInfo.fromPlatform();
-      setState(() {
-        _appVersion = '버전: ${packageInfo.version} ';
-      });
-    } catch (e) {
-      print("앱 버전 가져오기 실패: $e");
-      setState(() {
-        _appVersion = '버전 정보를 불러오지 못했습니다.';
-      });
-    }
+    final packageInfo = await PackageInfo.fromPlatform();
+    setState(() {
+      _appVersion = packageInfo.version;
+    });
   }
 
   Future<void> _logout(BuildContext context) async {
@@ -180,178 +187,391 @@ class _ProfileViewState extends State<ProfileView> {
     final theme = context.watch<ThemeService>().theme;
 
     return Scaffold(
+      backgroundColor: Palette.white2,
       appBar: AppBar(
         title: Text('프로필', style: theme.typo.headline1),
-        backgroundColor: theme.color.surface,
+        backgroundColor: Palette.white2,
         elevation: 0,
       ),
-      backgroundColor: theme.color.surface,
-      body: _isLoading
-          ? const Center(child: CircularProgressIndicator())
-          : SingleChildScrollView(
-              child: Column(
-                children: [
-                  // 프로필 섹션
-                  Container(
-                    color: theme.color.surface,
-                    padding: const EdgeInsets.symmetric(vertical: 20),
-                    child: Column(
-                      children: [
-                        CircleAvatar(
-                          radius: 40,
-                          backgroundColor: theme.color.primary.withOpacity(0.1),
-                          child: Icon(Icons.person,
-                              size: 40, color: theme.color.primary),
-                        ),
-                        const SizedBox(height: 12),
-                        Text(_userName ?? '사용자 이름',
-                            style: theme.typo.headline2),
-                        const SizedBox(height: 4),
-                        Text(_userEmail ?? 'user@email.com',
-                            style: theme.typo.body1
-                                .copyWith(color: theme.color.subtext)),
-                      ],
+      body: Column(
+        children: [
+          Expanded(
+            child: MediaQuery.removePadding(
+              context: context,
+              removeBottom: true,
+              child: SettingsList(
+                contentPadding: EdgeInsets.zero,
+                sections: [
+                  SettingsSection(
+                    margin: const EdgeInsetsDirectional.only(
+                      bottom: 24,
+                      top: 16,
                     ),
-                  ),
-                  const SizedBox(height: 16),
-
-                  // 설정 그룹들
-                  _buildSettingGroup(
-                    theme,
-                    [
-                      // _buildSettingTile(
-                      //   theme,
-                      //   '다크 모드',
-                      //   icon: Icons.dark_mode,
-                      //   trailing: Switch.adaptive(
-                      //     value: theme is DarkTheme,
-                      //     onChanged: (value) => context
-                      //         .read<ThemeService>()
-                      //         .switchTheme(isDarkMode: value),
-                      //     activeColor: theme.color.primary,
-                      //   ),
-                      // ),
-                      // _buildDivider(theme),
-                      _buildSettingTile(
-                        theme,
-                        '알림',
-                        icon: Icons.notifications,
-                        trailing: Switch.adaptive(
-                          value: _notificationsEnabled,
-                          onChanged: (value) =>
-                              setState(() => _notificationsEnabled = value),
-                          activeColor: theme.color.primary,
+                    tiles: [
+                      CustomSettingsTile(
+                        child: Container(
+                          margin: const EdgeInsets.symmetric(horizontal: 16),
+                          decoration: BoxDecoration(
+                            color: Colors.white,
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 24,
+                            vertical: 16,
+                          ),
+                          child: Row(
+                            children: [
+                              CircleAvatar(
+                                radius: 30,
+                                backgroundColor:
+                                    theme.color.primary.withOpacity(0.1),
+                                child: Icon(
+                                  Icons.person,
+                                  color: theme.color.primary,
+                                  size: 36,
+                                ),
+                              ),
+                              const SizedBox(width: 16),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      _userName ?? '사용자',
+                                      style: theme.typo.headline2,
+                                    ),
+                                    Text(
+                                      _userEmail ?? '',
+                                      style: theme.typo.body2.copyWith(
+                                        color: theme.color.subtext,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              IconButton(
+                                icon: Icon(Icons.edit,
+                                    color: theme.color.primary),
+                                onPressed: () => _showEditNameDialog(context),
+                              ),
+                            ],
+                          ),
                         ),
                       ),
                     ],
                   ),
-                  const SizedBox(height: 16),
-
-                  _buildSettingGroup(
-                    theme,
-                    [
-                      _buildSettingTile(
-                        theme,
-                        '공지사항',
-                        icon: Icons.announcement,
-                        showChevron: true,
-                        onTap: () => Navigator.pushNamed(context, '/notices'),
+                  SettingsSection(
+                    tiles: [
+                      SettingsTile(
+                        leading: Icon(Icons.phone, color: theme.color.primary),
+                        title: Text('전화번호'),
+                        trailing: Text(
+                          _formatPhoneNumber(_userPhone),
+                          style: theme.typo.body2,
+                        ),
                       ),
-                      _buildDivider(theme),
-                      _buildSettingTile(
-                        theme,
-                        _appVersion,
-                        icon: Icons.info,
-                        enabled: false,
+                      SettingsTile(
+                        leading: Icon(Icons.public, color: theme.color.primary),
+                        title: Text('연동된 소셜계정'),
+                        trailing: Text(
+                          _loginType ?? '',
+                          style: theme.typo.body2,
+                        ),
                       ),
                     ],
                   ),
-                  const SizedBox(height: 16),
-
-                  _buildSettingGroup(
-                    theme,
-                    [
-                      _buildSettingTile(
-                        theme,
-                        '로그아웃',
-                        icon: Icons.logout,
-                        textColor: theme.color.primary,
-                        onTap: () => _logout(context),
+                  SettingsSection(
+                    title: Text('앱 버전', style: theme.typo.body1),
+                    tiles: [
+                      SettingsTile(
+                        leading: Icon(Icons.info_outline,
+                            color: theme.color.primary),
+                        title: Text(_appVersion ?? '버전 정보를 불러오는 중...'),
                       ),
-                      _buildDivider(theme),
-                      _buildSettingTile(
-                        theme,
-                        '회원 탈퇴',
-                        icon: Icons.delete_forever,
-                        textColor: theme.color.primary,
-                        onTap: () => _showDeleteRequestDialog(context),
+                    ],
+                  ),
+                  SettingsSection(
+                    title: Text('일반', style: theme.typo.body1),
+                    tiles: [
+                      SettingsTile.switchTile(
+                        leading: Icon(Icons.notifications_outlined,
+                            color: theme.color.primary),
+                        title: const Text('알림'),
+                        initialValue: _notificationsEnabled,
+                        onToggle: (value) {
+                          setState(() => _notificationsEnabled = value);
+                        },
+                        activeSwitchColor: theme.color.primary,
+                      ),
+                      SettingsTile.switchTile(
+                        leading: Icon(Icons.security_outlined,
+                            color: theme.color.primary),
+                        title: const Text('개인정보수집 동의'),
+                        initialValue: _privacyAgreed,
+                        onToggle: (value) {
+                          setState(() => _privacyAgreed = value);
+                        },
+                        activeSwitchColor: theme.color.primary,
+                      ),
+                    ],
+                  ),
+                  SettingsSection(
+                    title: Text('기타', style: theme.typo.body1),
+                    tiles: [
+                      SettingsTile.navigation(
+                        leading: Icon(Icons.description_outlined,
+                            color: theme.color.primary),
+                        title: const Text('라이선스'),
+                        onPressed: (context) {
+                          Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (context) => LicensePage(
+                                applicationName: 'Thurry',
+                                applicationVersion: "v$_appVersion",
+                                applicationIcon: Image.asset(
+                                  'assets/images/ThurryLogo2.png',
+                                  height: 60,
+                                  fit: BoxFit.contain,
+                                ),
+                                applicationLegalese:
+                                    '© ${DateTime.now().year} Thurry',
+                              ),
+                            ),
+                          );
+                        },
+                      ),
+                      SettingsTile.navigation(
+                        leading: Icon(Icons.mail_outline,
+                            color: theme.color.primary),
+                        title: const Text('문의하기'),
+                        onPressed: (context) async {
+                          final Uri emailLaunchUri = Uri(
+                            scheme: 'mailto',
+                            path: 'thurry.official@gmail.com',
+                            queryParameters: {
+                              'subject': '[Thurry] 문의사항',
+                            },
+                          );
+                          if (await canLaunchUrl(emailLaunchUri)) {
+                            await launchUrl(emailLaunchUri);
+                          }
+                        },
+                      ),
+                      SettingsTile.navigation(
+                        leading: Icon(Icons.policy_outlined,
+                            color: theme.color.primary),
+                        title: const Text('약관 및 정책'),
+                        onPressed: (context) {
+                          showDialog(
+                            context: context,
+                            builder: (context) => AlertDialog(
+                              title: Text('이용약관', style: theme.typo.headline2),
+                              content: SingleChildScrollView(
+                                child: Text(
+                                  '''
+        1. 서비스 이용약관
+        본 앱은 음식점의 정보를 제공하는 서비스입니다.
+        
+        2. 개인정보 처리방침
+        - 수집하는 개인정보 항목: 이메일 주소, 프로필 정보
+        - 수집 목적: 서비스 제공 및 고객 지원
+        - 보유 기간: 회원 탈퇴 시까지
+        
+        3. 면책조항
+        본 앱에서 제공하는 정보는 참고용으로만 제공되며, 실제 매장 정보와 차이가 있을 수 있습니다.
+        
+        4. 서비스 변경 및 중단
+        운영상, 기술상의 필요에 따라 서비스를 변경하거나 중단할 수 있습니다.
+                                  ''',
+                                  style: theme.typo.body1,
+                                ),
+                              ),
+                              actions: [
+                                TextButton(
+                                  onPressed: () => Navigator.pop(context),
+                                  child: Text('확인', style: theme.typo.body1),
+                                ),
+                              ],
+                            ),
+                          );
+                        },
+                      ),
+                    ],
+                  ),
+                  SettingsSection(
+                    title: Text('계정', style: theme.typo.body1),
+                    tiles: [
+                      SettingsTile.navigation(
+                        leading: Icon(Icons.logout, color: theme.color.primary),
+                        title: Text('로그아웃'),
+                        onPressed: (context) => _logout(context),
+                      ),
+                      SettingsTile.navigation(
+                        leading: Icon(Icons.delete_outline,
+                            color: theme.color.primary),
+                        title: Text('회원 탈퇴'),
+                        onPressed: (context) =>
+                            _showDeleteRequestDialog(context),
                       ),
                     ],
                   ),
                 ],
               ),
             ),
-    );
-  }
-
-  Widget _buildSettingGroup(AppTheme theme, List<Widget> children) {
-    return Container(
-      margin: const EdgeInsets.symmetric(horizontal: 16),
-      decoration: BoxDecoration(
-        color: theme.color.background.withOpacity(0.3),
-        borderRadius: BorderRadius.circular(10),
-      ),
-      child: Column(children: children),
-    );
-  }
-
-  Widget _buildDivider(AppTheme theme) {
-    return Padding(
-      padding: const EdgeInsets.only(left: 54),
-      child: Divider(
-        height: 1,
-        thickness: 0.5,
-        color: theme.color.subtext.withOpacity(0.2),
-      ),
-    );
-  }
-
-  Widget _buildSettingTile(
-    AppTheme theme,
-    String title, {
-    IconData? icon,
-    Widget? trailing,
-    VoidCallback? onTap,
-    Color? textColor,
-    bool enabled = true,
-    bool showChevron = false,
-  }) {
-    return Material(
-      color: Colors.transparent,
-      child: ListTile(
-        contentPadding: const EdgeInsets.symmetric(horizontal: 16),
-        leading: icon != null
-            ? Icon(
-                icon,
-                color: enabled
-                    ? (textColor ?? theme.color.primary)
-                    : theme.color.subtext,
-              )
-            : null,
-        title: Text(
-          title,
-          style: theme.typo.body1.copyWith(
-            color:
-                textColor ?? (enabled ? theme.color.text : theme.color.subtext),
           ),
-        ),
-        trailing: trailing ??
-            (showChevron
-                ? Icon(Icons.chevron_right,
-                    color: theme.color.subtext.withOpacity(0.3))
-                : null),
-        onTap: enabled ? onTap : null,
+        ],
       ),
     );
+  }
+
+  Future<void> _showEditNameDialog(BuildContext context) async {
+    final theme = context.read<ThemeService>().theme;
+    final TextEditingController controller =
+        TextEditingController(text: _userName);
+    final formKey = GlobalKey<FormState>();
+
+    final newName = await showDialog<String>(
+      context: context,
+      builder: (BuildContext context) {
+        return AlertDialog(
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(16),
+          ),
+          contentPadding: const EdgeInsets.fromLTRB(24, 20, 24, 12),
+          title: Row(
+            children: [
+              Icon(
+                Icons.edit_outlined,
+                color: theme.color.primary,
+                size: 28,
+              ),
+              const SizedBox(width: 12),
+              Text(
+                '이름 변경',
+                style: theme.typo.headline2,
+                textAlign: TextAlign.center,
+              ),
+            ],
+          ),
+          content: Form(
+            key: formKey,
+            child: TextFormField(
+              controller: controller,
+              decoration: InputDecoration(
+                hintText: '새로운 이름을 입력하세요',
+                hintStyle: theme.typo.body2.copyWith(color: theme.color.hint),
+                filled: true,
+                fillColor: theme.color.background,
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(12),
+                  borderSide: BorderSide.none,
+                ),
+                contentPadding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 14,
+                ),
+                errorStyle: TextStyle(color: theme.color.tertiary),
+              ),
+              style: theme.typo.body1,
+              textAlign: TextAlign.center,
+              autofocus: true,
+              validator: (value) {
+                if (value == null || value.trim().isEmpty) {
+                  return '이름을 입력해주세요';
+                }
+                if (value.length > 20) {
+                  return '이름은 20자 이내로 입력해주세요';
+                }
+                return null;
+              },
+            ),
+          ),
+          actions: [
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: TextButton(
+                      onPressed: () => Navigator.pop(context),
+                      style: TextButton.styleFrom(
+                        foregroundColor: theme.color.subtext,
+                        padding: const EdgeInsets.symmetric(vertical: 12),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                      ),
+                      child: Text('취소', style: theme.typo.body1),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: TextButton(
+                      onPressed: () {
+                        if (formKey.currentState?.validate() ?? false) {
+                          Navigator.pop(context, controller.text.trim());
+                        }
+                      },
+                      style: TextButton.styleFrom(
+                        foregroundColor: theme.color.onPrimary,
+                        backgroundColor: theme.color.primary,
+                        padding: const EdgeInsets.symmetric(vertical: 12),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                      ),
+                      child: Text('저장', style: theme.typo.body1),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        );
+      },
+    );
+
+    if (newName != null && newName.isNotEmpty) {
+      try {
+        final currentUser = FirebaseAuth.instance.currentUser;
+        if (currentUser != null) {
+          final database = FirebaseDatabase.instance;
+          await database.ref("users/${currentUser.uid}").update({
+            'name': newName,
+            'updatedAt': DateTime.now().toIso8601String(),
+          });
+          setState(() => _userName = newName);
+
+          // 성공 토스트 메시지
+          if (mounted) {
+            showCustomToast(
+              context: context,
+              message: '이름이 성공적으로 변경되었습니다.',
+              theme: theme,
+              isSuccess: true,
+            );
+          }
+        }
+      } catch (e) {
+        print('이름 업데이트 실패: $e');
+        // 실패 토스트 메시지
+        if (mounted) {
+          showCustomToast(
+            context: context,
+            message: '이름 변경에 실패했습니다. 다시 시도해주세요.',
+            theme: theme,
+            isSuccess: false,
+          );
+        }
+      }
+    }
+  }
+
+  String _formatPhoneNumber(String? phone) {
+    if (phone == null || phone.isEmpty) return '';
+    if (phone.length != 11) return phone;
+
+    return '${phone.substring(0, 3)}-${phone.substring(3, 7)}-${phone.substring(7)}';
   }
 }
