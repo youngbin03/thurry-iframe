@@ -35,7 +35,7 @@ class _ManagerSettingViewState extends State<ManagerSettingView> {
   @override
   void initState() {
     super.initState();
-    print('ManagerSettingView storeId: ${widget.storeId}');
+    //print('ManagerSettingView storeId: ${widget.storeId}');
     _fetchManagerData();
     _fetchAppVersion();
     _fetchStoreData();
@@ -192,7 +192,7 @@ class _ManagerSettingViewState extends State<ManagerSettingView> {
   @override
   Widget build(BuildContext context) {
     final theme = context.watch<ThemeService>().theme;
-    print('Building ManagerSettingView with storeId: ${widget.storeId}');
+    //print('Building ManagerSettingView with storeId: ${widget.storeId}');
 
     return Scaffold(
       appBar: AppBar(

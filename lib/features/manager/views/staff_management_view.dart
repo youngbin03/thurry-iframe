@@ -174,32 +174,32 @@ class StaffManagementView extends StatelessWidget {
 
   Stream<List<Map<String, dynamic>>> _getStaffStream(String storeId) {
     final database = FirebaseDatabase.instance;
-    print('Fetching staff data for storeId: $storeId');
+    //print('Fetching staff data for storeId: $storeId');
 
     return database
         .ref('stores/$storeId/staffs')
         .onValue
         .asyncMap((event) async {
-      print('Raw snapshot value: ${event.snapshot.value}');
+      //print('Raw snapshot value: ${event.snapshot.value}');
 
       if (event.snapshot.value == null) {
-        print('No staff data found');
+        //print('No staff data found');
         return [];
       }
 
       // staffs가 배열 형태로 저장되어 있으므로 List로 변환
       final staffIds = List<String>.from(event.snapshot.value as List);
-      print('Staff IDs: $staffIds');
+      //print('Staff IDs: $staffIds');
 
       final staffList = <Map<String, dynamic>>[];
 
       for (final staffId in staffIds) {
-        print('Fetching user data for staffId: $staffId');
+        //print('Fetching user data for staffId: $staffId');
         final userSnapshot = await database.ref('users/$staffId').get();
 
         if (userSnapshot.exists) {
           final userData = userSnapshot.value as Map<dynamic, dynamic>;
-          print('Found user data: $userData');
+          //print('Found user data: $userData');
 
           staffList.add({
             'uid': staffId,
@@ -209,7 +209,7 @@ class StaffManagementView extends StatelessWidget {
         }
       }
 
-      print('Final staff list: $staffList');
+      //print('Final staff list: $staffList');
       return staffList;
     });
   }

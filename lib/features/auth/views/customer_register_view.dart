@@ -99,9 +99,9 @@ class _CustomerRegisterViewState extends State<CustomerRegisterView>
     if (!mounted) return;
 
     final bottomInset = MediaQuery.of(context).viewInsets.bottom;
-    print('Keyboard height: $bottomInset');
-    print('Scroll position: ${_scrollController.position.pixels}');
-    print('Max scroll extent: ${_scrollController.position.maxScrollExtent}');
+    //print('Keyboard height: $bottomInset');
+    //print('Scroll position: ${_scrollController.position.pixels}');
+    //print('Max scroll extent: ${_scrollController.position.maxScrollExtent}');
 
     if (bottomInset != _lastKeyboardHeight) {
       _lastKeyboardHeight = bottomInset;

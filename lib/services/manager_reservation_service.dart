@@ -18,7 +18,7 @@ class ManagerReservationService extends ChangeNotifier {
 
   /// 매장의 모든 예약 조회
   Stream<List<Reservation>> getStoreReservations(String storeId) {
-    print('조회하려는 매장 ID: $storeId'); // 디버깅용
+    //print('조회하려는 매장 ID: $storeId'); // 디버깅용
 
     return _database
         .child('reservations')
@@ -56,7 +56,7 @@ class ManagerReservationService extends ChangeNotifier {
               'userId': value['userId'],
             };
 
-            print('변환된 예약 데이터: $reservationMap'); // 디버깅용
+            //print('변환된 예약 데이터: $reservationMap'); // 디버깅용
             final reservation = Reservation.fromJson(reservationMap);
             reservations.add(reservation);
           } catch (e) {

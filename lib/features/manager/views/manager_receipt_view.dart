@@ -48,7 +48,7 @@ class _ManagerReceiptViewState extends State<ManagerReceiptView>
       print('DEBUG: 현재 사용자 ID를 찾을 수 없음');
       return;
     }
-    print('DEBUG: 현재 사용자 ID: $userId');
+    //print('DEBUG: 현재 사용자 ID: $userId');
 
     try {
       final storesRef = FirebaseDatabase.instance.ref().child('stores');
@@ -66,11 +66,11 @@ class _ManagerReceiptViewState extends State<ManagerReceiptView>
       stores.forEach((key, value) {
         if (value is Map && value['staffs'] is List) {
           final staffs = List<String>.from(value['staffs']);
-          print('DEBUG: 매장 ${value['name']} staffs 확인: $staffs');
+          //print('DEBUG: 매장 ${value['name']} staffs 확인: $staffs');
 
           if (staffs.contains(userId)) {
             foundStoreId = value['id'] as String;
-            print('DEBUG: 매장 발견! ID: $foundStoreId');
+            //print('DEBUG: 매장 발견! ID: $foundStoreId');
             return;
           }
         }
@@ -78,10 +78,10 @@ class _ManagerReceiptViewState extends State<ManagerReceiptView>
 
       if (foundStoreId != null) {
         _currentStoreId = foundStoreId;
-        print('DEBUG: 현재 매장 ID 설정됨: $_currentStoreId');
+        //print('DEBUG: 현재 매장 ID 설정됨: $_currentStoreId');
         _setupReservationListener();
       } else {
-        print('DEBUG: 사용자가 속한 매장을 찾을 수 없음');
+        //print('DEBUG: 사용자가 속한 매장을 찾을 수 없음');
       }
     } catch (e) {
       print('DEBUG: 매장 조회 중 에러 발생: $e');
@@ -98,7 +98,7 @@ class _ManagerReceiptViewState extends State<ManagerReceiptView>
     try {
       final reservationsRef =
           FirebaseDatabase.instance.ref().child('reservations');
-      print('DEBUG: 예약 리스너 설정 시작: $_currentStoreId');
+      //print('DEBUG: 예약 리스너 설정 시작: $_currentStoreId');
 
       _reservationSubscription = reservationsRef
           .orderByChild('storeId')
@@ -145,7 +145,7 @@ class _ManagerReceiptViewState extends State<ManagerReceiptView>
 
   @override
   void dispose() {
-    print('DEBUG: 리스너 해제');
+    //print('DEBUG: 리스너 해제');
     _reservationSubscription?.cancel();
     _tabController.dispose();
     super.dispose();

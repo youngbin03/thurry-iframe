@@ -14,7 +14,7 @@ class FirebaseMessagingService {
   FirebaseMessagingService();
 
   static Future<void> initialize() async {
-    print('[FCM] 초기화 시작');
+    //print('[FCM] 초기화 시작');
 
     // FCM 권한 요청
     final settings = await FirebaseMessaging.instance.requestPermission(
@@ -22,23 +22,23 @@ class FirebaseMessagingService {
       badge: true,
       sound: true,
     );
-    print('[FCM] 권한 상태: ${settings.authorizationStatus}');
+    //print('[FCM] 권한 상태: ${settings.authorizationStatus}');
 
     // FCM 토큰 가져오기
     final token = await FirebaseMessaging.instance.getToken();
-    print('[FCM] 현재 토큰: $token');
+    //print('[FCM] 현재 토큰: $token');
 
     // 토큰 갱신 리스너
     FirebaseMessaging.instance.onTokenRefresh.listen((newToken) {
-      print('[FCM] 토큰 갱신: $newToken');
+      //print('[FCM] 토큰 갱신: $newToken');
     });
 
     // 포그라운드 메시지 핸들러
     FirebaseMessaging.onMessage.listen((RemoteMessage message) {
-      print('[FCM] 포그라운드 메시지 수신:');
-      print('  제목: ${message.notification?.title}');
-      print('  내용: ${message.notification?.body}');
-      print('  데이터: ${message.data}');
+      //print('[FCM] 포그라운드 메시지 수신:');
+      //print('  제목: ${message.notification?.title}');
+      //print('  내용: ${message.notification?.body}');
+      //print('  데이터: ${message.data}');
     });
 
     // 백그라운드 메시지 핸들러
@@ -47,7 +47,7 @@ class FirebaseMessagingService {
     // 알림 클릭 핸들링
     FirebaseMessaging.onMessageOpenedApp.listen(_handleMessageOpenedApp);
 
-    print('[FCM] 초기화 완료');
+    //print('[FCM] 초기화 완료');
   }
 
   Future<void> _initializeLocalNotifications() async {
@@ -156,10 +156,10 @@ class FirebaseMessagingService {
             .collection('users')
             .doc(userId)
             .update({'fcmToken': token});
-        print('FCM 토큰 저장됨: $token');
+        //print('FCM 토큰 저장됨: $token');
       }
     } catch (e) {
-      print('FCM 토큰 저장 실패: $e');
+      //print('FCM 토큰 저장 실패: $e');
     }
   }
 }
@@ -169,5 +169,5 @@ class FirebaseMessagingService {
 Future<void> _firebaseMessagingBackgroundHandler(RemoteMessage message) async {
   // 백그라운드 메시지 처리
   await Firebase.initializeApp();
-  print('백그라운드 메시지 수신: ${message.messageId}');
+  //print('백그라운드 메시지 수신: ${message.messageId}');
 }

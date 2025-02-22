@@ -32,15 +32,15 @@ class _StoreListViewState extends State<StoreListView> {
 
   Future<void> _initializeAllStores() async {
     try {
-      print('DEBUG: 매장 정보 로드 시작');
+      //print('DEBUG: 매장 정보 로드 시작');
       final storeService = context.read<StoreService>();
 
       setState(() => _isLoading = true);
 
       // 1. 기본 매장 정보 로드
-      print('DEBUG: 기본 매장 정보 로드 중');
+      //print('DEBUG: 기본 매장 정보 로드 중');
       await storeService.loadStores();
-      print('DEBUG: 전체 매장 수: ${storeService.stores.length}');
+      //print('DEBUG: 전체 매장 수: ${storeService.stores.length}');
 
       // 2. 각 매장의 재고 정보만 먼저 확인
       final storesWithStock = <Store>[];
@@ -55,7 +55,7 @@ class _StoreListViewState extends State<StoreListView> {
         }
       }
 
-      print('DEBUG: 재고 있는 매장 수: ${storesWithStock.length}');
+      //print('DEBUG: 재고 있는 매장 수: ${storesWithStock.length}');
 
       // 3. 재고 있는 매장 먼저 상세 정보 로드
       await Future.wait(
@@ -64,9 +64,9 @@ class _StoreListViewState extends State<StoreListView> {
       // 4. 나머지 매장 백그라운드로 로드
       Future.wait(storesWithoutStock.map((store) => _loadStoreDetails(store)));
 
-      print('DEBUG: 매장 정보 로드 완료');
+      //print('DEBUG: 매장 정보 로드 완료');
     } catch (e) {
-      print('DEBUG: 매장 정보 로드 에러: $e');
+      //print('DEBUG: 매장 정보 로드 에러: $e');
     } finally {
       if (mounted) {
         setState(() => _isLoading = false);
@@ -76,7 +76,7 @@ class _StoreListViewState extends State<StoreListView> {
 
   Future<void> _loadStoreDetails(Store store) async {
     if (!_loadedStores.contains(store.id)) {
-      print('DEBUG: 매장 상세 정보 로드 중: ${store.name}');
+      //print('DEBUG: 매장 상세 정보 로드 중: ${store.name}');
       final storeService = context.read<StoreService>();
       _loadedStores.add(store.id);
       await storeService.loadStoreDailyStock(store.id);

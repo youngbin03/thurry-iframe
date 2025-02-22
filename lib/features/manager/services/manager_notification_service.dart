@@ -15,7 +15,7 @@ class ManagerNotificationService {
       FlutterLocalNotificationsPlugin();
 
   static Future<void> initialize() async {
-    print('[로컬알림] 초기화 시작');
+    //print('[로컬알림] 초기화 시작');
     try {
       // FCM 권한 요청
       final settings = await FirebaseMessaging.instance.requestPermission(
@@ -23,7 +23,7 @@ class ManagerNotificationService {
         badge: true,
         sound: true,
       );
-      print('[로컬알림] FCM 권한 상태: ${settings.authorizationStatus}');
+      //print('[로컬알림] FCM 권한 상태: ${settings.authorizationStatus}');
 
       // 로컬 알림 초기화
       const androidInit = AndroidInitializationSettings('@mipmap/ic_launcher');
@@ -36,21 +36,21 @@ class ManagerNotificationService {
           InitializationSettings(android: androidInit, iOS: iosInit);
 
       final initialized = await _localNotifications.initialize(initSettings);
-      print('[로컬알림] 초기화 완료: $initialized');
+      //print('[로컬알림] 초기화 완료: $initialized');
     } catch (e) {
       print('[로컬알림] 초기화 중 오류: $e');
     }
   }
 
   static void startListening() {
-    print('[로컬알림] 리스너 시작');
+    //print('[로컬알림] 리스너 시작');
 
     _reservationSubscription = _reservationsRef
         .orderByChild('createdAt')
         .onChildAdded
         .listen((event) async {
       try {
-        print('[로컬알림] 새 예약 이벤트 감지');
+        //print('[로컬알림] 새 예약 이벤트 감지');
 
         if (event.snapshot.value == null) {
           print('[로컬알림] 예약 데이터 없음');
@@ -62,7 +62,7 @@ class ManagerNotificationService {
         final data = Map<String, dynamic>.from(rawData);
         final storeId = data['storeId'] as String;
 
-        print('[로컬알림] 예약 데이터 파싱 완료: ${data.toString()}');
+        //print('[로컬알림] 예약 데이터 파싱 완료: ${data.toString()}');
 
         // 가게 정보 조회
         print('[로컬알림] 가게 정보 조회 시작: $storeId');
@@ -77,7 +77,7 @@ class ManagerNotificationService {
         final storeData = Map<String, dynamic>.from(rawStoreData);
         final staffs = List<String>.from(storeData['staffs'] ?? []);
 
-        print('[로컬알림] 스태프 목록: $staffs');
+        //print('[로컬알림] 스태프 목록: $staffs');
 
         // 메뉴 정보 처리
         final rawItems = data['items'] as List<Object?>;
@@ -94,18 +94,18 @@ class ManagerNotificationService {
         final formattedTime =
             '${pickupTime.hour.toString().padLeft(2, '0')}:${pickupTime.minute.toString().padLeft(2, '0')}';
 
-        print('[로컬알림] 픽업 시간: $formattedTime');
+        //print('[로컬알림] 픽업 시간: $formattedTime');
 
         // 로컬 알림 전송
         for (String staffId in staffs) {
-          print('[로컬알림] 알림 전송 시도 - 스태프: $staffId');
+          //print('[로컬알림] 알림 전송 시도 - 스태프: $staffId');
 
           try {
             await NotificationService.showLocalNotification(
               title: '새로운 예약이 들어왔습니다',
               body: '메뉴: $menuInfo\n픽업 예정: $formattedTime',
             );
-            print('[로컬알림] 알림 전송 성공 - 스태프: $staffId');
+            //print('[로컬알림] 알림 전송 성공 - 스태프: $staffId');
           } catch (e) {
             print('[로컬알림] 알림 전송 실패 - 스태프: $staffId, 에러: $e');
           }

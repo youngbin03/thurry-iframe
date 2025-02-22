@@ -36,7 +36,7 @@ class FirebaseAuthService extends ChangeNotifier {
             .set(true);
       });
     } catch (e) {
-      print('FCM 토큰 업데이트 실패: $e');
+      //print('FCM 토큰 업데이트 실패: $e');
     }
   }
 
@@ -52,7 +52,7 @@ class FirebaseAuthService extends ChangeNotifier {
       // 현재 토큰만 삭제
       await _database.ref('users/${user.uid}/fcmTokens').child(token).remove();
     } catch (e) {
-      print('FCM 토큰 삭제 실패: $e');
+      //print('FCM 토큰 삭제 실패: $e');
     }
   }
 
@@ -74,7 +74,7 @@ class FirebaseAuthService extends ChangeNotifier {
 
       return userCredential.user;
     } catch (e) {
-      print('Apple Sign-In Error: $e');
+      //print('Apple Sign-In Error: $e');
       return null;
     }
   }
@@ -88,7 +88,7 @@ class FirebaseAuthService extends ChangeNotifier {
         try {
           token = await kakao_sdk.UserApi.instance.loginWithKakaoTalk();
         } catch (error) {
-          print('카카오톡 로그인 실패: $error');
+          //print('카카오톡 로그인 실패: $error');
           // 카카오톡 로그인 실패 시 카카오계정으로 로그인 시도
           token = await kakao_sdk.UserApi.instance.loginWithKakaoAccount();
         }
@@ -114,13 +114,13 @@ class FirebaseAuthService extends ChangeNotifier {
         await userCredential.user?.reload();
         await updateFcmToken(); // FCM 토큰 등록
 
-        print('카카오 로그인 성공');
+        //print('카카오 로그인 성공');
         return true;
       }
 
       return false;
     } catch (e) {
-      print('카카오 로그인 또는 Firebase 인증 실패: $e');
+      //print('카카오 로그인 또는 Firebase 인증 실패: $e');
       return false;
     }
   }
@@ -131,9 +131,9 @@ class FirebaseAuthService extends ChangeNotifier {
     try {
       await removeFcmToken(); // FCM 토큰 삭제
       await api.logout();
-      print('카카오 로그아웃 성공');
+      //print('카카오 로그아웃 성공');
     } catch (error) {
-      print('카카오 로그아웃 실패 $error');
+      //print('카카오 로그아웃 실패 $error');
     }
   }
 
@@ -145,7 +145,7 @@ class FirebaseAuthService extends ChangeNotifier {
         await user.updateDisplayName(displayName);
       }
     } catch (e) {
-      print('사용자 정보 업데이트 실패: $e');
+      //print('사용자 정보 업데이트 실패: $e');
       throw e;
     }
   }

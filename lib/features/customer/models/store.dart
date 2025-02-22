@@ -92,7 +92,7 @@ class Store {
     List<String> staffs = const [];
     try {
       if (json['staffs'] != null) {
-        print('staffs 원본 데이터: ${json['staffs']}');
+        //print('staffs 원본 데이터: ${json['staffs']}');
         if (json['staffs'] is Map) {
           final Map<dynamic, dynamic> staffsMap = json['staffs'];
           staffs = staffsMap.values.map((e) => e.toString()).toList();

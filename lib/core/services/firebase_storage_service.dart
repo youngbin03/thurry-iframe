@@ -17,7 +17,7 @@ class FirebaseStorageService {
         throw Exception('파일이 비어있습니다');
       }
 
-      print('파일 업로드 시작: $path');
+      //print('파일 업로드 시작: $path');
       final ref = _storage.ref().child(path);
 
       final metadata = SettableMetadata(
@@ -34,11 +34,11 @@ class FirebaseStorageService {
 
       final snapshot = await uploadTask.whenComplete(() => print('업로드 완료'));
       final downloadUrl = await snapshot.ref.getDownloadURL();
-      print('다운로드 URL: $downloadUrl');
+      //print('다운로드 URL: $downloadUrl');
 
       return downloadUrl;
     } catch (e) {
-      print('이미지 업로드 실패: $e');
+      //print('이미지 업로드 실패: $e');
       throw Exception('이미지 업로드에 실패했습니다: $e');
     }
   }

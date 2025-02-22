@@ -50,10 +50,10 @@ class StoreService with ChangeNotifier {
   // ─────────────────────────────────────────
   Future<void> loadStores() async {
     try {
-      print('loadStores 시작');
+      //print('loadStores 시작');
       final snapshot = await _database.ref('stores').get();
       if (!snapshot.exists) {
-        print('스토어 데이터 없음');
+        //print('스토어 데이터 없음');
         return;
       }
 
@@ -61,17 +61,17 @@ class StoreService with ChangeNotifier {
       _stores = data.entries
           .map((e) {
             // 우선 key, value를 찍어봅시다.
-            print('entry.key = ${e.key}, entry.value = ${e.value}');
+            //print('entry.key = ${e.key}, entry.value = ${e.value}');
 
             // 1) null 체크
             if (e.value == null) {
-              print('entry.value가 null이어서 스킵합니다. (key: ${e.key})');
+              //print('entry.value가 null이어서 스킵합니다. (key: ${e.key})');
               return null;
             }
 
             // 2) Map 형태인지 체크 (아닐 경우 스킵)
             if (e.value is! Map) {
-              print('entry.value가 Map이 아닙니다: ${e.value}');
+              //print('entry.value가 Map이 아닙니다: ${e.value}');
               return null;
             }
 
@@ -87,7 +87,7 @@ class StoreService with ChangeNotifier {
           .whereType<Store>()
           .toList();
 
-      print('파싱 완료된 스토어 수: ${_stores.length}');
+      //print('파싱 완료된 스토어 수: ${_stores.length}');
 
       if (_stores.isEmpty) {
         notifyListeners();
@@ -98,7 +98,7 @@ class StoreService with ChangeNotifier {
       final position = await _getCurrentPosition();
       final userLat = position.latitude;
       final userLng = position.longitude;
-      print('사용자 현재 좌표: $userLat, $userLng');
+      //print('사용자 현재 좌표: $userLat, $userLng');
 
       // (2) 각 매장에 대해 주소 -> lat,lng (Geocoding),
       //     그 후 하버사인 거리 계산 & walkingTime 계산
@@ -115,7 +115,7 @@ class StoreService with ChangeNotifier {
             final lng = geo['lng'] ?? 0.0;
             store = store.copyWith(latitude: lat, longitude: lng);
           } catch (e) {
-            print('Geocoding 실패: $e');
+            //print('Geocoding 실패: $e');
           }
         }
 
@@ -133,7 +133,7 @@ class StoreService with ChangeNotifier {
             final walkingTime = _calculateWalkingTime(distanceInMeters);
             store = store.copyWith(walkingTime: walkingTime);
           } catch (e) {
-            print('하버사인 거리 계산 실패: $e');
+            //print('하버사인 거리 계산 실패: $e');
             store = store.copyWith(walkingTime: '정보없음');
           }
         }
@@ -144,7 +144,7 @@ class StoreService with ChangeNotifier {
 
       notifyListeners();
     } catch (e) {
-      print('스토어 목록 로딩 실패: $e');
+      //print('스토어 목록 로딩 실패: $e');
       _stores = [];
       notifyListeners();
     }
@@ -305,7 +305,7 @@ class StoreService with ChangeNotifier {
       }
       return null;
     } catch (e) {
-      print('스토어 정보 조회 실패: $e');
+      //print('스토어 정보 조회 실패: $e');
       return null;
     }
   }
@@ -319,18 +319,18 @@ class StoreService with ChangeNotifier {
       }
       return null;
     } catch (e) {
-      print('스토어 ID 조회 실패: $e');
+      //print('스토어 ID 조회 실패: $e');
       return null;
     }
   }
 
   Future<void> initializeDailyStock(String storeId) async {
     try {
-      print('일일 재고 초기화 시작: $storeId');
+      //print('일일 재고 초기화 시작: $storeId');
 
       // 날짜 형식을 yyyyMMdd로 변경
       final today = DateTime.now().toString().split(' ')[0].replaceAll('-', '');
-      print('조회 날짜: $today');
+      //print('조회 날짜: $today');
 
       final snapshot = await _database
           .ref('dailyDiscounts')
@@ -338,7 +338,7 @@ class StoreService with ChangeNotifier {
           .child(today)
           .get();
 
-      print('Firebase 응답: ${snapshot.value}');
+      //print('Firebase 응답: ${snapshot.value}');
 
       if (snapshot.exists) {
         final data = snapshot.value as Map<dynamic, dynamic>;
@@ -349,22 +349,22 @@ class StoreService with ChangeNotifier {
             final menuName = productData['menuName']?.toString() ?? '';
             final quantity = productData['quantity'] ?? 0;
             _dailyStockMap[menuName] = quantity;
-            print('상품 재고 설정: $menuName -> $quantity');
+            //print('상품 재고 설정: $menuName -> $quantity');
           }
         });
 
-        print('최종 재고 맵: $_dailyStockMap');
+        //print('최종 재고 맵: $_dailyStockMap');
         notifyListeners();
       } else {
-        print('재고 데이터 없음');
+        //print('재고 데이터 없음');
       }
 
       // 캐시 초기화
       _availableProductsCache.remove(storeId);
       notifyListeners();
     } catch (e, stackTrace) {
-      print('일일 재고 초기화 실패: $e');
-      print('스택 트레이스: $stackTrace');
+      //print('일일 재고 초기화 실패: $e');
+      //print('스택 트레이스: $stackTrace');
     }
   }
 

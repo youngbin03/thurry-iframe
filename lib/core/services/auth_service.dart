@@ -56,23 +56,23 @@ class AuthService {
     try {
       if (Firebase.apps.isEmpty) {
         await Firebase.initializeApp();
-        print('디버깅: Firebase 초기화 성공');
+        //print('디버깅: Firebase 초기화 성공');
       } else {
-        print('디버깅: Firebase 이미 초기화되어 있음');
+        //print('디버깅: Firebase 이미 초기화되어 있음');
       }
     } catch (e) {
-      print('디버깅: Firebase 초기화 오류 - $e');
+      //print('디버깅: Firebase 초기화 오류 - $e');
     }
   }
 
   Future<void> checkCurrentUser() async {
     final user = _auth.currentUser;
     if (user != null) {
-      print('디버깅: 현재 로그인된 사용자 - ID: ${user.uid}');
-      print('디버깅: 사용자 이메일: ${user.email}');
-      print('디버깅: 인증 제공자: ${user.providerData.map((e) => e.providerId)}');
+      //print('디버깅: 현재 로그인된 사용자 - ID: ${user.uid}');
+      //print('디버깅: 사용자 이메일: ${user.email}');
+      //print('디버깅: 인증 제공자: ${user.providerData.map((e) => e.providerId)}');
     } else {
-      print('디버깅: 로그인된 사용자 없음');
+      //print('디버깅: 로그인된 사용자 없음');
     }
   }
 }

@@ -55,7 +55,7 @@ void main() async {
     // 4. FCM 토큰 가져오기 및 저장
     String? fcmToken = await FirebaseMessaging.instance.getToken();
     if (fcmToken != null) {
-      print('FCM 토큰: $fcmToken');
+      //print('FCM 토큰: $fcmToken');
       if (FirebaseAuth.instance.currentUser != null) {
         await FirebaseDatabase.instance
             .ref()
@@ -115,20 +115,20 @@ void main() async {
 
     // 8. 백그라운드 상태에서 푸시 알림 클릭 시
     FirebaseMessaging.onMessageOpenedApp.listen((RemoteMessage message) {
-      print('[main] 백그라운드 푸시 클릭: ${message.data}');
+      //print('[main] 백그라운드 푸시 클릭: ${message.data}');
       // 예) 특정 화면 이동 로직 ...
     });
 
     // 9. 토큰 갱신 시 DB에 반영
     FirebaseMessaging.instance.onTokenRefresh.listen((newToken) async {
-      print('[main] 새 FCM 토큰 갱신: $newToken');
+      //print('[main] 새 FCM 토큰 갱신: $newToken');
       final updatedUser = firebase_auth.FirebaseAuth.instance.currentUser;
       if (updatedUser != null) {
         await _updateFcmTokenArray(updatedUser.uid, newToken);
       }
     });
   } catch (e) {
-    print('초기화 오류: $e');
+    //print('초기화 오류: $e');
     runApp(MyApp(loggedIn: false, navigatorKey: navigatorKey));
   }
 }
