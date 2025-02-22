@@ -307,20 +307,6 @@ class CartView extends StatelessWidget {
                                     Provider.of<ReservationService>(context,
                                         listen: false);
 
-<<<<<<< HEAD
-                                final paymentResult = await Navigator.push(
-                                  context,
-                                  MaterialPageRoute(
-                                    builder: (context) => TossPaymentsScreen(
-                                      amount: cartService.selectedTotalAmount,
-                                      orderId: orderId,
-                                      orderName: "장바구니 결제",
-                                    ),
-                                  ),
-                                );
-
-                                if (paymentResult == true) {
-=======
                                 // ✅ async 함수에서 await 사용 가능
                                 // final paymentResult = await Navigator.push(
                                 //   context,
@@ -335,7 +321,6 @@ class CartView extends StatelessWidget {
 
                                 if (true) {
                                   // ✅ 결제 성공 후 예약 생성
->>>>>>> develop-simple
                                   try {
                                     await reservationService.createReservations(
                                       items: cartService.selectedCartItemList,
@@ -350,16 +335,10 @@ class CartView extends StatelessWidget {
                                       theme: theme,
                                       isSuccess: true,
                                     );
-<<<<<<< HEAD
-
-                                    Navigator.popUntil(
-                                        context, (route) => route.isFirst);
-=======
                                     // ✅ 예약 화면으로 이동
                                     Navigator.pop(context);
                                     Navigator.pop(context);
 
->>>>>>> develop-simple
                                     Navigator.pushNamed(
                                         context, '/reservation');
                                   } catch (e) {

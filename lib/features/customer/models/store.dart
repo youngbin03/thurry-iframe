@@ -102,7 +102,7 @@ class Store {
         } else {
           staffs = [json['staffs'].toString()];
         }
-        print('변환된 staffs: $staffs');
+        //print('변환된 staffs: $staffs');
       }
     } catch (e, stackTrace) {
       print('staffs 파싱 에러 발생: $e');
