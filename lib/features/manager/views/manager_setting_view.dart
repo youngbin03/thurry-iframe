@@ -270,19 +270,19 @@ class _ManagerSettingViewState extends State<ManagerSettingView> {
                   _buildSettingGroup(
                     theme,
                     [
-                      _buildSettingTile(
-                        theme,
-                        '다크 모드',
-                        icon: Icons.dark_mode,
-                        trailing: Switch.adaptive(
-                          value: theme is DarkTheme,
-                          onChanged: (value) => context
-                              .read<ThemeService>()
-                              .switchTheme(isDarkMode: value),
-                          activeColor: theme.color.primary,
-                        ),
-                      ),
-                      _buildDivider(theme),
+                      // _buildSettingTile(
+                      //   theme,
+                      //   '다크 모드',
+                      //   icon: Icons.dark_mode,
+                      //   trailing: Switch.adaptive(
+                      //     value: theme is DarkTheme,
+                      //     onChanged: (value) => context
+                      //         .read<ThemeService>()
+                      //         .switchTheme(isDarkMode: value),
+                      //     activeColor: theme.color.primary,
+                      //   ),
+                      // ),
+                      // _buildDivider(theme),
                       _buildSettingTile(
                         theme,
                         '알림',

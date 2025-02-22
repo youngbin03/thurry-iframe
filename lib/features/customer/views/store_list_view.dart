@@ -20,40 +20,70 @@ class StoreListView extends StatefulWidget {
 
 class _StoreListViewState extends State<StoreListView> {
   bool _showSearch = false;
-  final FocusNode _searchFocusNode = FocusNode();
+  bool _isLoading = true;
+  final _searchFocusNode = FocusNode();
   final Set<String> _loadedStores = {};
 
   @override
   void initState() {
     super.initState();
-    _loadInitialData();
+    _initializeAllStores();
   }
 
-  Future<void> _loadInitialData() async {
-    // 위젯이 마운트된 상태인지 확인
-    if (!mounted) return;
+  Future<void> _initializeAllStores() async {
+    try {
+      print('DEBUG: 매장 정보 로드 시작');
+      final storeService = context.read<StoreService>();
 
-    final storeService = context.read<StoreService>();
+      setState(() => _isLoading = true);
 
-    // 1. 먼저 기본 매장 정보 로드
-    await storeService.loadStores();
+      // 1. 기본 매장 정보 로드
+      print('DEBUG: 기본 매장 정보 로드 중');
+      await storeService.loadStores();
+      print('DEBUG: 전체 매장 수: ${storeService.stores.length}');
 
-    // 2. 위젯이 여전히 마운트된 상태인지 다시 확인
-    if (!mounted) return;
+      // 2. 각 매장의 재고 정보만 먼저 확인
+      final storesWithStock = <Store>[];
+      final storesWithoutStock = <Store>[];
 
-    // 3. 초기 화면에 보이는 매장들의 재고 정보 로드
-    final initialStores = storeService.stores.take(5);
-    for (var store in initialStores) {
-      if (!_loadedStores.contains(store.id)) {
-        await storeService.loadStoreDailyStock(store.id);
-
-        // 각 작업 전에 mounted 상태 확인
-        if (!mounted) return;
-        await _precacheStoreImages(store);
-
-        _loadedStores.add(store.id);
-        print('매장 데이터 로드 완료: ${store.name}');
+      for (final store in storeService.stores) {
+        final stockInfo = await storeService.checkStoreHasStock(store.id);
+        if (stockInfo) {
+          storesWithStock.add(store);
+        } else {
+          storesWithoutStock.add(store);
+        }
       }
+
+      print('DEBUG: 재고 있는 매장 수: ${storesWithStock.length}');
+
+      // 3. 재고 있는 매장 먼저 상세 정보 로드
+      await Future.wait(
+          storesWithStock.map((store) => _loadStoreDetails(store)));
+
+      // 4. 나머지 매장 백그라운드로 로드
+      Future.wait(storesWithoutStock.map((store) => _loadStoreDetails(store)));
+
+      print('DEBUG: 매장 정보 로드 완료');
+    } catch (e) {
+      print('DEBUG: 매장 정보 로드 에러: $e');
+    } finally {
+      if (mounted) {
+        setState(() => _isLoading = false);
+      }
+    }
+  }
+
+  Future<void> _loadStoreDetails(Store store) async {
+    if (!_loadedStores.contains(store.id)) {
+      print('DEBUG: 매장 상세 정보 로드 중: ${store.name}');
+      final storeService = context.read<StoreService>();
+      _loadedStores.add(store.id);
+      await storeService.loadStoreDailyStock(store.id);
+      // 이미지는 백그라운드에서 로드
+      _precacheStoreImages(store).catchError((e) {
+        print('이미지 프리캐싱 에러: $e');
+      });
     }
   }
 

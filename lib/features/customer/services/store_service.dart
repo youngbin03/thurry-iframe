@@ -456,10 +456,10 @@ class StoreService with ChangeNotifier {
   // 특정 메뉴의 실제 할인율 가져오기
   double getDiscountRate(String storeId, Product product) {
     try {
-      print('=== 할인율 계산 디버깅 ===');
-      print('상품명: ${product.name}');
-      print('상품 ID: ${product.id}');
-      print('기본 할인율: ${product.discountRate}');
+      // print('=== 할인율 계산 디버깅 ===');
+      // print('상품명: ${product.name}');
+      // print('상품 ID: ${product.id}');
+      // print('기본 할인율: ${product.discountRate}');
 
       if (_dailyDiscountMap.containsKey(storeId)) {
         //print('매장 ID: $storeId');
@@ -647,5 +647,23 @@ class StoreService with ChangeNotifier {
 
   void markStoreImageAsLoaded(String storeId) {
     _loadedStoreImages.add(storeId);
+  }
+
+  Future<bool> checkStoreHasStock(String storeId) async {
+    try {
+      final stockRef =
+          FirebaseDatabase.instance.ref().child('dailyStock').child(storeId);
+
+      final snapshot = await stockRef.get();
+      if (!snapshot.exists) return false;
+
+      final stockData = snapshot.value as Map;
+      // 하나라도 재고가 있는 메뉴가 있는지 확인
+      return stockData.values
+          .any((item) => item is Map && (item['quantity'] as int? ?? 0) > 0);
+    } catch (e) {
+      print('DEBUG: 재고 확인 에러: $e');
+      return false;
+    }
   }
 }
