@@ -1,12 +1,21 @@
 // thurry-fcm/index.js
 
-const functions = require('firebase-functions/v2');
-const logger = require("firebase-functions/logger");
+const { onValueCreated, onValueUpdated } = require('firebase-functions/v2/database');
+const { onRequest } = require('firebase-functions/v2/https');
+const { logger } = require("firebase-functions");
 const admin = require("firebase-admin");
+const functions = require("firebase-functions");
+
+// 초기화 시점 로깅 추가
+console.log('[초기화] Cloud Functions 시작');
 
 // 이미 초기화되었는지 확인
 if (!admin.apps.length) {
-  admin.initializeApp();
+  const databaseURL = "https://thurry-a244e-default-rtdb.asia-southeast1.firebasedatabase.app";
+  admin.initializeApp({
+    databaseURL: databaseURL
+  });
+  console.log('[초기화] Admin SDK 초기화 완료', databaseURL);
 }
 
 const db = admin.database();
@@ -14,173 +23,221 @@ const db = admin.database();
 /**
  * [A] 새 예약이 생성되면 => 사장님에게 FCM 알림 전송
  */
-exports.fcmOnReservationCreated = functions.firestore
-  .onDocumentCreated('reservations/{reservationId}', async (event) => {
+exports.fcmOnReservationCreated = onValueCreated(
+  {
+    ref: "/reservations/{reservationId}",
+    region: 'asia-southeast1'
+  },
+  async (event) => {
     try {
-      const reservation = event.data.data();
-      const storeId = reservation.storeId;
-      console.log('새 예약 데이터:', reservation);  // 디버깅
-
-      // 1. 가게의 스태프 목록 조회
-      const storeDoc = await admin.firestore()
-        .collection('stores')
-        .doc(storeId)
-        .get();
-
-      if (!storeDoc.exists) {
-        console.log('가게 정보 없음:', storeId);
-        return;
+      // 1. 예약 데이터 확인
+      const reservationData = event.data.val();
+      
+      // 2. 메뉴 정보 구성
+      const items = reservationData.items || [];
+      const firstItem = items[0]?.productName || '메뉴';
+      const remainingCount = items.length > 1 ? ` 외 ${items.length - 1}개` : '';
+      
+      // 3. storeId 확인
+      const storeId = reservationData.storeId;
+      if (!storeId) {
+        console.error('[예약생성-오류] storeId가 없음', reservationData);
+        return null;
       }
 
-      const store = storeDoc.data();
-      const staffs = store.staffs || [];
-      console.log('스태프 목록:', staffs);  // 디버깅
+      // 4. DB 참조 생성
+      const db = admin.database();
+      
+      // 5. 매장 스태프 목록 조회
+      const staffsRef = db.ref(`/stores/${storeId}/staffs`);
+      const staffsSnapshot = await staffsRef.get();
+      
+      if (!staffsSnapshot.exists()) {
+        console.warn('[예약생성-종료] 스태프 정보 없음');
+        return null;
+      }
 
-      // 2. 메뉴 정보 문자열 생성
-      const menuInfo = reservation.items
-        .map(item => `${item.productName} ${item.quantity}개`)
-        .join(', ');
+      const staffIds = staffsSnapshot.val();
+      console.log('[예약생성-스태프] 조회됨:', staffIds);
 
-      // 3. 각 스태프의 FCM 토큰 조회 및 알림 전송
-      for (const staffId of staffs) {
-        const userDoc = await admin.firestore()
-          .collection('users')
-          .doc(staffId)
-          .get();
+      // 6. 각 스태프별 FCM 토큰 조회 및 메시지 전송
+      for (const staffId of staffIds) {
+        try {
+          const tokensRef = db.ref(`users/${staffId}/fcmTokens`);
+          const tokensSnapshot = await tokensRef.get();
+          
+          if (!tokensSnapshot.exists()) {
+            console.warn('[예약생성-토큰] 토큰 없음:', staffId);
+            continue;
+          }
 
-        if (!userDoc.exists) continue;
+          const tokens = Object.keys(tokensSnapshot.val());
+          console.log('[예약생성-토큰] 발견:', { staffId, tokenCount: tokens.length });
 
-        const userData = userDoc.data();
-        const fcmTokens = userData.fcmTokens || {};
-        const tokens = Object.keys(fcmTokens);
-        
-        console.log(`스태프 ${staffId}의 토큰:`, tokens);  // 디버깅
-
-        if (tokens.length > 0) {
-          const message = {
-            notification: {
-              title: '새로운 예약이 들어왔습니다',
-              body: `메뉴: ${menuInfo}`
-            },
-            data: {
-              type: 'new_reservation',
-              reservationId: reservation.id
-            }
-          };
-
-          // 각 토큰에 개별 전송
+          // 7. 각 토큰별 메시지 전송
           for (const token of tokens) {
             try {
               await admin.messaging().send({
-                ...message,
-                token: token
+                token: token,  // 토큰을 명시적으로 지정
+                notification: {
+                  title: "떠리 주문",
+                  body: `${firstItem}${remainingCount} 예약요청`
+                },
+                data: {
+                  type: "new_reservation",
+                  reservationId: event.params.reservationId
+                }
               });
-              console.log(`알림 전송 성공 - 스태프: ${staffId}, 토큰: ${token}`);
-            } catch (error) {
-              console.error(`알림 전송 실패 - 스태프: ${staffId}, 토큰: ${token}:`, error);
+              console.log('[예약생성-FCM] 전송 성공:', { staffId, token });
+            } catch (fcmError) {
+              console.error('[예약생성-FCM] 전송 실패:', { 
+                staffId, 
+                token, 
+                error: fcmError.message 
+              });
+
+              // 8. 무효한 토큰 자동 삭제
+              if (fcmError.code === 'messaging/registration-token-not-registered') {
+                await tokensRef.child(token).remove();
+                console.log('[예약생성-FCM] 무효 토큰 삭제:', { staffId, token });
+              }
             }
           }
+        } catch (staffError) {
+          console.error('[예약생성-스태프처리] 오류:', { 
+            staffId, 
+            error: staffError.message 
+          });
         }
       }
+
+      console.log('[예약생성-완료] 처리 완료:', event.params.reservationId);
+      return null;
     } catch (error) {
-      console.error('예약 알림 처리 중 오류:', error);
-      console.error('스택 트레이스:', error.stack);
+      console.error('[예약생성-치명적오류]', error);
+      return null;
     }
-  });
+  }
+);
 
 /**
  * [B] 사장님이 예약 상태를 "수락"으로 바꾸면 => 고객에게 FCM 푸시
  */
-exports.fcmOnReservationStatusChanged = functions.firestore
-  .onDocumentUpdated('reservations/{reservationId}', async (event) => {
+exports.fcmOnReservationStatusChanged = onValueUpdated(
+  {
+    ref: "/reservations/{reservationId}",
+    region: 'asia-southeast1'
+  },
+  async (event) => {
+    console.log('[상태변경-시작] 함수 트리거됨', {
+      reservationId: event.params.reservationId,
+      timestamp: new Date().toISOString()
+    });
+
     try {
-      const beforeData = event.data.before.data();
-      const afterData = event.data.after.data();
-
-      // 상태가 변경되지 않았다면 종료
-      if (beforeData.status === afterData.status) return;
-
-      const userId = afterData.userId;
-      const storeName = afterData.storeName;
-      const reservationId = event.data.id;
-
-      // 고객의 FCM 토큰 조회
-      const userDoc = await admin.firestore()
-        .collection('users')
-        .doc(userId)
-        .get();
-
-      if (!userDoc.exists) {
-        console.log('사용자 정보를 찾을 수 없습니다:', userId);
-        return;
-      }
-
-      const userToken = userDoc.data().fcmToken;
-      if (!userToken) {
-        console.log('유효한 FCM 토큰이 없습니다.');
-        return;
-      }
-
-      // 상태에 따른 메시지 구성
-      let title, body;
-      switch (afterData.status) {
-        case 'accepted':
-          title = '예약이 수락되었습니다';
-          body = `${storeName}\n예약번호: ${afterData.reservationNum}`;
-          break;
-        case 'rejected':
-          title = '예약이 취소되었습니다';
-          body = `${storeName}\n죄송합니다. 다른 가게를 이용해주세요.`;
-          break;
-        default:
-          return;
-      }
-
-      // 알림 메시지 구성
-      const message = {
-        notification: {
-          title,
-          body,
-        },
-        data: {
-          reservationId,
-          type: `reservation_${afterData.status}`,
-          click_action: 'FLUTTER_NOTIFICATION_CLICK',
-          sound: 'default',
-        },
-        android: {
-          priority: 'high',
-          notification: {
-            channelId: 'reservation_channel',
-            sound: 'default',
-          },
-        },
-        apns: {
-          payload: {
-            aps: {
-              sound: 'default',
-            },
-          },
-        },
-      };
-
-      // 알림 전송
-      await admin.messaging().send({
-        ...message,
-        token: userToken,
+      const beforeData = event.data.before.val() || {};
+      const afterData = event.data.after.val() || {};
+      
+      console.log('[상태변경-데이터]', {
+        reservationId: event.params.reservationId,
+        beforeStatus: beforeData.status,
+        afterStatus: afterData.status,
+        beforeData,
+        afterData
       });
 
-      console.log('고객 알림 전송 완료');
+      // 상태 변경 확인
+      if (beforeData.status === afterData.status) {
+        console.log('[상태변경-스킵] 상태 동일', {
+          status: afterData.status
+        });
+        return null;
+      }
+
+      console.log('예약 상태 변경:', beforeData.status, '->', afterData.status);
+
+      // 상태별 알림 메시지 설정
+      let title = '', body = '';
+      switch (afterData.status) {
+        case 'ready':
+          title = '주문하신 메뉴가 준비되었어요!';
+          body = `${afterData.storeName}에서 픽업해주세요`;
+          break;
+        case 'rejected':
+          title = '주문이 거절되었어요';
+          body = `${afterData.storeName} 요청으로 거절되었어요`;
+          break;
+        default:
+          return null; // 다른 상태는 알림 발송하지 않음
+      }
+
+      // userId 확인 및 FCM 토큰 조회
+      const userId = afterData.userId;
+      if (!userId) return null;
+
+      const db = admin.database();
+      const tokenSnapshot = await db.ref(`users/${userId}/fcmTokens`).once('value');
+      if (!tokenSnapshot.exists()) return null;
+
+      const tokens = Object.keys(tokenSnapshot.val());
+      
+      // 각 토큰에 메시지 전송
+      for (const token of tokens) {
+        try {
+          await admin.messaging().send({
+            token: token,
+            notification: { title, body },
+            data: {
+              type: 'reservation_status',
+              reservationId: event.params.reservationId,
+              status: afterData.status
+            }
+          });
+          console.log('[상태변경-FCM] 전송 성공:', { userId, token });
+        } catch (error) {
+          console.error('[상태변경-FCM오류]', { 
+            userId,
+            token, 
+            errorCode: error.code,
+            errorMessage: error.message 
+          });
+
+          // messaging/registration-token-not-registered 에러 처리
+          if (error.code === 'messaging/registration-token-not-registered') {
+            try {
+              await db.ref(`users/${userId}/fcmTokens/${token}`).remove();
+              console.log('[상태변경-FCM] 무효한 토큰 삭제 완료:', {
+                userId,
+                token
+              });
+            } catch (removeError) {
+              console.error('[상태변경-FCM] 토큰 삭제 실패:', {
+                userId,
+                token,
+                error: removeError.message
+              });
+            }
+          }
+        }
+      }
+
+      return null;
     } catch (error) {
-      console.error('알림 전송 중 오류:', error);
+      console.error("[상태변경-치명적오류]", {
+        errorMessage: error.message,
+        stack: error.stack,
+        fullError: error
+      });
+      return null;
     }
-  });
+  }
+);
 
 /**
- * [테스트용] HTTP 호출 시 임의로 FCM 보내는 예시
+ * [테스트용] HTTPS 호출 시 임의로 FCM 보내는 예시
  *    GET/POST https://<your-region>-<project-id>.cloudfunctions.net/testFcm?token=xxx
  */
-exports.testFcm = functions.https.onRequest(async (req, res) => {
+exports.testFcm = onRequest({ region: 'us-central1' }, async (req, res) => {
   try {
     const testToken = req.query.token;
     if (!testToken) {
