@@ -71,6 +71,8 @@ void main() async {
     await ManagerNotificationService.initialize();
     ManagerNotificationService.startListening();
 
+    await FirebaseMessagingService.initialize();
+
     // 6. 카카오 SDK 초기화
     KakaoSdk.init(
       nativeAppKey: '55222ace9e1d39f1e42c974e33c9d7c3',
@@ -100,10 +102,51 @@ void main() async {
       print("로그인 필요");
       runApp(MyApp(loggedIn: false, navigatorKey: navigatorKey));
     }
+
+    // 7. 포그라운드에서 푸시 수신 시 로컬 알림 표시
+    FirebaseMessaging.onMessage.listen((RemoteMessage message) {
+      final title = message.notification?.title ?? '제목 없음';
+      final body = message.notification?.body ?? '내용 없음';
+      NotificationService.showLocalNotification(
+        title: title,
+        body: body,
+      );
+    });
+
+    // 8. 백그라운드 상태에서 푸시 알림 클릭 시
+    FirebaseMessaging.onMessageOpenedApp.listen((RemoteMessage message) {
+      print('[main] 백그라운드 푸시 클릭: ${message.data}');
+      // 예) 특정 화면 이동 로직 ...
+    });
+
+    // 9. 토큰 갱신 시 DB에 반영
+    FirebaseMessaging.instance.onTokenRefresh.listen((newToken) async {
+      print('[main] 새 FCM 토큰 갱신: $newToken');
+      final updatedUser = firebase_auth.FirebaseAuth.instance.currentUser;
+      if (updatedUser != null) {
+        await _updateFcmTokenArray(updatedUser.uid, newToken);
+      }
+    });
   } catch (e) {
     print('초기화 오류: $e');
     runApp(MyApp(loggedIn: false, navigatorKey: navigatorKey));
   }
+}
+
+/// [유저 uid]의 fcmTokens 배열에 새 토큰을 추가하는 헬퍼
+Future<void> _updateFcmTokenArray(String uid, String? newToken) async {
+  if (newToken == null) return;
+  final userRef = FirebaseDatabase.instance.ref('users/$uid');
+  final snapshot = await userRef.child('fcmTokens').get();
+
+  List<dynamic> tokenList = [];
+  if (snapshot.exists) {
+    tokenList = List.from(snapshot.value as List<dynamic>);
+  }
+  if (!tokenList.contains(newToken)) {
+    tokenList.add(newToken);
+  }
+  await userRef.update({'fcmTokens': tokenList});
 }
 
 class MyApp extends StatelessWidget {

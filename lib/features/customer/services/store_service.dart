@@ -462,8 +462,8 @@ class StoreService with ChangeNotifier {
       print('기본 할인율: ${product.discountRate}');
 
       if (_dailyDiscountMap.containsKey(storeId)) {
-        print('매장 ID: $storeId');
-        print('일일 할인 데이터: ${_dailyDiscountMap[storeId]}');
+        //print('매장 ID: $storeId');
+        //print('일일 할인 데이터: ${_dailyDiscountMap[storeId]}');
 
         final menuData = _dailyDiscountMap[storeId]!
             .entries
@@ -473,13 +473,13 @@ class StoreService with ChangeNotifier {
             )
             .value;
 
-        print('메뉴 데이터: $menuData');
+        //print('메뉴 데이터: $menuData');
 
         if (menuData.isNotEmpty && menuData['discountedRate'] != null) {
           final discountRate = (menuData['discountedRate'] is int)
               ? (menuData['discountedRate'] as int).toDouble()
               : menuData['discountedRate'] as double;
-          print('적용될 할인율: $discountRate');
+          //print('적용될 할인율: $discountRate');
           return discountRate;
         }
       }
@@ -510,9 +510,9 @@ class StoreService with ChangeNotifier {
   Future<void> loadStoreDailyStock(String storeId) async {
     try {
       final today = DateTime.now().toString().split(' ')[0].replaceAll('-', '');
-      print('\n=== 매장 재고 및 할인 정보 로딩 시작 ===');
-      print('매장 ID: $storeId');
-      print('날짜: $today');
+      //print('\n=== 매장 재고 및 할인 정보 로딩 시작 ===');
+      //print('매장 ID: $storeId');
+      //print('날짜: $today');
 
       final snapshot = await _database
           .ref('dailyDiscounts')
@@ -541,24 +541,24 @@ class StoreService with ChangeNotifier {
               'discountedRate': discountedRate,
             };
 
-            print('메뉴: $menuName');
-            print('- 남은 수량: $quantity개');
-            print('- 할인율: ${(discountedRate * 100).toStringAsFixed(0)}%');
+            //print('메뉴: $menuName');
+            //print('- 남은 수량: $quantity개');
+            //print('- 할인율: ${(discountedRate * 100).toStringAsFixed(0)}%');
           }
         });
 
         // 캐시 초기화
         _availableProductsCache.remove(storeId);
 
-        print('\n=== 매장 전체 통계 ===');
-        print('총 재고: ${getStoreTotalStock(storeId)}개');
-        print(
-            '최소 할인율: ${(getStoreMinimumDiscount(storeId) * 100).toStringAsFixed(0)}%');
-        print('===============================\n');
+        //print('\n=== 매장 전체 통계 ===');
+        //print('총 재고: ${getStoreTotalStock(storeId)}개');
+        //print(
+        //    '최소 할인율: ${(getStoreMinimumDiscount(storeId) * 100).toStringAsFixed(0)}%');
+        //print('===============================\n');
 
         notifyListeners();
       } else {
-        print('매장 재고 데이터 없음: $storeId');
+        //print('매장 재고 데이터 없음: $storeId');
       }
     } catch (e) {
       print('매장 재고 로드 실패: $e');

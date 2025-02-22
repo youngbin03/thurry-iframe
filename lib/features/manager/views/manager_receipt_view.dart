@@ -1,5 +1,9 @@
+import 'dart:async';
+
+import 'package:Thurry/core/services/auth_service.dart';
 import 'package:Thurry/features/customer/models/reservation.dart';
 import 'package:Thurry/features/customer/services/reservation_service.dart';
+import 'package:Thurry/widgets/notification.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../../theme/foundation/app_theme.dart';
@@ -9,6 +13,8 @@ import '../../../services/manager_reservation_service.dart';
 import 'package:intl/intl.dart';
 import 'package:collection/collection.dart';
 import '../../../widgets/reservation_card.dart';
+import 'package:firebase_database/firebase_database.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 
 class ManagerReceiptView extends StatefulWidget {
   final String storeId;
@@ -25,51 +31,122 @@ class ManagerReceiptView extends StatefulWidget {
 class _ManagerReceiptViewState extends State<ManagerReceiptView>
     with SingleTickerProviderStateMixin {
   late TabController _tabController;
+  StreamSubscription? _reservationSubscription;
+  final _authService = AuthService();
+  String? _currentStoreId;
 
   @override
   void initState() {
     super.initState();
     _tabController = TabController(length: 2, vsync: this);
-    _setupNotifications();
+    _getCurrentStoreId();
   }
 
-  Future<void> _setupNotifications() async {
-    final managerReservationService =
-        Provider.of<ManagerReservationService>(context, listen: false);
+  Future<void> _getCurrentStoreId() async {
+    final userId = FirebaseAuth.instance.currentUser?.uid;
+    if (userId == null) {
+      print('DEBUG: 현재 사용자 ID를 찾을 수 없음');
+      return;
+    }
+    print('DEBUG: 현재 사용자 ID: $userId');
 
-    managerReservationService.listenToNewReservations(
-      widget.storeId,
-      onNewReservation: (reservation) {
-        if (!mounted) return;
+    try {
+      final storesRef = FirebaseDatabase.instance.ref().child('stores');
+      final storesSnapshot = await storesRef.get();
 
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              '새로운 예약이 들어왔습니다: ${reservation.items.first.productName} 외 ${reservation.items.length - 1}개, ${reservation.totalAmount}원',
-              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                    color: Colors.white,
-                  ),
-            ),
-            backgroundColor: Theme.of(context).primaryColor,
-            duration: const Duration(seconds: 5),
-            action: SnackBarAction(
-              label: '확인하기',
-              textColor: Colors.white,
-              onPressed: () {
-                _tabController.animateTo(0); // 대기중 탭으로 이동
-              },
-            ),
-          ),
-        );
-      },
-    );
+      if (!storesSnapshot.exists) {
+        print('DEBUG: stores 데이터가 없음');
+        return;
+      }
+
+      // stores의 모든 매장을 순회하며 staffs 배열에 현재 사용자 ID가 있는지 확인
+      final stores = storesSnapshot.value as Map;
+      String? foundStoreId;
+
+      stores.forEach((key, value) {
+        if (value is Map && value['staffs'] is List) {
+          final staffs = List<String>.from(value['staffs']);
+          print('DEBUG: 매장 ${value['name']} staffs 확인: $staffs');
+
+          if (staffs.contains(userId)) {
+            foundStoreId = value['id'] as String;
+            print('DEBUG: 매장 발견! ID: $foundStoreId');
+            return;
+          }
+        }
+      });
+
+      if (foundStoreId != null) {
+        _currentStoreId = foundStoreId;
+        print('DEBUG: 현재 매장 ID 설정됨: $_currentStoreId');
+        _setupReservationListener();
+      } else {
+        print('DEBUG: 사용자가 속한 매장을 찾을 수 없음');
+      }
+    } catch (e) {
+      print('DEBUG: 매장 조회 중 에러 발생: $e');
+      throw e;
+    }
+  }
+
+  void _setupReservationListener() {
+    if (_currentStoreId == null) {
+      print('DEBUG: 매장 ID가 없어 리스너 설정 실패');
+      return;
+    }
+
+    try {
+      final reservationsRef =
+          FirebaseDatabase.instance.ref().child('reservations');
+      print('DEBUG: 예약 리스너 설정 시작: $_currentStoreId');
+
+      _reservationSubscription = reservationsRef
+          .orderByChild('storeId')
+          .equalTo(_currentStoreId)
+          .onChildAdded
+          .listen((event) {
+        if (!event.snapshot.exists) return;
+
+        final reservationData = event.snapshot.value as Map<dynamic, dynamic>;
+        final createdAt =
+            DateTime.parse(reservationData['createdAt'] as String);
+
+        if (DateTime.now().difference(createdAt).inMinutes <= 1) {
+          final items = (reservationData['items'] as List?)
+                  ?.cast<Map<dynamic, dynamic>>() ??
+              [];
+          if (items.isEmpty) return;
+
+          String notificationBody;
+          if (items.length == 1) {
+            final item = items[0];
+            final productName = item['productName'] as String;
+            final quantity = item['quantity'] as int;
+            notificationBody = '$productName ${quantity}개';
+          } else {
+            final firstItem = items[0]['productName'] as String;
+            notificationBody = '$firstItem 외 ${items.length - 1}개';
+          }
+
+          print(
+              'DEBUG: 새 예약 감지 - ${reservationData['id']} - $notificationBody');
+          NotificationService.showLocalNotification(
+            title: '새로운 예약이 들어왔습니다',
+            body: notificationBody,
+          );
+        }
+      }, onError: (error) {
+        print('DEBUG: 리스너 에러: $error');
+      });
+    } catch (e) {
+      print('DEBUG: 리스너 설정 에러: $e');
+    }
   }
 
   @override
   void dispose() {
-    final managerReservationService =
-        Provider.of<ManagerReservationService>(context, listen: false);
-    managerReservationService.disposeReservationListener();
+    print('DEBUG: 리스너 해제');
+    _reservationSubscription?.cancel();
     _tabController.dispose();
     super.dispose();
   }

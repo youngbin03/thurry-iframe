@@ -8,29 +8,46 @@ class FirebaseMessagingService {
   final FirebaseMessaging _messaging = FirebaseMessaging.instance;
   final FlutterLocalNotificationsPlugin _localNotifications =
       FlutterLocalNotificationsPlugin();
-  final GlobalKey<NavigatorState> navigatorKey;
+  static final GlobalKey<NavigatorState> navigatorKey =
+      GlobalKey<NavigatorState>();
 
-  FirebaseMessagingService({required this.navigatorKey});
+  FirebaseMessagingService();
 
-  Future<void> initialize() async {
-    // FCM 권한 요청 (iOS)
-    await _messaging.requestPermission(
+  static Future<void> initialize() async {
+    print('[FCM] 초기화 시작');
+
+    // FCM 권한 요청
+    final settings = await FirebaseMessaging.instance.requestPermission(
       alert: true,
       badge: true,
       sound: true,
     );
+    print('[FCM] 권한 상태: ${settings.authorizationStatus}');
 
-    // 로컬 알림 초기화
-    await _initializeLocalNotifications();
+    // FCM 토큰 가져오기
+    final token = await FirebaseMessaging.instance.getToken();
+    print('[FCM] 현재 토큰: $token');
 
-    // 포그라운드 메시지 핸들링
-    FirebaseMessaging.onMessage.listen(_handleForegroundMessage);
+    // 토큰 갱신 리스너
+    FirebaseMessaging.instance.onTokenRefresh.listen((newToken) {
+      print('[FCM] 토큰 갱신: $newToken');
+    });
 
-    // 백그라운드 메시지 핸들링 설정
+    // 포그라운드 메시지 핸들러
+    FirebaseMessaging.onMessage.listen((RemoteMessage message) {
+      print('[FCM] 포그라운드 메시지 수신:');
+      print('  제목: ${message.notification?.title}');
+      print('  내용: ${message.notification?.body}');
+      print('  데이터: ${message.data}');
+    });
+
+    // 백그라운드 메시지 핸들러
     FirebaseMessaging.onBackgroundMessage(_firebaseMessagingBackgroundHandler);
 
     // 알림 클릭 핸들링
     FirebaseMessaging.onMessageOpenedApp.listen(_handleMessageOpenedApp);
+
+    print('[FCM] 초기화 완료');
   }
 
   Future<void> _initializeLocalNotifications() async {
@@ -111,20 +128,18 @@ class FirebaseMessagingService {
     }
   }
 
-  void _handleMessageOpenedApp(RemoteMessage message) {
+  static void _handleMessageOpenedApp(RemoteMessage message) {
     final type = message.data['type'];
     final reservationId = message.data['reservationId'];
 
     if (type != null && reservationId != null) {
       switch (type) {
         case 'new_reservation':
-          // 사장님용 - 예약 관리 화면으로 이동
           navigatorKey.currentState
               ?.pushNamed('/manager_receipt_view', arguments: reservationId);
           break;
         case 'reservation_accepted':
         case 'reservation_rejected':
-          // 고객용 - 예약 내역 화면으로 이동
           navigatorKey.currentState?.pushNamed('/reservation_history_view',
               arguments: reservationId);
           break;

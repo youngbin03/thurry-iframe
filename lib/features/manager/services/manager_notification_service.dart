@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:Thurry/widgets/notification.dart';
 import 'package:firebase_database/firebase_database.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
@@ -14,97 +15,104 @@ class ManagerNotificationService {
       FlutterLocalNotificationsPlugin();
 
   static Future<void> initialize() async {
-    // 1. FCM 권한 요청
-    final settings = await FirebaseMessaging.instance.requestPermission(
-      alert: true,
-      badge: true,
-      sound: true,
-    );
-    print('FCM 권한 상태: ${settings.authorizationStatus}');
+    print('[로컬알림] 초기화 시작');
+    try {
+      // FCM 권한 요청
+      final settings = await FirebaseMessaging.instance.requestPermission(
+        alert: true,
+        badge: true,
+        sound: true,
+      );
+      print('[로컬알림] FCM 권한 상태: ${settings.authorizationStatus}');
 
-    // 2. 로컬 알림 초기화
-    const androidInit = AndroidInitializationSettings('@mipmap/ic_launcher');
-    const iosInit = DarwinInitializationSettings(
-      requestSoundPermission: true,
-      requestBadgePermission: true,
-      requestAlertPermission: true,
-    );
-    const initSettings =
-        InitializationSettings(android: androidInit, iOS: iosInit);
-    await _localNotifications.initialize(initSettings);
+      // 로컬 알림 초기화
+      const androidInit = AndroidInitializationSettings('@mipmap/ic_launcher');
+      const iosInit = DarwinInitializationSettings(
+        requestSoundPermission: true,
+        requestBadgePermission: true,
+        requestAlertPermission: true,
+      );
+      const initSettings =
+          InitializationSettings(android: androidInit, iOS: iosInit);
+
+      final initialized = await _localNotifications.initialize(initSettings);
+      print('[로컬알림] 초기화 완료: $initialized');
+    } catch (e) {
+      print('[로컬알림] 초기화 중 오류: $e');
+    }
   }
 
   static void startListening() {
+    print('[로컬알림] 리스너 시작');
+
     _reservationSubscription = _reservationsRef
         .orderByChild('createdAt')
         .onChildAdded
         .listen((event) async {
       try {
-        if (event.snapshot.value == null) return;
-        print('새 예약 감지됨');
+        print('[로컬알림] 새 예약 이벤트 감지');
 
-        // 1. 예약 데이터 파싱
+        if (event.snapshot.value == null) {
+          print('[로컬알림] 예약 데이터 없음');
+          return;
+        }
+
+        // 예약 데이터 파싱
         final rawData = event.snapshot.value as Map<Object?, Object?>;
         final data = Map<String, dynamic>.from(rawData);
         final storeId = data['storeId'] as String;
-        print('가게 ID: $storeId');
 
-        // 2. 가게 정보 조회
+        print('[로컬알림] 예약 데이터 파싱 완료: ${data.toString()}');
+
+        // 가게 정보 조회
+        print('[로컬알림] 가게 정보 조회 시작: $storeId');
         final storeSnapshot = await _storesRef.child(storeId).get();
+
         if (!storeSnapshot.exists) {
-          print('가게 정보 없음');
+          print('[로컬알림] 가게 정보 없음: $storeId');
           return;
         }
 
         final rawStoreData = storeSnapshot.value as Map<Object?, Object?>;
         final storeData = Map<String, dynamic>.from(rawStoreData);
         final staffs = List<String>.from(storeData['staffs'] ?? []);
-        print('스태프 목록: $staffs');
 
-        // 3. 메뉴 정보 처리
+        print('[로컬알림] 스태프 목록: $staffs');
+
+        // 메뉴 정보 처리
         final rawItems = data['items'] as List<Object?>;
         final menuInfo = rawItems.map((item) {
           final menuItem =
               Map<String, dynamic>.from(item as Map<Object?, Object?>);
           return '${menuItem['productName']} ${menuItem['quantity']}개';
         }).join(', ');
-        print('메뉴 정보: $menuInfo');
 
-        // 4. 픽업 시간 포맷팅
+        print('[로컬알림] 메뉴 정보: $menuInfo');
+
+        // 픽업 시간 포맷팅
         final pickupTime = DateTime.parse(data['pickupTime'] as String);
         final formattedTime =
             '${pickupTime.hour.toString().padLeft(2, '0')}:${pickupTime.minute.toString().padLeft(2, '0')}';
 
-        // 5. 로컬 알림 전송
-        const androidDetails = AndroidNotificationDetails(
-          'manager_channel',
-          '사장님 알림',
-          channelDescription: '새로운 예약 알림',
-          importance: Importance.max,
-          priority: Priority.high,
-        );
-        const iosDetails = DarwinNotificationDetails(
-          presentAlert: true,
-          presentBadge: true,
-          presentSound: true,
-        );
-        const details = NotificationDetails(
-          android: androidDetails,
-          iOS: iosDetails,
-        );
+        print('[로컬알림] 픽업 시간: $formattedTime');
 
+        // 로컬 알림 전송
         for (String staffId in staffs) {
-          await _localNotifications.show(
-            DateTime.now().millisecondsSinceEpoch.remainder(100000),
-            '새로운 예약이 들어왔습니다',
-            '메뉴: $menuInfo\n픽업 예정: $formattedTime',
-            details,
-          );
-          print('로컬 알림 전송 완료: $staffId');
+          print('[로컬알림] 알림 전송 시도 - 스태프: $staffId');
+
+          try {
+            await NotificationService.showLocalNotification(
+              title: '새로운 예약이 들어왔습니다',
+              body: '메뉴: $menuInfo\n픽업 예정: $formattedTime',
+            );
+            print('[로컬알림] 알림 전송 성공 - 스태프: $staffId');
+          } catch (e) {
+            print('[로컬알림] 알림 전송 실패 - 스태프: $staffId, 에러: $e');
+          }
         }
       } catch (e, stackTrace) {
-        print('예약 알림 처리 중 오류: $e');
-        print('스택 트레이스: $stackTrace');
+        print('[로컬알림] 예약 알림 처리 중 오류: $e');
+        print('[로컬알림] 스택 트레이스: $stackTrace');
       }
     });
   }

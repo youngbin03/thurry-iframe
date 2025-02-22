@@ -61,7 +61,13 @@ class _CustomerReciptViewState extends State<CustomerReciptView> {
       if (newStatus == 'ready') {
         NotificationService.showLocalNotification(
           title: '주문하신 메뉴가 준비되었어요!',
-          body: '${reservationData['storeName']}에서 픽업해주세요. local',
+          body: '${reservationData['storeName']}에서 픽업해주세요.',
+        );
+      }
+      if (newStatus == 'rejected') {
+        NotificationService.showLocalNotification(
+          title: '주문이 거절되었어요!',
+          body: '${reservationData['storeName']} 요청으로 거절되었어요.',
         );
       }
     });
