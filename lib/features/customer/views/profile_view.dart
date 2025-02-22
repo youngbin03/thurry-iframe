@@ -187,10 +187,10 @@ class _ProfileViewState extends State<ProfileView> {
     final theme = context.watch<ThemeService>().theme;
 
     return Scaffold(
-      backgroundColor: Palette.white2,
+      backgroundColor: Colors.white,
       appBar: AppBar(
         title: Text('프로필', style: theme.typo.headline1),
-        backgroundColor: Palette.white2,
+        backgroundColor: Colors.white,
         elevation: 0,
       ),
       body: Column(
@@ -201,18 +201,26 @@ class _ProfileViewState extends State<ProfileView> {
               removeBottom: true,
               child: SettingsList(
                 contentPadding: EdgeInsets.zero,
+                lightTheme: SettingsThemeData(
+                  settingsListBackground: Colors.white,
+                  dividerColor: Colors.white,
+                  tileDescriptionTextColor: theme.color.subtext,
+                  titleTextColor: theme.color.text,
+                  leadingIconsColor: theme.color.primary,
+                  settingsTileTextColor: theme.color.text,
+                  tileHighlightColor: theme.color.primary.withOpacity(0.05),
+                ),
                 sections: [
                   SettingsSection(
-                    margin: const EdgeInsetsDirectional.only(
-                      bottom: 24,
-                      top: 16,
-                    ),
+                    margin: const EdgeInsetsDirectional.all(16),
                     tiles: [
                       CustomSettingsTile(
                         child: Container(
-                          margin: const EdgeInsets.symmetric(horizontal: 16),
                           decoration: BoxDecoration(
-                            color: Colors.white,
+                            border: Border.all(
+                              color: theme.color.secondary.withOpacity(0.3),
+                              width: 1,
+                            ),
                             borderRadius: BorderRadius.circular(12),
                           ),
                           padding: const EdgeInsets.symmetric(
@@ -261,115 +269,182 @@ class _ProfileViewState extends State<ProfileView> {
                     ],
                   ),
                   SettingsSection(
+                    margin: const EdgeInsetsDirectional.all(16),
                     tiles: [
-                      SettingsTile(
-                        leading: Icon(Icons.phone, color: theme.color.primary),
-                        title: Text('전화번호'),
-                        trailing: Text(
-                          _formatPhoneNumber(_userPhone),
-                          style: theme.typo.body2,
-                        ),
-                      ),
-                      SettingsTile(
-                        leading: Icon(Icons.public, color: theme.color.primary),
-                        title: Text('연동된 소셜계정'),
-                        trailing: Text(
-                          _loginType ?? '',
-                          style: theme.typo.body2,
+                      CustomSettingsTile(
+                        child: Container(
+                          decoration: BoxDecoration(
+                            border: Border.all(
+                              color: theme.color.secondary.withOpacity(0.3),
+                              width: 1,
+                            ),
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          child: Column(
+                            children: [
+                              SettingsTile(
+                                leading: Icon(Icons.phone,
+                                    color: theme.color.primary),
+                                title: Text('전화번호'),
+                                trailing: Text(
+                                  _formatPhoneNumber(_userPhone),
+                                  style: theme.typo.body2,
+                                ),
+                              ),
+                              Divider(height: 1, color: theme.color.background),
+                              SettingsTile(
+                                leading: Icon(Icons.public,
+                                    color: theme.color.primary),
+                                title: Text('연동된 소셜계정'),
+                                trailing: Text(
+                                  _loginType ?? '',
+                                  style: theme.typo.body2,
+                                ),
+                              ),
+                            ],
+                          ),
                         ),
                       ),
                     ],
                   ),
                   SettingsSection(
-                    title: Text('앱 버전', style: theme.typo.body1),
-                    tiles: [
-                      SettingsTile(
-                        leading: Icon(Icons.info_outline,
-                            color: theme.color.primary),
-                        title: Text(_appVersion ?? '버전 정보를 불러오는 중...'),
-                      ),
-                    ],
-                  ),
-                  SettingsSection(
+                    margin: const EdgeInsetsDirectional.all(16),
                     title: Text('일반', style: theme.typo.body1),
                     tiles: [
-                      SettingsTile.switchTile(
-                        leading: Icon(Icons.notifications_outlined,
-                            color: theme.color.primary),
-                        title: const Text('알림'),
-                        initialValue: _notificationsEnabled,
-                        onToggle: (value) {
-                          setState(() => _notificationsEnabled = value);
-                        },
-                        activeSwitchColor: theme.color.primary,
-                      ),
-                      SettingsTile.switchTile(
-                        leading: Icon(Icons.security_outlined,
-                            color: theme.color.primary),
-                        title: const Text('개인정보수집 동의'),
-                        initialValue: _privacyAgreed,
-                        onToggle: (value) {
-                          setState(() => _privacyAgreed = value);
-                        },
-                        activeSwitchColor: theme.color.primary,
+                      CustomSettingsTile(
+                        child: Container(
+                          decoration: BoxDecoration(
+                            border: Border.all(
+                              color: theme.color.secondary.withOpacity(0.3),
+                              width: 1,
+                            ),
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          child: Column(
+                            children: [
+                              SettingsTile.switchTile(
+                                leading: Icon(Icons.notifications_outlined,
+                                    color: theme.color.primary),
+                                title: const Text('알림'),
+                                initialValue: _notificationsEnabled,
+                                onToggle: (value) {
+                                  setState(() => _notificationsEnabled = value);
+                                },
+                                activeSwitchColor: theme.color.primary,
+                              ),
+                              Divider(height: 1, color: theme.color.background),
+                              SettingsTile.switchTile(
+                                leading: Icon(Icons.security_outlined,
+                                    color: theme.color.primary),
+                                title: const Text('개인정보수집 동의'),
+                                initialValue: _privacyAgreed,
+                                onToggle: (value) {
+                                  setState(() => _privacyAgreed = value);
+                                },
+                                activeSwitchColor: theme.color.primary,
+                              ),
+                            ],
+                          ),
+                        ),
                       ),
                     ],
                   ),
                   SettingsSection(
+                    margin: const EdgeInsetsDirectional.all(16),
+                    title: Text('앱 버전', style: theme.typo.body1),
+                    tiles: [
+                      CustomSettingsTile(
+                        child: Container(
+                          decoration: BoxDecoration(
+                            border: Border.all(
+                              color: theme.color.secondary.withOpacity(0.3),
+                              width: 1,
+                            ),
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          child: Column(
+                            children: [
+                              SettingsTile(
+                                leading: Icon(Icons.info_outline,
+                                    color: theme.color.primary),
+                                title: Text(_appVersion ?? '버전 정보를 불러오는 중...'),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  SettingsSection(
+                    margin: const EdgeInsetsDirectional.all(16),
                     title: Text('기타', style: theme.typo.body1),
                     tiles: [
-                      SettingsTile.navigation(
-                        leading: Icon(Icons.description_outlined,
-                            color: theme.color.primary),
-                        title: const Text('라이선스'),
-                        onPressed: (context) {
-                          Navigator.push(
-                            context,
-                            MaterialPageRoute(
-                              builder: (context) => LicensePage(
-                                applicationName: 'Thurry',
-                                applicationVersion: "v$_appVersion",
-                                applicationIcon: Image.asset(
-                                  'assets/images/ThurryLogo2.png',
-                                  height: 60,
-                                  fit: BoxFit.contain,
-                                ),
-                                applicationLegalese:
-                                    '© ${DateTime.now().year} Thurry',
-                              ),
+                      CustomSettingsTile(
+                        child: Container(
+                          decoration: BoxDecoration(
+                            border: Border.all(
+                              color: theme.color.secondary.withOpacity(0.3),
+                              width: 1,
                             ),
-                          );
-                        },
-                      ),
-                      SettingsTile.navigation(
-                        leading: Icon(Icons.mail_outline,
-                            color: theme.color.primary),
-                        title: const Text('문의하기'),
-                        onPressed: (context) async {
-                          final Uri emailLaunchUri = Uri(
-                            scheme: 'mailto',
-                            path: 'thurry.official@gmail.com',
-                            queryParameters: {
-                              'subject': '[Thurry] 문의사항',
-                            },
-                          );
-                          if (await canLaunchUrl(emailLaunchUri)) {
-                            await launchUrl(emailLaunchUri);
-                          }
-                        },
-                      ),
-                      SettingsTile.navigation(
-                        leading: Icon(Icons.policy_outlined,
-                            color: theme.color.primary),
-                        title: const Text('약관 및 정책'),
-                        onPressed: (context) {
-                          showDialog(
-                            context: context,
-                            builder: (context) => AlertDialog(
-                              title: Text('이용약관', style: theme.typo.headline2),
-                              content: SingleChildScrollView(
-                                child: Text(
-                                  '''
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          child: Column(
+                            children: [
+                              SettingsTile.navigation(
+                                leading: Icon(Icons.description_outlined,
+                                    color: theme.color.primary),
+                                title: const Text('라이선스'),
+                                onPressed: (context) {
+                                  Navigator.push(
+                                    context,
+                                    MaterialPageRoute(
+                                      builder: (context) => LicensePage(
+                                        applicationName: 'Thurry',
+                                        applicationVersion: "v$_appVersion",
+                                        applicationIcon: Image.asset(
+                                          'assets/images/ThurryLogo2.png',
+                                          height: 60,
+                                          fit: BoxFit.contain,
+                                        ),
+                                        applicationLegalese:
+                                            '© ${DateTime.now().year} Thurry',
+                                      ),
+                                    ),
+                                  );
+                                },
+                              ),
+                              Divider(height: 1, color: theme.color.background),
+                              SettingsTile.navigation(
+                                leading: Icon(Icons.mail_outline,
+                                    color: theme.color.primary),
+                                title: const Text('문의하기'),
+                                onPressed: (context) async {
+                                  final Uri emailLaunchUri = Uri(
+                                    scheme: 'mailto',
+                                    path: 'thurry.official@gmail.com',
+                                    queryParameters: {
+                                      'subject': '[Thurry] 문의사항',
+                                    },
+                                  );
+                                  if (await canLaunchUrl(emailLaunchUri)) {
+                                    await launchUrl(emailLaunchUri);
+                                  }
+                                },
+                              ),
+                              Divider(height: 1, color: theme.color.background),
+                              SettingsTile.navigation(
+                                leading: Icon(Icons.policy_outlined,
+                                    color: theme.color.primary),
+                                title: const Text('약관 및 정책'),
+                                onPressed: (context) {
+                                  showDialog(
+                                    context: context,
+                                    builder: (context) => AlertDialog(
+                                      title: Text('이용약관',
+                                          style: theme.typo.headline2),
+                                      content: SingleChildScrollView(
+                                        child: Text(
+                                          '''
         1. 서비스 이용약관
         본 앱은 음식점의 정보를 제공하는 서비스입니다.
         
@@ -383,36 +458,60 @@ class _ProfileViewState extends State<ProfileView> {
         
         4. 서비스 변경 및 중단
         운영상, 기술상의 필요에 따라 서비스를 변경하거나 중단할 수 있습니다.
-                                  ''',
-                                  style: theme.typo.body1,
-                                ),
+                                          ''',
+                                          style: theme.typo.body1,
+                                        ),
+                                      ),
+                                      actions: [
+                                        TextButton(
+                                          onPressed: () =>
+                                              Navigator.pop(context),
+                                          child: Text('확인',
+                                              style: theme.typo.body1),
+                                        ),
+                                      ],
+                                    ),
+                                  );
+                                },
                               ),
-                              actions: [
-                                TextButton(
-                                  onPressed: () => Navigator.pop(context),
-                                  child: Text('확인', style: theme.typo.body1),
-                                ),
-                              ],
-                            ),
-                          );
-                        },
+                            ],
+                          ),
+                        ),
                       ),
                     ],
                   ),
                   SettingsSection(
+                    margin: const EdgeInsetsDirectional.all(16),
                     title: Text('계정', style: theme.typo.body1),
                     tiles: [
-                      SettingsTile.navigation(
-                        leading: Icon(Icons.logout, color: theme.color.primary),
-                        title: Text('로그아웃'),
-                        onPressed: (context) => _logout(context),
-                      ),
-                      SettingsTile.navigation(
-                        leading: Icon(Icons.delete_outline,
-                            color: theme.color.primary),
-                        title: Text('회원 탈퇴'),
-                        onPressed: (context) =>
-                            _showDeleteRequestDialog(context),
+                      CustomSettingsTile(
+                        child: Container(
+                          decoration: BoxDecoration(
+                            border: Border.all(
+                              color: theme.color.secondary.withOpacity(0.3),
+                              width: 1,
+                            ),
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          child: Column(
+                            children: [
+                              SettingsTile.navigation(
+                                leading: Icon(Icons.logout,
+                                    color: theme.color.primary),
+                                title: Text('로그아웃'),
+                                onPressed: (context) => _logout(context),
+                              ),
+                              Divider(height: 1, color: theme.color.background),
+                              SettingsTile.navigation(
+                                leading: Icon(Icons.delete_outline,
+                                    color: theme.color.primary),
+                                title: Text('회원 탈퇴'),
+                                onPressed: (context) =>
+                                    _showDeleteRequestDialog(context),
+                              ),
+                            ],
+                          ),
+                        ),
                       ),
                     ],
                   ),
