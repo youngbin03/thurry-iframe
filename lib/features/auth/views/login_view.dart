@@ -133,7 +133,7 @@ class _LoginViewState extends State<LoginView> {
                     height: screenWidth * 0.6,
                     decoration: const BoxDecoration(
                       image: DecorationImage(
-                        image: AssetImage('assets/images/ThurryLogo2.png'),
+                        image: AssetImage('assets/images/ThurryLogo1.png'),
                         fit: BoxFit.cover,
                       ),
                     ),
