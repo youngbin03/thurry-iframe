@@ -45,8 +45,14 @@ class ManagerNotificationService {
   static void startListening() {
     //print('[로컬알림] 리스너 시작');
 
+    // 현재 시간 기준으로 1분 전까지의 예약만 처리
+    final now = DateTime.now();
+    final oneMinuteAgo = now.subtract(const Duration(minutes: 1));
+    final startTime = oneMinuteAgo.millisecondsSinceEpoch;
+
     _reservationSubscription = _reservationsRef
         .orderByChild('createdAt')
+        .startAt(startTime) // 1분 전 이후의 예약만 조회
         .onChildAdded
         .listen((event) async {
       try {
@@ -60,6 +66,14 @@ class ManagerNotificationService {
         // 예약 데이터 파싱
         final rawData = event.snapshot.value as Map<Object?, Object?>;
         final data = Map<String, dynamic>.from(rawData);
+
+        // createdAt 시간 확인
+        final createdAt = data['createdAt'] as int;
+        if (createdAt < startTime) {
+          //print('[로컬알림] 과거 예약 무시: ${DateTime.fromMillisecondsSinceEpoch(createdAt)}');
+          return;
+        }
+
         final storeId = data['storeId'] as String;
 
         //print('[로컬알림] 예약 데이터 파싱 완료: ${data.toString()}');
@@ -102,8 +116,8 @@ class ManagerNotificationService {
 
           try {
             await NotificationService.showLocalNotification(
-              title: '새로운 예약이 들어왔습니다',
-              body: '메뉴: $menuInfo\n픽업 예정: $formattedTime',
+              title: '떠리 주문알림',
+              body: '$menuInfo 예약이 들어왔어요',
             );
             //print('[로컬알림] 알림 전송 성공 - 스태프: $staffId');
           } catch (e) {
