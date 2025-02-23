@@ -47,8 +47,21 @@ class _CustomerReciptViewState extends State<CustomerReciptView> {
 
     final reservationsRef =
         FirebaseDatabase.instance.ref().child('reservations');
+    Map<String, String> previousStatuses = {};
 
-    // 사용자의 예약들을 감시
+    // 초기 상태 저장을 위한 리스너
+    reservationsRef
+        .orderByChild('userId')
+        .equalTo(userId)
+        .onChildAdded
+        .listen((event) {
+      final reservationData = event.snapshot.value as Map<dynamic, dynamic>;
+      final status = reservationData['status'] as String;
+      final reservationId = event.snapshot.key ?? '';
+      previousStatuses[reservationId] = status;
+    });
+
+    // 상태 변경 감지 리스너
     _reservationSubscription = reservationsRef
         .orderByChild('userId')
         .equalTo(userId)
@@ -56,15 +69,18 @@ class _CustomerReciptViewState extends State<CustomerReciptView> {
         .listen((event) {
       final reservationData = event.snapshot.value as Map<dynamic, dynamic>;
       final newStatus = reservationData['status'] as String;
+      final reservationId = event.snapshot.key ?? '';
 
-      // 상태가 'ready'로 변경되었을 때 알림 표시
-      if (newStatus == 'ready') {
+      final previousStatus = previousStatuses[reservationId];
+      previousStatuses[reservationId] = newStatus;
+
+      if (previousStatus == 'pending' && newStatus == 'ready') {
         NotificationService.showLocalNotification(
           title: '주문하신 메뉴가 준비되었어요!',
           body: '${reservationData['storeName']}에서 픽업해주세요.',
         );
       }
-      if (newStatus == 'rejected') {
+      if (previousStatus == 'pending' && newStatus == 'rejected') {
         NotificationService.showLocalNotification(
           title: '주문이 거절되었어요!',
           body: '${reservationData['storeName']} 요청으로 거절되었어요.',

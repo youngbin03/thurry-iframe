@@ -15,6 +15,7 @@ import 'package:flutter_svg/flutter_svg.dart';
 import '../services/cart_service.dart';
 import '../services/store_service.dart';
 import 'package:intl/intl.dart';
+import 'package:firebase_database/firebase_database.dart';
 
 class StoreHomeView extends StatefulWidget {
   final String storeName;
@@ -35,13 +36,16 @@ class _StoreHomeViewState extends State<StoreHomeView> {
   final PageController _pageController = PageController();
   Timer? _timer;
   StreamSubscription? _stockSubscription;
+  StreamSubscription? _menuSubscription;
   final RefreshController _refreshController = RefreshController();
+  StreamSubscription? _dailyStockSubscription;
 
   @override
   void initState() {
     super.initState();
     _startImageTimer();
     _initializeStoreData();
+    _setupStockListener();
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _precacheStoreImages();
@@ -56,11 +60,47 @@ class _StoreHomeViewState extends State<StoreHomeView> {
     }
   }
 
+  void _setupStockListener() {
+    final storeService = context.read<StoreService>();
+    final store = storeService.getStoreByName(widget.storeName);
+    if (store == null) return;
+
+    // 1. dailyDiscounts 리스너 (재고, 할인율)
+    final today = DateTime.now().toString().split(' ')[0].replaceAll('-', '');
+    final dailyDiscountsRef = FirebaseDatabase.instance
+        .ref()
+        .child('dailyDiscounts')
+        .child(store.id)
+        .child(today);
+
+    // 2. menus 리스너 (메뉴 추가/삭제)
+    final menusRef = FirebaseDatabase.instance
+        .ref()
+        .child('stores')
+        .child(store.id)
+        .child('menus');
+
+    _stockSubscription = dailyDiscountsRef.onValue.listen((event) {
+      if (!mounted) return;
+      storeService.loadStoreDailyStock(store.id).then((_) {
+        if (mounted) setState(() {});
+      });
+    });
+
+    _menuSubscription = menusRef.onValue.listen((event) {
+      if (!mounted) return;
+      storeService.loadStoreMenus(store.id).then((_) {
+        if (mounted) setState(() {});
+      });
+    });
+  }
+
   @override
   void dispose() {
     _refreshController.dispose();
     _timer?.cancel();
     _stockSubscription?.cancel();
+    _menuSubscription?.cancel();
     _pageController.dispose();
     super.dispose();
   }
@@ -481,118 +521,7 @@ class _StoreHomeViewState extends State<StoreHomeView> {
                       children: [
                         Text('할인 메뉴', style: theme.typo.headline2),
                         const SizedBox(height: 12),
-                        Consumer<StoreService>(
-                          builder: (context, storeService, child) {
-                            final availableProducts =
-                                storeService.getAvailableProducts(store.name);
-
-                            if (availableProducts.isEmpty) {
-                              return Container(
-                                padding: const EdgeInsets.symmetric(
-                                    horizontal: 20, vertical: 28),
-                                width: double.infinity,
-                                decoration: BoxDecoration(
-                                  color: theme.color.surface,
-                                  borderRadius: BorderRadius.circular(16),
-                                  border: Border.all(
-                                    color: theme.color.primary.withOpacity(0.3),
-                                    width: 1,
-                                  ),
-                                ),
-                                child: Column(
-                                  mainAxisAlignment: MainAxisAlignment.center,
-                                  children: [
-                                    Container(
-                                      padding: const EdgeInsets.all(20),
-                                      decoration: BoxDecoration(
-                                        shape: BoxShape.circle,
-                                        color: theme.color.primary
-                                            .withOpacity(0.05),
-                                      ),
-                                      child: Image.asset(
-                                        'assets/images/ThurryLogo2.png',
-                                        height: 60,
-                                        color: theme.color.primary
-                                            .withOpacity(0.7),
-                                      ),
-                                    ),
-                                    const SizedBox(height: 24),
-                                    Text(
-                                      '오늘의 할인 상품이 모두 소진되었어요',
-                                      style: theme.typo.headline4.copyWith(
-                                        color: theme.color.subtext,
-                                        fontWeight: FontWeight.w600,
-                                      ),
-                                    ),
-                                    const SizedBox(height: 8),
-                                    Text(
-                                      '내일 새로운 상품으로 찾아뵙겠습니다!',
-                                      style: theme.typo.body1.copyWith(
-                                        color: theme.color.primary,
-                                      ),
-                                    ),
-                                    const SizedBox(height: 24),
-                                    Container(
-                                      padding: const EdgeInsets.symmetric(
-                                        horizontal: 20,
-                                        vertical: 12,
-                                      ),
-                                      decoration: BoxDecoration(
-                                        color: theme.color.primary
-                                            .withOpacity(0.1),
-                                        borderRadius: BorderRadius.circular(30),
-                                      ),
-                                      child: Row(
-                                        mainAxisSize: MainAxisSize.min,
-                                        children: [
-                                          Icon(
-                                            Icons.notifications_none,
-                                            size: 20,
-                                            color: theme.color.primary,
-                                          ),
-                                          const SizedBox(width: 8),
-                                          Text(
-                                            '매장 오픈 알림 받기',
-                                            style: theme.typo.body1.copyWith(
-                                              color: theme.color.primary,
-                                              fontWeight: FontWeight.w600,
-                                            ),
-                                          ),
-                                        ],
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              );
-                            }
-
-                            return GridView.builder(
-                              padding: const EdgeInsets.only(top: 8),
-                              shrinkWrap: true,
-                              physics: const NeverScrollableScrollPhysics(),
-                              gridDelegate:
-                                  SliverGridDelegateWithFixedCrossAxisCount(
-                                crossAxisCount: 2,
-                                childAspectRatio:
-                                    MediaQuery.of(context).size.width > 600
-                                        ? 0.9
-                                        : 0.8,
-                                crossAxisSpacing: 12,
-                                mainAxisSpacing: 12,
-                              ),
-                              itemCount: storeService
-                                  .getAvailableProducts(store.name)
-                                  .length,
-                              itemBuilder: (context, index) {
-                                return _buildMenuItem(
-                                  theme,
-                                  storeService
-                                      .getAvailableProducts(store.name)[index],
-                                );
-                              },
-                            );
-                          },
-                        ),
+                        _buildMenuGrid(context, store, theme),
                       ],
                     ),
                   ),
@@ -746,6 +675,143 @@ class _StoreHomeViewState extends State<StoreHomeView> {
             ),
         ],
       ),
+    );
+  }
+
+  Widget _buildMenuGrid(BuildContext context, Store store, AppTheme theme) {
+    final today = DateTime.now().toString().split(' ')[0].replaceAll('-', '');
+
+    return StreamBuilder<DatabaseEvent>(
+      stream: FirebaseDatabase.instance
+          .ref()
+          .child('dailyDiscounts')
+          .child(store.id)
+          .child(today)
+          .onValue,
+      builder: (context, dailySnapshot) {
+        // dailyDiscounts에서 메뉴 정보 직접 가져오기
+        List<Product> availableProducts = [];
+
+        if (dailySnapshot.hasData &&
+            dailySnapshot.data!.snapshot.value != null) {
+          final dailyData =
+              dailySnapshot.data!.snapshot.value as Map<dynamic, dynamic>;
+          dailyData.forEach((key, value) {
+            final menuData = value as Map<dynamic, dynamic>;
+            final menuName = menuData['menuName'] as String;
+            // store.products에서 해당 메뉴 찾기
+            final product = store.products.firstWhere(
+              (p) => p.name == menuName,
+              orElse: () => Product(
+                name: '',
+                price: 0,
+                description: '',
+                imageUrl: '',
+                stock: 0,
+              ),
+            );
+            if (product.name.isNotEmpty) {
+              availableProducts.add(product);
+            }
+          });
+        }
+
+        if (availableProducts.isEmpty) {
+          return Container(
+            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 28),
+            width: double.infinity,
+            decoration: BoxDecoration(
+              color: theme.color.surface,
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(
+                color: theme.color.primary.withOpacity(0.3),
+                width: 1,
+              ),
+            ),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Container(
+                  padding: const EdgeInsets.all(20),
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: theme.color.primary.withOpacity(0.05),
+                  ),
+                  child: Image.asset(
+                    'assets/images/ThurryLogo2.png',
+                    height: 60,
+                    color: theme.color.primary.withOpacity(0.7),
+                  ),
+                ),
+                const SizedBox(height: 24),
+                Text(
+                  '오늘의 할인 상품이 모두 소진되었어요',
+                  style: theme.typo.headline4.copyWith(
+                    color: theme.color.subtext,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  '내일 새로운 상품으로 찾아뵙겠습니다!',
+                  style: theme.typo.body1.copyWith(
+                    color: theme.color.primary,
+                  ),
+                ),
+                const SizedBox(height: 24),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 20,
+                    vertical: 12,
+                  ),
+                  decoration: BoxDecoration(
+                    color: theme.color.primary.withOpacity(0.1),
+                    borderRadius: BorderRadius.circular(30),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        Icons.notifications_none,
+                        size: 20,
+                        color: theme.color.primary,
+                      ),
+                      const SizedBox(width: 8),
+                      Text(
+                        '매장 오픈 알림 받기',
+                        style: theme.typo.body1.copyWith(
+                          color: theme.color.primary,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          );
+        }
+
+        return GridView.builder(
+          padding: const EdgeInsets.only(top: 8),
+          shrinkWrap: true,
+          physics: const NeverScrollableScrollPhysics(),
+          gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+            crossAxisCount: 2,
+            childAspectRatio:
+                MediaQuery.of(context).size.width > 600 ? 0.9 : 0.8,
+            crossAxisSpacing: 12,
+            mainAxisSpacing: 12,
+          ),
+          itemCount: availableProducts.length,
+          itemBuilder: (context, index) {
+            return _buildMenuItem(
+              theme,
+              availableProducts[index],
+            );
+          },
+        );
+      },
     );
   }
 

@@ -45,6 +45,7 @@ class Store {
     String? walkingTime,
     double? latitude,
     double? longitude,
+    List<Product>? products,
   }) {
     return Store(
       id: id,
@@ -54,7 +55,7 @@ class Store {
       openingTime: openingTime,
       remainingItems: remainingItems,
       walkingTime: walkingTime ?? this.walkingTime,
-      products: products,
+      products: products ?? this.products,
       discountRate: discountRate,
       menuImages: menuImages,
       imageUrls: imageUrls,

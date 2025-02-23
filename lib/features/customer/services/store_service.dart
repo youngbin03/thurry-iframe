@@ -429,18 +429,21 @@ class StoreService with ChangeNotifier {
   int getDiscountedPrice(String storeId, Product product) {
     try {
       if (_dailyDiscountMap.containsKey(storeId)) {
-        final menuData = _dailyDiscountMap[storeId]!.entries.firstWhere(
+        final menuData = _dailyDiscountMap[storeId]!
+            .entries
+            .firstWhere(
               (entry) => entry.value['menuName'] == product.name,
               orElse: () => MapEntry('', {}),
-            );
+            )
+            .value;
 
-        if (menuData.value.isNotEmpty &&
-            menuData.value['discountedRate'] != null &&
-            menuData.value['quantity'] != null &&
-            menuData.value['quantity'] > 0) {
-          final discountRate = (menuData.value['discountedRate'] is int)
-              ? (menuData.value['discountedRate'] as int).toDouble()
-              : menuData.value['discountedRate'] as double;
+        if (menuData.isNotEmpty &&
+            menuData['discountedRate'] != null &&
+            menuData['quantity'] != null &&
+            menuData['quantity'] > 0) {
+          final discountRate = (menuData['discountedRate'] is int)
+              ? (menuData['discountedRate'] as int).toDouble()
+              : menuData['discountedRate'] as double;
 
           final discountedPrice = (product.price * (1 - discountRate)).round();
           return discountedPrice;
@@ -664,6 +667,26 @@ class StoreService with ChangeNotifier {
     } catch (e) {
       print('DEBUG: 재고 확인 에러: $e');
       return false;
+    }
+  }
+
+  Future<void> loadStoreMenus(String storeId) async {
+    final storeRef =
+        FirebaseDatabase.instance.ref().child('stores').child(storeId);
+    final snapshot = await storeRef.child('menus').get();
+
+    if (snapshot.exists) {
+      final storeIndex = _stores.indexWhere((s) => s.id == storeId);
+      if (storeIndex != -1) {
+        final storeData = snapshot.value as Map<dynamic, dynamic>;
+        final products = storeData.entries.map((e) {
+          final menuData = Map<String, dynamic>.from(e.value as Map);
+          return Product.fromJson(menuData);
+        }).toList();
+
+        _stores[storeIndex] = _stores[storeIndex].copyWith(products: products);
+        notifyListeners();
+      }
     }
   }
 }
