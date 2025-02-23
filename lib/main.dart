@@ -42,6 +42,7 @@ void main() async {
 
     // 2. Firebase 코어 초기화
     await Firebase.initializeApp(
+      name: 'Thurry',
       options: DefaultFirebaseOptions.currentPlatform,
     );
 
