@@ -389,6 +389,7 @@ class _CustomerReciptViewState extends State<CustomerReciptView> {
                                 ),
                               ),
                               child: ExpansionTile(
+                                initiallyExpanded: true,
                                 tilePadding:
                                     const EdgeInsets.symmetric(horizontal: 16),
                                 title: Text(

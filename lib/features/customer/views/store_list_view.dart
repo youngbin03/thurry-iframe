@@ -6,84 +6,103 @@ import 'package:Thurry/theme/foundation/app_theme.dart';
 import 'package:Thurry/widgets/store_card.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:pull_to_refresh/pull_to_refresh.dart';
 import '../../../services/theme_service.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import '../services/cart_service.dart';
 import '../services/store_service.dart';
 
 class StoreListView extends StatefulWidget {
-  const StoreListView({Key? key}) : super(key: key);
+  const StoreListView({super.key});
 
   @override
-  State<StoreListView> createState() => _StoreListViewState();
+  StoreListViewState createState() => StoreListViewState();
 }
 
-class _StoreListViewState extends State<StoreListView> {
+class StoreListViewState extends State<StoreListView> {
   bool _showSearch = false;
   bool _isLoading = true;
+  bool _isRefreshing = false;
   final _searchFocusNode = FocusNode();
   final Set<String> _loadedStores = {};
+  final RefreshController _refreshController = RefreshController();
 
   @override
   void initState() {
     super.initState();
-    _initializeAllStores();
+    _initializeStores(isInitialLoad: true);
   }
 
-  Future<void> _initializeAllStores() async {
+  Future<void> _initializeStores({bool isInitialLoad = false}) async {
+    if (isInitialLoad) {
+      setState(() => _isLoading = true);
+    }
+
     try {
-      //print('DEBUG: 매장 정보 로드 시작');
       final storeService = context.read<StoreService>();
 
-      setState(() => _isLoading = true);
-
       // 1. 기본 매장 정보 로드
-      //print('DEBUG: 기본 매장 정보 로드 중');
       await storeService.loadStores();
-      //print('DEBUG: 전체 매장 수: ${storeService.stores.length}');
 
-      // 2. 각 매장의 재고 정보만 먼저 확인
+      // 2. 재고 있는 매장 우선 로드
       final storesWithStock = <Store>[];
       final storesWithoutStock = <Store>[];
 
       for (final store in storeService.stores) {
-        final stockInfo = await storeService.checkStoreHasStock(store.id);
-        if (stockInfo) {
-          storesWithStock.add(store);
-        } else {
-          storesWithoutStock.add(store);
+        if (!_loadedStores.contains(store.id)) {
+          final hasStock = await storeService.checkStoreHasStock(store.id);
+          if (hasStock) {
+            storesWithStock.add(store);
+          } else {
+            storesWithoutStock.add(store);
+          }
         }
       }
 
-      //print('DEBUG: 재고 있는 매장 수: ${storesWithStock.length}');
-
       // 3. 재고 있는 매장 먼저 상세 정보 로드
       await Future.wait(
-          storesWithStock.map((store) => _loadStoreDetails(store)));
+        storesWithStock.map((store) => _loadStoreDetails(store)),
+      );
 
-      // 4. 나머지 매장 백그라운드로 로드
-      Future.wait(storesWithoutStock.map((store) => _loadStoreDetails(store)));
-
-      //print('DEBUG: 매장 정보 로드 완료');
+      // 4. 나머지 매장은 백그라운드로 로드
+      if (!_isRefreshing) {
+        // 새로고침 중이 아닐 때만 백그라운드 로드
+        _loadRemainingStores(storesWithoutStock);
+      }
     } catch (e) {
-      //print('DEBUG: 매장 정보 로드 에러: $e');
+      print('매장 정보 로드 에러: $e');
     } finally {
       if (mounted) {
         setState(() => _isLoading = false);
+      }
+      if (_isRefreshing) {
+        _refreshController.refreshCompleted();
+        setState(() => _isRefreshing = false);
       }
     }
   }
 
   Future<void> _loadStoreDetails(Store store) async {
+    if (!mounted) return;
+
+    final storeService = context.read<StoreService>();
     if (!_loadedStores.contains(store.id)) {
-      //print('DEBUG: 매장 상세 정보 로드 중: ${store.name}');
-      final storeService = context.read<StoreService>();
       _loadedStores.add(store.id);
       await storeService.loadStoreDailyStock(store.id);
-      // 이미지는 백그라운드에서 로드
+
+      // 이미지 프리캐싱은 별도 스트림으로 처리
       _precacheStoreImages(store).catchError((e) {
         print('이미지 프리캐싱 에러: $e');
       });
+    }
+  }
+
+  Future<void> _loadRemainingStores(List<Store> stores) async {
+    for (final store in stores) {
+      if (!mounted) return;
+      if (!_loadedStores.contains(store.id)) {
+        await _loadStoreDetails(store);
+      }
     }
   }
 
@@ -119,6 +138,7 @@ class _StoreListViewState extends State<StoreListView> {
   @override
   void dispose() {
     _searchFocusNode.dispose();
+    _refreshController.dispose();
     super.dispose();
   }
 
@@ -187,6 +207,17 @@ class _StoreListViewState extends State<StoreListView> {
     final cartService = context.watch<CartService>();
     final storeService = context.watch<StoreService>();
 
+    if (_isLoading) {
+      return Scaffold(
+        backgroundColor: theme.color.surface,
+        body: Center(
+          child: CircularProgressIndicator(
+            color: theme.color.primary,
+          ),
+        ),
+      );
+    }
+
     // 매장을 재고 수량과 도보 시간에 따라 정렬
     final sortedStores = [...storeService.stores]..sort((a, b) {
         final stockA = storeService.getStoreTotalStock(a.id);
@@ -196,12 +227,10 @@ class _StoreListViewState extends State<StoreListView> {
         if (stockA == 0 && stockB > 0) return 1;
         if (stockA > 0 && stockB == 0) return -1;
         if (stockA == 0 && stockB == 0) {
-          // 둘 다 재고가 0이면 도보 시간으로 정렬
           return a.walkingTime.compareTo(b.walkingTime);
         }
 
-        // 재고가 있는 매장들은 도보 시간으로 정렬
-        return b.walkingTime.compareTo(a.walkingTime);
+        return a.walkingTime.compareTo(b.walkingTime);
       });
 
     return Scaffold(
@@ -285,50 +314,100 @@ class _StoreListViewState extends State<StoreListView> {
           const SizedBox(width: 8),
         ],
       ),
-      body: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 8),
-        child: ListView.separated(
-          itemCount: sortedStores.length,
-          separatorBuilder: (context, index) => Divider(
-            color: theme.color.secondary.withOpacity(0.3),
-            height: 1,
-            thickness: 1,
+      body: SmartRefresher(
+        enablePullDown: true,
+        controller: _refreshController,
+        onRefresh: onRefresh,
+        header: WaterDropHeader(
+          waterDropColor: theme.color.primary,
+          complete: Text(
+            '새로고침 완료',
+            style: theme.typo.body2.copyWith(color: theme.color.primary),
           ),
-          itemBuilder: (context, index) {
-            final store = sortedStores[index];
+          failed: Text(
+            '새로고침 실패',
+            style: theme.typo.body2.copyWith(color: theme.color.tertiary),
+          ),
+        ),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 8),
+          child: ListView.separated(
+            itemCount: sortedStores.length,
+            separatorBuilder: (context, index) => Divider(
+              color: theme.color.secondary.withOpacity(0.3),
+              height: 1,
+              thickness: 1,
+            ),
+            itemBuilder: (context, index) {
+              final store = sortedStores[index];
 
-            // 아직 로드되지 않은 매장의 데이터만 로드
-            if (!_loadedStores.contains(store.id)) {
-              _loadedStores.add(store.id); // 먼저 추가하여 중복 호출 방지
-              storeService.loadStoreDailyStock(store.id);
-              _precacheStoreImages(store);
-            }
+              // 아직 로드되지 않은 매장의 데이터만 로드
+              if (!_loadedStores.contains(store.id)) {
+                _loadedStores.add(store.id); // 먼저 추가하여 중복 호출 방지
+                storeService.loadStoreDailyStock(store.id);
+                _precacheStoreImages(store);
+              }
 
-            final remainingItems = store.products.fold(
-              0,
-              (sum, product) => sum + product.stock,
-            );
+              final remainingItems = store.products.fold(
+                0,
+                (sum, product) => sum + product.stock,
+              );
 
-            return StoreCard(
-              theme: theme,
-              store: store,
-              remainingItems: remainingItems,
-              onTap: () async {
-                final storeService = context.read<StoreService>();
-                await storeService.loadStoreDailyStock(store.id);
-                Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                    builder: (context) => StoreHomeView(
-                      storeName: store.name,
+              return StoreCard(
+                theme: theme,
+                store: store,
+                remainingItems: remainingItems,
+                onTap: () async {
+                  final storeService = context.read<StoreService>();
+                  await storeService.loadStoreDailyStock(store.id);
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (context) => StoreHomeView(
+                        storeName: store.name,
+                      ),
                     ),
-                  ),
-                );
-              },
-            );
-          },
+                  );
+                },
+              );
+            },
+          ),
         ),
       ),
     );
+  }
+
+  Future<void> onRefresh() async {
+    if (_isRefreshing) return;
+
+    setState(() => _isRefreshing = true);
+    _loadedStores.clear();
+
+    try {
+      final storeService = context.read<StoreService>();
+
+      // 1. 기본 매장 정보 새로고침
+      await storeService.loadStores();
+
+      // 2. 각 매장의 재고 정보 새로고침
+      for (final store in storeService.stores) {
+        if (!mounted) break;
+        await storeService.loadStoreDailyStock(store.id);
+      }
+
+      if (mounted) {
+        setState(() {}); // UI 갱신
+        _refreshController.refreshCompleted();
+      }
+    } catch (e) {
+      print('새로고침 실패: $e');
+      if (mounted) {
+        _refreshController.refreshFailed();
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _isRefreshing = false);
+      }
+    }
   }
 }

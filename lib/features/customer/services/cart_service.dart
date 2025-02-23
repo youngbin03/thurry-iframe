@@ -239,4 +239,71 @@ class CartService with ChangeNotifier {
       return true;
     }
   }
+
+  /// 장바구니 아이템들의 재고 상태를 확인
+  /// 반환값: {상품명: 부족한 수량} 형태의 맵. 빈 맵이면 모든 상품이 구매 가능
+  Map<String, int> checkStockAvailability() {
+    Map<String, int> insufficientItems = {};
+
+    for (var item in cartItemList) {
+      final currentStock = _storeService.getDailyStock(item.product.name);
+      if (currentStock < item.count) {
+        insufficientItems[item.product.name] = item.count - currentStock;
+      }
+    }
+
+    return insufficientItems;
+  }
+
+  /// 선택된 장바구니 아이템들의 재고 상태를 확인
+  Map<String, int> checkSelectedStockAvailability() {
+    Map<String, int> insufficientItems = {};
+
+    for (var item in selectedCartItemList) {
+      final currentStock = _storeService.getDailyStock(item.product.name);
+      if (currentStock < item.count) {
+        insufficientItems[item.product.name] = item.count - currentStock;
+      }
+    }
+
+    return insufficientItems;
+  }
+
+  /// 장바구니 아이템들의 재고를 확인하고 자동으로 조정
+  /// 반환값: 수정된 아이템 목록 (수량이 조정되거나 제거된 아이템들)
+  List<CartItem> adjustCartItemsToStock() {
+    List<CartItem> adjustedItems = [];
+    List<CartItem> newCartItemList = [];
+
+    for (var item in cartItemList) {
+      final currentStock = _storeService.getDailyStock(item.product.name);
+
+      if (currentStock <= 0) {
+        // 재고가 없는 경우 아이템 제거
+        adjustedItems.add(item);
+      } else if (currentStock < item.count) {
+        // 재고가 부족한 경우 수량 조정
+        final adjustedItem = item.copyWith(count: currentStock);
+        newCartItemList.add(adjustedItem);
+        adjustedItems.add(item);
+      } else {
+        // 재고가 충분한 경우 그대로 유지
+        newCartItemList.add(item);
+      }
+    }
+
+    if (adjustedItems.isNotEmpty) {
+      cartItemList = newCartItemList.toImmutable();
+      notifyListeners();
+    }
+
+    return adjustedItems;
+  }
+
+  /// 매장 재고 정보 새로고침
+  Future<void> refreshStockInfo() async {
+    for (var item in cartItemList) {
+      await _storeService.loadStoreDailyStock(item.store.id);
+    }
+  }
 }

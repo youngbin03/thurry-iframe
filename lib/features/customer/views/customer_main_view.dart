@@ -20,24 +20,25 @@ class CustomerMainView extends StatefulWidget {
 }
 
 class _CustomerMainViewState extends State<CustomerMainView> {
-  int _selectedIndex = 0;
-
-  final List<Widget> _screens = [
-    const StoreListView(),
-    const CustomerReciptView(items: [], totalAmount: 0),
-    const ProfileView(),
-  ];
+  late int _selectedIndex;
+  final GlobalKey<StoreListViewState> _storeListKey = GlobalKey();
+  late List<Widget> _screens;
 
   @override
   void initState() {
     super.initState();
+    print('Initial Index: ${widget.initialIndex}');
     _selectedIndex = widget.initialIndex;
+    _screens = [
+      StoreListView(key: _storeListKey),
+      const CustomerReciptView(),
+      const ProfileView(),
+    ];
   }
 
   @override
   Widget build(BuildContext context) {
     final theme = context.watch<ThemeService>().theme;
-
     return Scaffold(
       body: IndexedStack(
         index: _selectedIndex,
@@ -110,6 +111,9 @@ class _CustomerMainViewState extends State<CustomerMainView> {
             ),
           ],
           onTap: (index) {
+            if (_selectedIndex == index && index == 0) {
+              _storeListKey.currentState?.onRefresh();
+            }
             setState(() {
               _selectedIndex = index;
             });

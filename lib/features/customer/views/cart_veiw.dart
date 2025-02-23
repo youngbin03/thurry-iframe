@@ -8,14 +8,75 @@ import 'package:provider/provider.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:intl/intl.dart';
 import 'package:uuid/uuid.dart';
-
+import 'customer_main_view.dart';
 import '../services/cart_service.dart';
 import '../models/cart_item.dart';
 import '../models/store.dart';
 import 'toss_payments_screen.dart';
 
-class CartView extends StatelessWidget {
+class CartView extends StatefulWidget {
   const CartView({super.key});
+
+  @override
+  State<CartView> createState() => _CartViewState();
+}
+
+class _CartViewState extends State<CartView> {
+  @override
+  void initState() {
+    super.initState();
+    _checkStockOnEntry();
+  }
+
+  Future<void> _checkStockOnEntry() async {
+    final cartService = context.read<CartService>();
+    final storeService = context.read<StoreService>();
+
+    // 재고 정보 새로고침
+    await cartService.refreshStockInfo();
+
+    // 장바구니 아이템 재고 확인 및 자동 조정
+    final adjustedItems = cartService.adjustCartItemsToStock();
+
+    if (adjustedItems.isNotEmpty && mounted) {
+      _StockChangeDialog.show(
+        context: context,
+        adjustedItems: adjustedItems,
+        storeService: storeService,
+      );
+    }
+  }
+
+  void _showInsufficientStockDialog(
+      BuildContext context, Map<String, int> insufficientItems) {
+    final theme = context.read<ThemeService>().theme;
+
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text('재고 부족 알림'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('다음 상품의 재고가 부족합니다:'),
+            const SizedBox(height: 8),
+            ...insufficientItems.entries.map(
+              (entry) => Text('• ${entry.key}: ${entry.value}개 부족'),
+            ),
+            const SizedBox(height: 16),
+            Text('장바구니를 수정해주세요.'),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: Text('확인'),
+          ),
+        ],
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -302,57 +363,44 @@ class CartView extends StatelessWidget {
                         onPressed: cartService.selectedCartItemList.isEmpty
                             ? null
                             : () async {
-                                final orderId = const Uuid().v4();
-                                final reservationService =
-                                    Provider.of<ReservationService>(context,
-                                        listen: false);
+                                // 예약 전 재고 정보 새로고침
+                                await cartService.refreshStockInfo();
 
-                                // ✅ async 함수에서 await 사용 가능
-                                // final paymentResult = await Navigator.push(
-                                //   context,
-                                //   MaterialPageRoute(
-                                //     builder: (context) => TossPaymentsScreen(
-                                //       amount: cartService.selectedTotalAmount,
-                                //       orderId: orderId,
-                                //       orderName: "장바구니 결제",
-                                //     ),
-                                //   ),
-                                // );
+                                // 장바구니 아이템 재고 확인 및 자동 조정
+                                final adjustedItems =
+                                    cartService.adjustCartItemsToStock();
 
-                                if (true) {
-                                  // ✅ 결제 성공 후 예약 생성
-                                  try {
-                                    await reservationService.createReservations(
-                                      items: cartService.selectedCartItemList,
-                                      paymentMethod: "토스페이먼츠",
-                                    );
+                                if (adjustedItems.isNotEmpty) {
+                                  _StockChangeDialog.show(
+                                    context: context,
+                                    adjustedItems: adjustedItems,
+                                    storeService: context.read<StoreService>(),
+                                    additionalMessage:
+                                        '수정된 수량으로 다시 예약을 시도해주세요.',
+                                  );
+                                  return;
+                                }
 
-                                    cartService.clear();
-
-                                    showCustomToast(
-                                      context: context,
-                                      message: "예약이 완료되었습니다!",
-                                      theme: theme,
-                                      isSuccess: true,
-                                    );
-                                    // ✅ 예약 화면으로 이동
-                                    Navigator.pop(context);
-                                    Navigator.pop(context);
-
-                                    Navigator.pushNamed(
-                                        context, '/reservation');
-                                  } catch (e) {
-                                    showCustomToast(
-                                      context: context,
-                                      message: "예약 생성에 실패했습니다. 다시 시도해주세요.",
-                                      theme: theme,
-                                      isSuccess: false,
+                                try {
+                                  final success =
+                                      await cartService.processPayment(
+                                    context.read<ReservationService>(),
+                                  );
+                                  if (success) {
+                                    // MaterialPageRoute를 직접 사용하여 CustomerMainView로 이동
+                                    Navigator.pushAndRemoveUntil(
+                                      context,
+                                      MaterialPageRoute(
+                                        builder: (context) =>
+                                            CustomerMainView(initialIndex: 1),
+                                      ),
+                                      (route) => false,
                                     );
                                   }
-                                } else {
+                                } catch (e) {
                                   showCustomToast(
                                     context: context,
-                                    message: "결제가 취소되었습니다.",
+                                    message: "예약 생성에 실패했습니다. 다시 시도해주세요.",
                                     theme: theme,
                                     isSuccess: false,
                                   );
@@ -591,5 +639,216 @@ class _CartItemTile extends StatelessWidget {
         ),
       ),
     );
+  }
+}
+
+class _StockChangeDialog extends StatelessWidget {
+  final List<CartItem> adjustedItems;
+  final StoreService storeService;
+  final String? additionalMessage;
+
+  const _StockChangeDialog({
+    required this.adjustedItems,
+    required this.storeService,
+    this.additionalMessage,
+  });
+
+  static void show({
+    required BuildContext context,
+    required List<CartItem> adjustedItems,
+    required StoreService storeService,
+    String? additionalMessage,
+  }) {
+    final theme = context.read<ThemeService>().theme;
+
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(20),
+        ),
+        title: Row(
+          children: [
+            Icon(
+              Icons.info_outline,
+              color: theme.color.primary,
+              size: 28,
+            ),
+            const SizedBox(width: 12),
+            Text(
+              '장바구니 변경 알림',
+              style: theme.typo.headline3.copyWith(
+                color: theme.color.text,
+              ),
+            ),
+          ],
+        ),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              '재고 변동으로 인해 다음 상품의 수량이\n자동으로 조정되었습니다.',
+              style: theme.typo.body1.copyWith(
+                color: theme.color.subtext,
+              ),
+            ),
+            const SizedBox(height: 16),
+            Container(
+              decoration: BoxDecoration(
+                color: theme.color.surface,
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(
+                  color: theme.color.hint.withOpacity(0.3),
+                ),
+              ),
+              child: Column(
+                children: [
+                  ...adjustedItems.map((item) {
+                    final newStock =
+                        storeService.getDailyStock(item.product.name);
+                    return Container(
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        border: Border(
+                          bottom: BorderSide(
+                            color: theme.color.hint.withOpacity(0.3),
+                          ),
+                        ),
+                      ),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  item.product.name,
+                                  style: theme.typo.subtitle1.copyWith(
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                                const SizedBox(height: 4),
+                                Row(
+                                  children: [
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 8,
+                                        vertical: 4,
+                                      ),
+                                      decoration: BoxDecoration(
+                                        color:
+                                            theme.color.hint.withOpacity(0.1),
+                                        borderRadius: BorderRadius.circular(6),
+                                      ),
+                                      child: Text(
+                                        '${item.count}개',
+                                        style: theme.typo.body2.copyWith(
+                                          color: theme.color.subtext,
+                                          decoration:
+                                              TextDecoration.lineThrough,
+                                        ),
+                                      ),
+                                    ),
+                                    const SizedBox(width: 8),
+                                    Icon(
+                                      Icons.arrow_forward,
+                                      size: 16,
+                                      color: theme.color.primary,
+                                    ),
+                                    const SizedBox(width: 8),
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 8,
+                                        vertical: 4,
+                                      ),
+                                      decoration: BoxDecoration(
+                                        color: theme.color.primary
+                                            .withOpacity(0.1),
+                                        borderRadius: BorderRadius.circular(6),
+                                      ),
+                                      child: Text(
+                                        '${newStock}개',
+                                        style: theme.typo.body2.copyWith(
+                                          color: theme.color.primary,
+                                          fontWeight: FontWeight.bold,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                    );
+                  }).toList(),
+                ],
+              ),
+            ),
+            if (additionalMessage != null) ...[
+              const SizedBox(height: 16),
+              Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: theme.color.primary.withOpacity(0.1),
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(
+                    color: theme.color.primary.withOpacity(0.3),
+                  ),
+                ),
+                child: Row(
+                  children: [
+                    Icon(
+                      Icons.info_outline,
+                      color: theme.color.primary,
+                      size: 20,
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        additionalMessage,
+                        style: theme.typo.body2.copyWith(
+                          color: theme.color.primary,
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            style: TextButton.styleFrom(
+              padding: const EdgeInsets.symmetric(
+                horizontal: 24,
+                vertical: 12,
+              ),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12),
+              ),
+            ),
+            child: Text(
+              '확인',
+              style: theme.typo.subtitle1.copyWith(
+                color: theme.color.primary,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+        ],
+        actionsPadding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return const SizedBox.shrink(); // 이 위젯은 직접 사용되지 않습니다.
   }
 }

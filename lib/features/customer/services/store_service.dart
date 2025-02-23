@@ -483,7 +483,7 @@ class StoreService with ChangeNotifier {
           return discountRate;
         }
       }
-      print('할인 정보 없음, 기본값 0.0 반환');
+      //print('할인 정보 없음, 기본값 0.0 반환');
       return 0.0;
     } catch (e) {
       print('할인율 계산 중 오류 발생: $e');
