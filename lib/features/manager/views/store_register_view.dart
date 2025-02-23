@@ -467,7 +467,7 @@ class _StoreRegisterViewState extends State<StoreRegisterView> {
                               final ImagePicker picker = ImagePicker();
                               final XFile? image = await picker.pickImage(
                                 source: ImageSource.gallery,
-                                imageQuality: 85,
+                                imageQuality: 50,
                                 maxWidth: 1024,
                               );
                               if (image != null) {
