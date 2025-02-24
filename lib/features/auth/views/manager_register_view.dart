@@ -400,8 +400,14 @@ class _ManagerRegisterViewState extends State<ManagerRegisterView> {
             ),
             body: SafeArea(
               child: SingleChildScrollView(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
+                padding: EdgeInsets.only(
+                  left: 24,
+                  right: 24,
+                  top: 16,
+                  // 키보드 높이만큼 추가 padding을 부여하여, 키보드가 열리면
+                  // 약관 동의 컨테이너가 키보드 위로 올라가도록 합니다.
+                  bottom: MediaQuery.of(context).viewInsets.bottom + 16,
+                ),
                 child: Form(
                   key: _formKey,
                   autovalidateMode: AutovalidateMode.disabled,
