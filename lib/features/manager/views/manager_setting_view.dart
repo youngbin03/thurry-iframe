@@ -385,25 +385,25 @@ class _ManagerSettingViewState extends State<ManagerSettingView> {
                                       trailing: Text(_loginType ?? '',
                                           style: theme.typo.body2),
                                     ),
-                                    Divider(
-                                        height: 1,
-                                        color: theme.color.background),
-                                    SettingsTile.navigation(
-                                      leading: Icon(Icons.people_outline,
-                                          color: theme.color.primary),
-                                      title: Text('직원 관리'),
-                                      onPressed: (_) {
-                                        Navigator.push(
-                                          context,
-                                          MaterialPageRoute(
-                                            builder: (context) =>
-                                                StaffManagementView(
-                                              storeId: widget.storeId,
-                                            ),
-                                          ),
-                                        );
-                                      },
-                                    ),
+                                    // Divider(
+                                    //     height: 1,
+                                    //     color: theme.color.background),
+                                    // SettingsTile.navigation(
+                                    //   leading: Icon(Icons.people_outline,
+                                    //       color: theme.color.primary),
+                                    //   title: Text('직원 관리'),
+                                    //   onPressed: (_) {
+                                    //     Navigator.push(
+                                    //       context,
+                                    //       MaterialPageRoute(
+                                    //         builder: (context) =>
+                                    //             StaffManagementView(
+                                    //           storeId: widget.storeId,
+                                    //         ),
+                                    //       ),
+                                    //     );
+                                    //   },
+                                    // ),
                                   ],
                                 ),
                               ),

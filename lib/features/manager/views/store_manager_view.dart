@@ -16,6 +16,7 @@ import 'dart:io';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_database/firebase_database.dart';
 import 'package:firebase_storage/firebase_storage.dart';
+import '../../manager/views/manager_setting_view.dart';
 
 class StoreManagerView extends StatefulWidget {
   final String storeName;
@@ -60,7 +61,21 @@ class _StoreManagerViewState extends State<StoreManagerView> {
   }
 
   Future<void> _navigateToSettings() async {
-    Navigator.of(context).pushNamed('/manager_setting');
+    final storeService = context.read<StoreService>();
+    final storeId = await storeService
+        .getStoreIdByUserId(FirebaseAuth.instance.currentUser!.uid);
+
+    if (!mounted) return;
+
+    await Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (context) => ManagerSettingView(
+          storeId: storeId ?? '',
+        ),
+        fullscreenDialog: true, // 모달 형태로 전환
+      ),
+    );
   }
 
   Future<void> _loadStoreData() async {
@@ -181,63 +196,66 @@ class _StoreManagerViewState extends State<StoreManagerView> {
 
   @override
   Widget build(BuildContext context) {
-    return Consumer<StoreService>(
-      builder: (context, storeService, child) {
-        final theme = context.watch<ThemeService>().theme;
+    return GestureDetector(
+      onTap: () => FocusScope.of(context).unfocus(), // 화면 터치시 키보드 숨김
+      child: Consumer<StoreService>(
+        builder: (context, storeService, child) {
+          final theme = context.watch<ThemeService>().theme;
 
-        return Stack(
-          children: [
-            Scaffold(
-              appBar: AppBar(
-                automaticallyImplyLeading: false,
-                title: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 4),
-                  child: Text('매장정보', style: theme.typo.headline1),
+          return Stack(
+            children: [
+              Scaffold(
+                appBar: AppBar(
+                  automaticallyImplyLeading: false,
+                  title: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 4),
+                    child: Text('매장정보', style: theme.typo.headline1),
+                  ),
+                  actions: [
+                    IconButton(
+                      padding: const EdgeInsets.only(right: 16),
+                      icon: Icon(Icons.settings, color: theme.color.primary),
+                      onPressed: _navigateToSettings,
+                    ),
+                  ],
                 ),
-                actions: [
-                  IconButton(
-                    padding: const EdgeInsets.only(right: 16),
-                    icon: Icon(Icons.settings, color: theme.color.primary),
-                    onPressed: _navigateToSettings,
-                  ),
-                ],
-              ),
-              body: Form(
-                key: _formKey,
-                child: SingleChildScrollView(
-                  padding: EdgeInsets.only(
-                    top: 12,
-                    bottom: MediaQuery.of(context).padding.bottom + 100,
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      _buildImageManager(theme),
-                      const SizedBox(height: 16),
-                      _buildBasicInfo(theme),
-                      const SizedBox(height: 16),
-                      _buildMenuManager(theme),
-                    ],
+                body: Form(
+                  key: _formKey,
+                  child: SingleChildScrollView(
+                    padding: EdgeInsets.only(
+                      top: 12,
+                      bottom: MediaQuery.of(context).padding.bottom + 100,
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        _buildImageManager(theme),
+                        const SizedBox(height: 16),
+                        _buildBasicInfo(theme),
+                        const SizedBox(height: 16),
+                        _buildMenuManager(theme),
+                      ],
+                    ),
                   ),
                 ),
+                floatingActionButtonLocation:
+                    FloatingActionButtonLocation.centerDocked,
+                floatingActionButton: BottomButton(
+                  text: '저장하기',
+                  onPressed: _handleSave,
+                  isEnabled: true,
+                  bottomPadding: 10,
+                ),
               ),
-              floatingActionButtonLocation:
-                  FloatingActionButtonLocation.centerDocked,
-              floatingActionButton: BottomButton(
-                text: '저장하기',
-                onPressed: _handleSave,
-                isEnabled: true,
-                bottomPadding: 10,
-              ),
-            ),
-            if (_isLoading)
-              Container(
-                color: Colors.black.withOpacity(0.5),
-                child: const Center(child: CircularProgressIndicator()),
-              ),
-          ],
-        );
-      },
+              if (_isLoading)
+                Container(
+                  color: Colors.black.withOpacity(0.5),
+                  child: const Center(child: CircularProgressIndicator()),
+                ),
+            ],
+          );
+        },
+      ),
     );
   }
 
@@ -572,154 +590,189 @@ class _StoreManagerViewState extends State<StoreManagerView> {
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
-      builder: (context) {
+      builder: (BuildContext context) {
         final theme = context.watch<ThemeService>().theme;
         return StatefulBuilder(
-          // StatefulBuilder 추가
           builder: (context, setState) {
-            return Padding(
-              padding: EdgeInsets.only(
-                bottom: MediaQuery.of(context).viewInsets.bottom,
-                left: 20,
-                right: 20,
-                top: 20,
-              ),
-              child: SingleChildScrollView(
-                child: Column(
+            return Stack(
+              children: [
+                Column(
                   mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const SizedBox(height: 8),
-                    Text('메뉴 추가', style: theme.typo.headline2),
-                    const SizedBox(height: 20),
-                    Center(
-                      child: GestureDetector(
-                        onTap: () async {
-                          final ImagePicker picker = ImagePicker();
-                          final XFile? image = await picker.pickImage(
-                            source: ImageSource.gallery,
-                            maxWidth: 1024,
-                            maxHeight: 1024,
-                          );
+                    const SizedBox(height: 12),
+                    // 상단 그립 표시
+                    Container(
+                      width: 40,
+                      height: 4,
+                      decoration: BoxDecoration(
+                        color: theme.color.hint.withOpacity(0.3),
+                        borderRadius: BorderRadius.circular(2),
+                      ),
+                    ),
+                    Padding(
+                      padding: EdgeInsets.only(
+                        bottom: MediaQuery.of(context).viewInsets.bottom,
+                        left: 20,
+                        right: 20,
+                        top: 20,
+                      ),
+                      child: SingleChildScrollView(
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const SizedBox(height: 8),
+                            Text('메뉴 추가', style: theme.typo.headline2),
+                            const SizedBox(height: 20),
+                            Center(
+                              child: GestureDetector(
+                                onTap: () async {
+                                  final ImagePicker picker = ImagePicker();
+                                  final XFile? image = await picker.pickImage(
+                                    source: ImageSource.gallery,
+                                    maxWidth: 1024,
+                                    maxHeight: 1024,
+                                  );
 
-                          if (image != null) {
-                            setState(() {
-                              _menuImageUrl = image.path;
-                            });
-                          }
-                        },
-                        child: Container(
-                          width: 140,
-                          height: 140,
-                          decoration: BoxDecoration(
-                            color: theme.color.surface,
-                            border: Border.all(
-                              color: theme.color.primary.withOpacity(0.3),
-                              width: 2,
-                            ),
-                            borderRadius: BorderRadius.circular(20),
-                          ),
-                          child: _menuImageUrl != null
-                              ? ClipRRect(
-                                  borderRadius: BorderRadius.circular(18),
-                                  child: _menuImageUrl!.startsWith('http')
-                                      ? Image.network(
-                                          _menuImageUrl!,
-                                          fit: BoxFit.cover,
-                                          errorBuilder: (_, __, ___) =>
-                                              _buildMenuImageError(theme),
-                                        )
-                                      : Image.file(
-                                          File(_menuImageUrl!),
-                                          fit: BoxFit.cover,
-                                          errorBuilder: (_, __, ___) =>
-                                              _buildMenuImageError(theme),
-                                        ),
-                                )
-                              : Column(
-                                  mainAxisAlignment: MainAxisAlignment.center,
-                                  children: [
-                                    Icon(
-                                      Icons.add_photo_alternate,
-                                      color: theme.color.primary,
-                                      size: 60,
+                                  if (image != null) {
+                                    setState(() {
+                                      _menuImageUrl = image.path;
+                                    });
+                                  }
+                                },
+                                child: Container(
+                                  width: 140,
+                                  height: 140,
+                                  decoration: BoxDecoration(
+                                    color: theme.color.surface,
+                                    border: Border.all(
+                                      color:
+                                          theme.color.primary.withOpacity(0.3),
+                                      width: 2,
                                     ),
-                                    SizedBox(height: 8),
-                                    Text(
-                                      '이미지 추가',
-                                      style: theme.typo.body1.copyWith(
-                                        color: theme.color.primary,
-                                        fontWeight: FontWeight.w600,
+                                    borderRadius: BorderRadius.circular(20),
+                                  ),
+                                  child: _menuImageUrl != null
+                                      ? ClipRRect(
+                                          borderRadius:
+                                              BorderRadius.circular(18),
+                                          child: _menuImageUrl!
+                                                  .startsWith('http')
+                                              ? Image.network(
+                                                  _menuImageUrl!,
+                                                  fit: BoxFit.cover,
+                                                  errorBuilder: (_, __, ___) =>
+                                                      _buildMenuImageError(
+                                                          theme),
+                                                )
+                                              : Image.file(
+                                                  File(_menuImageUrl!),
+                                                  fit: BoxFit.cover,
+                                                  errorBuilder: (_, __, ___) =>
+                                                      _buildMenuImageError(
+                                                          theme),
+                                                ),
+                                        )
+                                      : Column(
+                                          mainAxisAlignment:
+                                              MainAxisAlignment.center,
+                                          children: [
+                                            Icon(
+                                              Icons.add_photo_alternate,
+                                              color: theme.color.primary,
+                                              size: 60,
+                                            ),
+                                            SizedBox(height: 8),
+                                            Text(
+                                              '이미지 추가',
+                                              style: theme.typo.body1.copyWith(
+                                                color: theme.color.primary,
+                                                fontWeight: FontWeight.w600,
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                ),
+                              ),
+                            ),
+                            const SizedBox(height: 20),
+                            CustomTextField(
+                              controller: _menuNameController,
+                              hintText: '메뉴명',
+                            ),
+                            const SizedBox(height: 16),
+                            CustomTextField(
+                              controller: _menuPriceController,
+                              hintText: '가격(원)',
+                              keyboardType: TextInputType.number,
+                              inputFormatters: [
+                                FilteringTextInputFormatter.digitsOnly
+                              ],
+                            ),
+                            const SizedBox(height: 16),
+                            CustomTextField(
+                              controller: _menuDescriptionController,
+                              hintText: '메뉴 설명',
+                            ),
+                            const SizedBox(height: 24),
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: ElevatedButton(
+                                    onPressed: _isLoading
+                                        ? null // 로딩 중일 때는 버튼 비활성화
+                                        : () =>
+                                            _handleAddMenu(context, setState),
+                                    style: ElevatedButton.styleFrom(
+                                      backgroundColor: theme.color.primary,
+                                      foregroundColor: Colors.white,
+                                      elevation: 0,
+                                      padding:
+                                          EdgeInsets.symmetric(vertical: 15),
+                                      shape: RoundedRectangleBorder(
+                                        borderRadius: BorderRadius.circular(12),
                                       ),
                                     ),
-                                  ],
+                                    child: _isLoading
+                                        ? Row(
+                                            mainAxisAlignment:
+                                                MainAxisAlignment.center,
+                                            children: [
+                                              SizedBox(
+                                                width: 20,
+                                                height: 20,
+                                                child:
+                                                    CircularProgressIndicator(
+                                                  color: Colors.white,
+                                                  strokeWidth: 2,
+                                                ),
+                                              ),
+                                              SizedBox(width: 8),
+                                              Text(
+                                                '추가 중...',
+                                                style: theme.typo.subtitle2
+                                                    .copyWith(
+                                                        color: Colors.white),
+                                              ),
+                                            ],
+                                          )
+                                        : Text(
+                                            '추가',
+                                            style: theme.typo.subtitle2
+                                                .copyWith(color: Colors.white),
+                                          ),
+                                  ),
                                 ),
+                              ],
+                            ),
+                            SizedBox(height: 36),
+                          ],
                         ),
                       ),
                     ),
-                    const SizedBox(height: 20),
-                    CustomTextField(
-                      controller: _menuNameController,
-                      hintText: '메뉴명',
-                    ),
-                    const SizedBox(height: 16),
-                    CustomTextField(
-                      controller: _menuPriceController,
-                      hintText: '가격',
-                      keyboardType: TextInputType.number,
-                      inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                    ),
-                    const SizedBox(height: 16),
-                    CustomTextField(
-                      controller: _menuDescriptionController,
-                      hintText: '메뉴 설명',
-                    ),
-                    const SizedBox(height: 24),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: ElevatedButton(
-                            onPressed: () => Navigator.pop(context),
-                            style: ElevatedButton.styleFrom(
-                              backgroundColor: theme.color.surface,
-                              foregroundColor: theme.color.text,
-                              padding: EdgeInsets.symmetric(vertical: 15),
-                              elevation: 0,
-                              side: BorderSide(
-                                  color: theme.color.primary, width: 1),
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(12),
-                              ),
-                            ),
-                            child: Text('취소',
-                                style: theme.typo.subtitle2
-                                    .copyWith(color: theme.color.text)),
-                          ),
-                        ),
-                        const SizedBox(width: 16),
-                        Expanded(
-                          child: ElevatedButton(
-                            onPressed: () => _handleAddMenu(context),
-                            style: ElevatedButton.styleFrom(
-                              backgroundColor: theme.color.primary,
-                              foregroundColor: Colors.white,
-                              elevation: 0,
-                              padding: EdgeInsets.symmetric(vertical: 15),
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(12),
-                              ),
-                            ),
-                            child: Text('추가',
-                                style: theme.typo.subtitle2
-                                    .copyWith(color: Colors.white)),
-                          ),
-                        ),
-                      ],
-                    ),
-                    SizedBox(height: 36),
                   ],
                 ),
-              ),
+              ],
             );
           },
         );
@@ -746,7 +799,9 @@ class _StoreManagerViewState extends State<StoreManagerView> {
 
   String? _menuImageUrl; // 클래스 변수로 추가
 
-  Future<void> _handleAddMenu(BuildContext context) async {
+  Future<void> _handleAddMenu(
+      BuildContext context, StateSetter setState) async {
+    // 1. 필드 유효성 검사
     if (_menuNameController.text.isEmpty || _menuPriceController.text.isEmpty) {
       showCustomToast(
         context: context,
@@ -788,7 +843,7 @@ class _StoreManagerViewState extends State<StoreManagerView> {
         'imageUrl': imageUrl ?? '',
         'stock': 0,
         'storeId': _storeId,
-        'discountRate': storeDiscountRate, // 소수점으로 변환된 할인율 사용
+        'discountRate': storeDiscountRate,
       });
 
       // stores/{storeId}/menus/{menuId}에도 동일한 데이터 저장
@@ -802,10 +857,11 @@ class _StoreManagerViewState extends State<StoreManagerView> {
         'imageUrl': imageUrl ?? '',
         'stock': 0,
         'storeId': _storeId,
-        'discountRate': storeDiscountRate, // 소수점으로 변환된 할인율 사용
+        'discountRate': storeDiscountRate,
       });
 
-      Navigator.pop(context);
+      // 4. 성공 메시지 표시
+      if (!mounted) return;
       showCustomToast(
         context: context,
         message: '메뉴가 추가되었습니다',
@@ -813,10 +869,14 @@ class _StoreManagerViewState extends State<StoreManagerView> {
         isSuccess: true,
       );
 
-      // 메뉴 목록 새로고침
+      // 5. 메뉴 목록 새로고침
       _loadStoreData();
+
+      // 6. 다이얼로그 닫기
+      Navigator.pop(context);
     } catch (e) {
       print('메뉴 추가 실패: $e');
+      if (!mounted) return;
       showCustomToast(
         context: context,
         message: '메뉴 추가에 실패했습니다',
@@ -824,7 +884,9 @@ class _StoreManagerViewState extends State<StoreManagerView> {
         isSuccess: false,
       );
     } finally {
-      setState(() => _isLoading = false);
+      if (mounted) {
+        setState(() => _isLoading = false);
+      }
     }
   }
 
@@ -1061,176 +1123,221 @@ class _StoreManagerViewState extends State<StoreManagerView> {
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
-      builder: (context) {
+      builder: (BuildContext context) {
         final theme = context.watch<ThemeService>().theme;
         return StatefulBuilder(
           builder: (context, setState) {
             return Stack(
               children: [
-                Padding(
-                  padding: EdgeInsets.only(
-                    bottom: MediaQuery.of(context).viewInsets.bottom,
-                    left: 20,
-                    right: 20,
-                    top: 20,
-                  ),
-                  child: SingleChildScrollView(
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [
-                            Text('메뉴 수정', style: theme.typo.headline2),
-                            Icon(
-                              Icons.delete_outline,
-                              color: theme.color.tertiary,
-                            ),
-                            // onPressed: () =>
-                            //     _showDeleteMenuConfirmDialog(product),
-                          ],
-                        ),
-                        const SizedBox(height: 20),
-                        Center(
-                          child: GestureDetector(
-                            onTap: () async {
-                              final ImagePicker picker = ImagePicker();
-                              final XFile? image = await picker.pickImage(
-                                source: ImageSource.gallery,
-                                maxWidth: 1024,
-                                maxHeight: 1024,
-                              );
-
-                              if (image != null) {
-                                setState(() {
-                                  _menuImageUrl = image.path;
-                                });
-                              }
-                            },
-                            child: Container(
-                              width: 140,
-                              height: 140,
-                              decoration: BoxDecoration(
-                                color: theme.color.surface,
-                                border: Border.all(
-                                  color: theme.color.primary.withOpacity(0.3),
-                                  width: 2,
-                                ),
-                                borderRadius: BorderRadius.circular(20),
-                              ),
-                              child: _menuImageUrl != null
-                                  ? ClipRRect(
-                                      borderRadius: BorderRadius.circular(18),
-                                      child: _menuImageUrl!.startsWith('http')
-                                          ? Image.network(
-                                              _menuImageUrl!,
-                                              fit: BoxFit.cover,
-                                              errorBuilder: (_, __, ___) =>
-                                                  _buildMenuImageError(theme),
-                                            )
-                                          : Image.file(
-                                              File(_menuImageUrl!),
-                                              fit: BoxFit.cover,
-                                              errorBuilder: (_, __, ___) =>
-                                                  _buildMenuImageError(theme),
-                                            ),
-                                    )
-                                  : Column(
-                                      mainAxisAlignment:
-                                          MainAxisAlignment.center,
-                                      children: [
-                                        Icon(
-                                          Icons.add_photo_alternate,
-                                          color: theme.color.primary,
-                                          size: 60,
-                                        ),
-                                        SizedBox(height: 8),
-                                        Text(
-                                          '이미지 추가',
-                                          style: theme.typo.body1.copyWith(
-                                            color: theme.color.primary,
-                                            fontWeight: FontWeight.w600,
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                            ),
-                          ),
-                        ),
-                        const SizedBox(height: 20),
-                        CustomTextField(
-                          controller: _menuNameController,
-                          hintText: '메뉴명',
-                        ),
-                        const SizedBox(height: 16),
-                        CustomTextField(
-                          controller: _menuPriceController,
-                          hintText: '가격',
-                          keyboardType: TextInputType.number,
-                          inputFormatters: [
-                            FilteringTextInputFormatter.digitsOnly
-                          ],
-                        ),
-                        const SizedBox(height: 16),
-                        CustomTextField(
-                          controller: _menuDescriptionController,
-                          hintText: '메뉴 설명',
-                        ),
-                        const SizedBox(height: 24),
-                        Row(
-                          children: [
-                            Expanded(
-                              child: ElevatedButton(
-                                onPressed: () => Navigator.pop(context),
-                                style: ElevatedButton.styleFrom(
-                                  backgroundColor: theme.color.surface,
-                                  foregroundColor: theme.color.text,
-                                  elevation: 0,
-                                  padding: EdgeInsets.symmetric(vertical: 15),
-                                  shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(12),
-                                  ),
-                                  side: BorderSide(
-                                    color: theme.color.primary,
-                                    width: 1,
-                                  ),
-                                ),
-                                child: Text(
-                                  '취소',
-                                  style: theme.typo.subtitle2
-                                      .copyWith(color: theme.color.text),
-                                ),
-                              ),
-                            ),
-                            const SizedBox(width: 16),
-                            Expanded(
-                              child: ElevatedButton(
-                                onPressed: () {
-                                  _registerMenu(product);
-                                },
-                                style: ElevatedButton.styleFrom(
-                                  backgroundColor: theme.color.primary,
-                                  foregroundColor: Colors.white,
-                                  elevation: 0,
-                                  padding: EdgeInsets.symmetric(vertical: 15),
-                                  shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(12),
-                                  ),
-                                ),
-                                child: Text(
-                                  '저장',
-                                  style: theme.typo.subtitle2
-                                      .copyWith(color: Colors.white),
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                        SizedBox(height: 24),
-                      ],
+                Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const SizedBox(height: 12),
+                    // 상단 그립 표시
+                    Container(
+                      width: 40,
+                      height: 4,
+                      decoration: BoxDecoration(
+                        color: theme.color.hint.withOpacity(0.3),
+                        borderRadius: BorderRadius.circular(2),
+                      ),
                     ),
-                  ),
+                    Padding(
+                      padding: EdgeInsets.only(
+                        bottom: MediaQuery.of(context).viewInsets.bottom,
+                        left: 20,
+                        right: 20,
+                        top: 20,
+                      ),
+                      child: SingleChildScrollView(
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: [
+                                Text('메뉴 수정', style: theme.typo.headline2),
+                                IconButton(
+                                  icon: Icon(
+                                    Icons.delete_outline,
+                                    color: theme.color.tertiary,
+                                  ),
+                                  onPressed: () =>
+                                      _showDeleteMenuConfirmDialog(product),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 20),
+                            Center(
+                              child: GestureDetector(
+                                onTap: () async {
+                                  final ImagePicker picker = ImagePicker();
+                                  final XFile? image = await picker.pickImage(
+                                    source: ImageSource.gallery,
+                                    maxWidth: 1024,
+                                    maxHeight: 1024,
+                                  );
+
+                                  if (image != null) {
+                                    setState(() {
+                                      _menuImageUrl = image.path;
+                                    });
+                                  }
+                                },
+                                child: Container(
+                                  width: 140,
+                                  height: 140,
+                                  decoration: BoxDecoration(
+                                    color: theme.color.surface,
+                                    border: Border.all(
+                                      color:
+                                          theme.color.primary.withOpacity(0.3),
+                                      width: 2,
+                                    ),
+                                    borderRadius: BorderRadius.circular(20),
+                                  ),
+                                  child: _menuImageUrl != null
+                                      ? ClipRRect(
+                                          borderRadius:
+                                              BorderRadius.circular(18),
+                                          child: _menuImageUrl!
+                                                  .startsWith('http')
+                                              ? Image.network(
+                                                  _menuImageUrl!,
+                                                  fit: BoxFit.cover,
+                                                  errorBuilder: (_, __, ___) =>
+                                                      _buildMenuImageError(
+                                                          theme),
+                                                )
+                                              : Image.file(
+                                                  File(_menuImageUrl!),
+                                                  fit: BoxFit.cover,
+                                                  errorBuilder: (_, __, ___) =>
+                                                      _buildMenuImageError(
+                                                          theme),
+                                                ),
+                                        )
+                                      : Column(
+                                          mainAxisAlignment:
+                                              MainAxisAlignment.center,
+                                          children: [
+                                            Icon(
+                                              Icons.add_photo_alternate,
+                                              color: theme.color.primary,
+                                              size: 60,
+                                            ),
+                                            SizedBox(height: 8),
+                                            Text(
+                                              '이미지 추가',
+                                              style: theme.typo.body1.copyWith(
+                                                color: theme.color.primary,
+                                                fontWeight: FontWeight.w600,
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                ),
+                              ),
+                            ),
+                            const SizedBox(height: 20),
+                            CustomTextField(
+                              controller: _menuNameController,
+                              hintText: '메뉴명',
+                            ),
+                            const SizedBox(height: 16),
+                            CustomTextField(
+                              controller: _menuPriceController,
+                              hintText: '가격',
+                              keyboardType: TextInputType.number,
+                              inputFormatters: [
+                                FilteringTextInputFormatter.digitsOnly
+                              ],
+                            ),
+                            const SizedBox(height: 16),
+                            CustomTextField(
+                              controller: _menuDescriptionController,
+                              hintText: '메뉴 설명',
+                            ),
+                            const SizedBox(height: 24),
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: TextButton(
+                                    onPressed: () => Navigator.pop(context),
+                                    style: TextButton.styleFrom(
+                                      padding:
+                                          EdgeInsets.symmetric(vertical: 15),
+                                      shape: RoundedRectangleBorder(
+                                        borderRadius: BorderRadius.circular(12),
+                                        side: BorderSide(
+                                          color: theme.color.primary,
+                                          width: 1,
+                                        ),
+                                      ),
+                                    ),
+                                    child: Text(
+                                      '취소',
+                                      style: theme.typo.subtitle2
+                                          .copyWith(color: theme.color.subtext),
+                                    ),
+                                  ),
+                                ),
+                                SizedBox(width: 12),
+                                Expanded(
+                                  child: ElevatedButton(
+                                    onPressed: _isLoading
+                                        ? null
+                                        : () => _handleEditMenu(
+                                            context, setState, product),
+                                    style: ElevatedButton.styleFrom(
+                                      backgroundColor: theme.color.primary,
+                                      foregroundColor: Colors.white,
+                                      elevation: 0,
+                                      padding:
+                                          EdgeInsets.symmetric(vertical: 15),
+                                      shape: RoundedRectangleBorder(
+                                        borderRadius: BorderRadius.circular(12),
+                                      ),
+                                    ),
+                                    child: _isLoading
+                                        ? Row(
+                                            mainAxisAlignment:
+                                                MainAxisAlignment.center,
+                                            children: [
+                                              SizedBox(
+                                                width: 20,
+                                                height: 20,
+                                                child:
+                                                    CircularProgressIndicator(
+                                                  color: Colors.white,
+                                                  strokeWidth: 2,
+                                                ),
+                                              ),
+                                              SizedBox(width: 8),
+                                              Text(
+                                                '저장 중...',
+                                                style: theme.typo.subtitle2
+                                                    .copyWith(
+                                                        color: Colors.white),
+                                              ),
+                                            ],
+                                          )
+                                        : Text(
+                                            '저장',
+                                            style: theme.typo.subtitle2
+                                                .copyWith(color: Colors.white),
+                                          ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                            SizedBox(height: 24),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
               ],
             );
@@ -1238,6 +1345,142 @@ class _StoreManagerViewState extends State<StoreManagerView> {
         );
       },
     );
+  }
+
+  Future<void> _handleEditMenu(
+      BuildContext context, StateSetter setState, Product product) async {
+    // 1. 필드 유효성 검사
+    if (_menuNameController.text.isEmpty || _menuPriceController.text.isEmpty) {
+      showCustomToast(
+        context: context,
+        message: '메뉴명과 가격을 입력해주세요',
+        theme: context.read<ThemeService>().theme,
+        isSuccess: false,
+      );
+      return;
+    }
+
+    try {
+      FocusScope.of(context).unfocus();
+      setState(() => _isLoading = true);
+
+      String imageUrl = product.imageUrl;
+      // 새로운 이미지가 선택된 경우
+      if (_menuImageUrl != null && !_menuImageUrl!.startsWith('http')) {
+        // 기존 이미지 삭제
+        if (product.imageUrl.isNotEmpty &&
+            product.imageUrl.startsWith('http')) {
+          try {
+            await FirebaseStorage.instance
+                .refFromURL(product.imageUrl)
+                .delete();
+          } catch (e) {
+            print('기존 이미지 삭제 실패: $e');
+          }
+        }
+
+        // 새 이미지 업로드
+        final file = File(_menuImageUrl!);
+        final ref = FirebaseStorage.instance
+            .ref()
+            .child('stores/$_storeId/menus')
+            .child('${DateTime.now().millisecondsSinceEpoch}.jpg');
+
+        await ref.putFile(file);
+        imageUrl = await ref.getDownloadURL();
+      }
+
+      // 메뉴 정보 업데이트
+      final updates = {
+        'name': _menuNameController.text,
+        'price': int.parse(_menuPriceController.text),
+        'description': _menuDescriptionController.text,
+        'imageUrl': imageUrl,
+        'updatedAt': ServerValue.timestamp,
+      };
+
+      // stores/{storeId}/menus/{menuId} 업데이트
+      await FirebaseDatabase.instance
+          .ref('stores/$_storeId/menus/${product.id}')
+          .update(updates);
+
+      if (!mounted) return;
+      showCustomToast(
+        context: context,
+        message: '메뉴가 수정되었습니다',
+        theme: context.read<ThemeService>().theme,
+        isSuccess: true,
+      );
+
+      // 메뉴 목록 새로고침
+      _loadStoreData();
+
+      // 다이얼로그 닫기
+      Navigator.pop(context);
+    } catch (e) {
+      print('메뉴 수정 실패: $e');
+      if (!mounted) return;
+      showCustomToast(
+        context: context,
+        message: '메뉴 수정에 실패했습니다',
+        theme: context.read<ThemeService>().theme,
+        isSuccess: false,
+      );
+    } finally {
+      if (mounted) {
+        setState(() => _isLoading = false);
+      }
+    }
+  }
+
+  Future<void> _deleteMenu(Product product) async {
+    try {
+      setState(() => _isLoading = true);
+
+      if (_storeId != null) {
+        // 1. Firebase Storage에서 이미지 삭제
+        if (product.imageUrl.isNotEmpty &&
+            product.imageUrl.startsWith('http')) {
+          try {
+            await FirebaseStorage.instance
+                .refFromURL(product.imageUrl)
+                .delete();
+          } catch (e) {
+            print('이미지 삭제 실패: $e');
+          }
+        }
+
+        // 2. Realtime Database에서 메뉴 데이터 삭제
+        await FirebaseDatabase.instance
+            .ref('stores/$_storeId/menus/${product.id}')
+            .remove();
+
+        // 3. 성공 메시지 표시
+        if (!mounted) return;
+        showCustomToast(
+          context: context,
+          message: '메뉴가 삭제되었습니다',
+          theme: context.read<ThemeService>().theme,
+          isSuccess: true,
+        );
+
+        // 4. 메뉴 목록 새로고침
+        _loadStoreData();
+      }
+    } catch (e) {
+      print('메뉴 삭제 실패: $e');
+      if (!mounted) return;
+      showCustomToast(
+        context: context,
+        message: '메뉴 삭제에 실패했습니다',
+        theme: context.read<ThemeService>().theme,
+        isSuccess: false,
+      );
+    } finally {
+      if (mounted) {
+        setState(() => _isLoading = false);
+      }
+    }
   }
 
   Future<void> _showDeleteMenuConfirmDialog(Product product) async {
@@ -1256,8 +1499,8 @@ class _StoreManagerViewState extends State<StoreManagerView> {
           ),
           TextButton(
             onPressed: () async {
-              Navigator.of(context).pop();
-              Navigator.of(context).pop();
+              Navigator.of(context).pop(); // 다이얼로그 닫기
+              Navigator.of(context).pop(); // 메뉴 수정 다이얼로그 닫기
               await _deleteMenu(product);
             },
             child: Text('삭제',
@@ -1266,91 +1509,6 @@ class _StoreManagerViewState extends State<StoreManagerView> {
         ],
       ),
     );
-  }
-
-  Future<void> _deleteMenu(Product product) async {
-    try {
-      setState(() => _isLoading = true);
-      print('Attempting to delete menu - ID: ${product.id}');
-
-      if (_storeId != null) {
-        // 메뉴 삭제
-        await FirebaseDatabase.instance
-            .ref('stores')
-            .child(_storeId!)
-            .child('menus')
-            .child(product.id)
-            .remove();
-
-        // 이미지 삭제
-        if (product.imageUrl.isNotEmpty &&
-            product.imageUrl.startsWith('http')) {
-          try {
-            await FirebaseStorage.instance
-                .refFromURL(product.imageUrl)
-                .delete();
-          } catch (e) {
-            print('Image deletion failed: $e');
-          }
-        }
-
-        showCustomToast(
-          context: context,
-          message: '메뉴가 삭제되었습니다',
-          theme: context.read<ThemeService>().theme,
-          isSuccess: true,
-        );
-
-        _loadStoreData(); // 메뉴 목록 새로고침
-      }
-    } catch (e) {
-      print('Menu deletion failed: $e');
-      showCustomToast(
-        context: context,
-        message: '메뉴 삭제에 실패했습니다',
-        theme: context.read<ThemeService>().theme,
-        isSuccess: false,
-      );
-    } finally {
-      setState(() => _isLoading = false);
-    }
-  }
-
-  Future<void> _pickMenuImage() async {
-    final ImagePicker picker = ImagePicker();
-    final XFile? image = await picker.pickImage(source: ImageSource.gallery);
-
-    if (image != null) {
-      // TODO: 이미지 업로드 및 메뉴 이미지 업데이트 로직 구현
-      setState(() {
-        // 선택된 이미지 처리
-      });
-    }
-  }
-
-  void _registerMenu(Product product) {
-    // TODO: 메뉴 등록 로직 구현
-    Navigator.pop(context);
-  }
-
-  Future<void> _selectTime(
-      BuildContext context, TextEditingController controller) async {
-    final TimeOfDay? picked = await showTimePicker(
-      context: context,
-      initialTime: TimeOfDay.now(),
-      builder: (BuildContext context, Widget? child) {
-        return MediaQuery(
-          data: MediaQuery.of(context).copyWith(alwaysUse24HourFormat: true),
-          child: child!,
-        );
-      },
-    );
-
-    if (picked != null) {
-      String hour = picked.hour.toString().padLeft(2, '0');
-      String minute = picked.minute.toString().padLeft(2, '0');
-      controller.text = '$hour:$minute';
-    }
   }
 
   Future<void> _showDeleteConfirmDialog(String imageUrl) async {

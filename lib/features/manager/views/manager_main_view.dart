@@ -20,6 +20,7 @@ class ManagerMainView extends StatefulWidget {
 class _ManagerMainViewState extends State<ManagerMainView> {
   int _selectedIndex = 0;
   String storeId = '';
+  String storeName = '';
   bool _isLoading = true;
 
   final GlobalKey<DiscountManagerViewState> _discountManagerKey = GlobalKey();
@@ -67,7 +68,7 @@ class _ManagerMainViewState extends State<ManagerMainView> {
     }
 
     final List<Widget> screens = [
-      StoreManagerView(storeName: '한양 베이커리'),
+      StoreManagerView(storeName: storeName),
       ManagerReceiptView(storeId: storeId),
       DiscountManagerView(key: _discountManagerKey),
     ];

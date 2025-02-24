@@ -295,9 +295,10 @@ class _StoreRegisterViewState extends State<StoreRegisterView> {
 
       // 8. 메인 화면으로 이동
       if (mounted) {
-        Navigator.pushReplacement(
+        Navigator.pushAndRemoveUntil(
           context,
           MaterialPageRoute(builder: (context) => const ManagerMainView()),
+          (route) => false, // 모든 이전 스택을 제거
         );
       }
     } catch (e) {
