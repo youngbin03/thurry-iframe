@@ -266,11 +266,11 @@ class _StoreRegisterViewState extends State<StoreRegisterView> {
         'address': _addressController.text,
         'openingTime': _openingTimeController.text,
         'closingTime': _closingTimeController.text,
-        'discountRate': int.parse(_discountRateController.text) / 100,
         'imageUrls': storeImageUrls,
         'staffs': [widget.user.uid],
         'createdAt': ServerValue.timestamp,
         'updatedAt': ServerValue.timestamp,
+        'discountRate': int.parse(_discountRateController.text),
       };
 
       // 5. Firebase에 스토어 데이터 저장
@@ -313,6 +313,7 @@ class _StoreRegisterViewState extends State<StoreRegisterView> {
     }
   }
 
+//할인율 소수점 문제
   bool _canRegister() {
     return storeImages.isNotEmpty &&
         _nameController.text.isNotEmpty &&
@@ -467,7 +468,7 @@ class _StoreRegisterViewState extends State<StoreRegisterView> {
                               final ImagePicker picker = ImagePicker();
                               final XFile? image = await picker.pickImage(
                                 source: ImageSource.gallery,
-                                imageQuality: 85,
+                                imageQuality: 50,
                                 maxWidth: 1024,
                               );
                               if (image != null) {
