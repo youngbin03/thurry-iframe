@@ -520,6 +520,7 @@ class _StoreRegisterViewState extends State<StoreRegisterView> {
     }
   }
 
+//할인율 소수점 문제
   bool _canRegister() {
     return storeImages.isNotEmpty &&
         _nameController.text.isNotEmpty &&

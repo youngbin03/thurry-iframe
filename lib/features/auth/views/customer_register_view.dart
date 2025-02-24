@@ -127,6 +127,32 @@ class _CustomerRegisterViewState extends State<CustomerRegisterView>
     }
   }
 
+//재전송 알림창
+  void _showResendVerificationDialog(BuildContext context) {
+    final theme = context.read<ThemeService>().theme;
+
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text('인증번호 재전송'),
+        content: Text('인증번호를 다시 전송하겠습니다. 계속하시겠습니까?'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: Text('취소'),
+          ),
+          TextButton(
+            onPressed: () {
+              Navigator.pop(context);
+              _handleVerificationRequest();
+            },
+            child: Text('확인'),
+          ),
+        ],
+      ),
+    );
+  }
+
   //==================== 타이머 관련 ====================
   void _startTimer() {
     _timer?.cancel();
@@ -136,7 +162,7 @@ class _CustomerRegisterViewState extends State<CustomerRegisterView>
         setState(() => _timeLeft--);
       } else {
         timer.cancel();
-        setState(() => _isVerificationCodeSent = false);
+        //setState(() => _isVerificationCodeSent = false);
       }
     });
   }
@@ -154,7 +180,6 @@ class _CustomerRegisterViewState extends State<CustomerRegisterView>
     setState(() {
       _isRequestingVerification = true;
       _verificationError = null;
-      _isVerificationCodeSent = false;
     });
 
     // 전화번호 정리
@@ -199,6 +224,13 @@ class _CustomerRegisterViewState extends State<CustomerRegisterView>
 
   //==================== (2) 인증번호 검증 ====================
   Future<void> _verifyCode() async {
+    if (_timeLeft <= 0) {
+      setState(() {
+        _verificationError = '인증번호가 만료되었습니다. 재발송해 주세요.';
+      });
+      return;
+    }
+
     if (_verificationId.isEmpty) {
       setState(() {
         _verificationError = '인증 요청이 필요합니다.';
@@ -555,10 +587,10 @@ class _CustomerRegisterViewState extends State<CustomerRegisterView>
                             SizedBox(
                               height: 48,
                               child: ElevatedButton(
-                                onPressed:
-                                    !_isRequestingVerification && _timeLeft == 0
-                                        ? _handleVerificationRequest
-                                        : null,
+                                onPressed: !_isRequestingVerification
+                                    ? () =>
+                                        _showResendVerificationDialog(context)
+                                    : null,
                                 style: ElevatedButton.styleFrom(
                                   padding: const EdgeInsets.symmetric(
                                       horizontal: 16, vertical: 4),
@@ -568,9 +600,7 @@ class _CustomerRegisterViewState extends State<CustomerRegisterView>
                                   shape: RoundedRectangleBorder(
                                     borderRadius: BorderRadius.circular(8),
                                     side: BorderSide(
-                                      color: _timeLeft > 0
-                                          ? color.primary
-                                          : color.secondary,
+                                      color: color.primary,
                                       width: 1.5,
                                     ),
                                   ),
@@ -580,18 +610,15 @@ class _CustomerRegisterViewState extends State<CustomerRegisterView>
                                   children: [
                                     Text(
                                       '인증번호 재발송',
-                                      style: typo.body2.copyWith(
-                                        color: _timeLeft > 0
-                                            ? color.primary
-                                            : color.secondary,
-                                      ),
+                                      style: typo.body2
+                                          .copyWith(color: color.primary),
                                     ),
+                                    // 남은 시간이 있으면 표시 (타이머는 계속 진행될 수 있음)
                                     if (_timeLeft > 0)
                                       Text(
                                         _formatTimeLeft(),
-                                        style: typo.body1.copyWith(
-                                          color: color.primary,
-                                        ),
+                                        style: typo.body1
+                                            .copyWith(color: color.primary),
                                       ),
                                   ],
                                 ),
