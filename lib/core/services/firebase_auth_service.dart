@@ -106,21 +106,21 @@ class FirebaseAuthService extends ChangeNotifier {
           await FirebaseAuth.instance.signInWithCredential(credential);
 
       if (userCredential.user != null) {
-        // Firebase 사용자 이메일 설정
-        kakao_sdk.User kakaoUser = await kakao_sdk.UserApi.instance.me();
-        await userCredential.user?.updateProfile(
-            displayName: kakaoUser.kakaoAccount?.profile?.nickname ?? "user");
+        // 임시 사용자 데이터 생성
+        await _database.ref('users/${userCredential.user!.uid}').set({
+          'isRegistrationComplete': false,
+          'loginType': 'kakao',
+          'createdAt': ServerValue.timestamp,
+        });
 
         await userCredential.user?.reload();
-        await updateFcmToken(); // FCM 토큰 등록
-
-        //print('카카오 로그인 성공');
+        await updateFcmToken();
         return true;
       }
 
       return false;
     } catch (e) {
-      //print('카카오 로그인 또는 Firebase 인증 실패: $e');
+      print('카카오 로그인 또는 Firebase 인증 실패: $e');
       return false;
     }
   }

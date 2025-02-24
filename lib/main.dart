@@ -80,7 +80,7 @@ void main() async {
       javaScriptAppKey: '3603235ce533a9b3b7a8192bf07c5908',
     );
 
-    // 자동 로그인 처리
+    // 자동 로그인 처리 수정
     firebase_auth.User? user = firebase_auth.FirebaseAuth.instance.currentUser;
     if (user != null) {
       final database = FirebaseDatabase.instance;
@@ -90,9 +90,17 @@ void main() async {
       if (snapshot.exists) {
         final userData = snapshot.value as Map<dynamic, dynamic>;
         final userRole = userData['role'] as String?;
-        final userIdentifier = user.email ?? user.uid;
+        final isRegistrationComplete =
+            userData['isRegistrationComplete'] ?? false;
 
-        print("자동 로그인: $userIdentifier (${userRole ?? '역할 미지정'})");
+        if (!isRegistrationComplete) {
+          // 회원가입이 완료되지 않은 경우
+          print("미완료된 회원가입 발견");
+          runApp(MyApp(loggedIn: false, navigatorKey: navigatorKey));
+          return;
+        }
+
+        print("자동 로그인: ${user.email ?? user.uid} (${userRole ?? '역할 미지정'})");
         runApp(MyApp(
             loggedIn: true, userRole: userRole, navigatorKey: navigatorKey));
       } else {
@@ -129,7 +137,7 @@ void main() async {
       }
     });
   } catch (e) {
-    //print('초기화 오류: $e');
+    print("초기화 중 오류 발생: $e");
     runApp(MyApp(loggedIn: false, navigatorKey: navigatorKey));
   }
 }
