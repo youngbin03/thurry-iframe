@@ -689,4 +689,32 @@ class StoreService with ChangeNotifier {
       }
     }
   }
+
+  Stream<Map<String, dynamic>> getDailyDiscountStream(String storeId) {
+    final today = DateFormat('yyyyMMdd').format(DateTime.now());
+    return FirebaseDatabase.instance
+        .ref()
+        .child('dailyDiscounts')
+        .child(storeId)
+        .child(today)
+        .onValue
+        .map((event) {
+      final data = event.snapshot.value as Map<dynamic, dynamic>? ?? {};
+      return Map<String, dynamic>.from(data);
+    });
+  }
+
+  // 메뉴의 실시간 할인 정보를 가져오는 메서드
+  Stream<List<Product>> getAvailableProductsStream(Store store) {
+    return getDailyDiscountStream(store.id).map((discounts) {
+      return store.products.where((product) {
+        final menuDiscount = discounts.values.firstWhere(
+          (discount) => discount['menuName'] == product.name,
+          orElse: () => null,
+        );
+        return menuDiscount != null &&
+            (menuDiscount['quantity'] as int? ?? 0) > 0;
+      }).toList();
+    });
+  }
 }

@@ -327,6 +327,7 @@ class _ProfileViewState extends State<ProfileView> with WidgetsBindingObserver {
     return Scaffold(
       backgroundColor: Colors.white,
       appBar: AppBar(
+        automaticallyImplyLeading: false,
         title: Text('프로필', style: theme.typo.headline1),
         backgroundColor: Colors.white,
         elevation: 0,

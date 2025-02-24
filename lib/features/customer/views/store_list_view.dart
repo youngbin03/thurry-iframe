@@ -235,6 +235,7 @@ class StoreListViewState extends State<StoreListView> {
 
     return Scaffold(
       appBar: AppBar(
+        automaticallyImplyLeading: false,
         title: AnimatedSwitcher(
           duration: const Duration(milliseconds: 300),
           child: _showSearch
@@ -318,16 +319,10 @@ class StoreListViewState extends State<StoreListView> {
         enablePullDown: true,
         controller: _refreshController,
         onRefresh: onRefresh,
-        header: WaterDropHeader(
-          waterDropColor: theme.color.primary,
-          complete: Text(
-            '새로고침 완료',
-            style: theme.typo.body2.copyWith(color: theme.color.primary),
-          ),
-          failed: Text(
-            '새로고침 실패',
-            style: theme.typo.body2.copyWith(color: theme.color.tertiary),
-          ),
+        header: const WaterDropMaterialHeader(
+          backgroundColor: Colors.white,
+          color: Color(0xFF4A8AFF), // primary color
+          distance: 60.0,
         ),
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 8),
@@ -381,19 +376,38 @@ class StoreListViewState extends State<StoreListView> {
     if (_isRefreshing) return;
 
     setState(() => _isRefreshing = true);
-    _loadedStores.clear();
+    _loadedStores.clear(); // 로드된 매장 목록 초기화
 
     try {
       final storeService = context.read<StoreService>();
 
-      // 1. 기본 매장 정보 새로고침
+      // 1. 기본 매장 정보 로드
       await storeService.loadStores();
 
-      // 2. 각 매장의 재고 정보 새로고침
+      // 2. 재고 있는 매장 우선 로드
+      final storesWithStock = <Store>[];
+      final storesWithoutStock = <Store>[];
+
       for (final store in storeService.stores) {
         if (!mounted) break;
-        await storeService.loadStoreDailyStock(store.id);
+        final hasStock = await storeService.checkStoreHasStock(store.id);
+        if (hasStock) {
+          storesWithStock.add(store);
+        } else {
+          storesWithoutStock.add(store);
+        }
       }
+
+      // 3. 재고 있는 매장 먼저 상세 정보 로드
+      await Future.wait(
+        storesWithStock.map((store) => _loadStoreDetails(store)),
+      );
+
+      // 4. 나머지 매장은 백그라운드로 로드
+      _loadRemainingStores(storesWithoutStock);
+
+      // 최소 1초의 로딩 시간 보장 (UX 향상)
+      await Future.delayed(const Duration(milliseconds: 1000));
 
       if (mounted) {
         setState(() {}); // UI 갱신

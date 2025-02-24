@@ -121,6 +121,7 @@ class _CustomerReciptViewState extends State<CustomerReciptView> {
 
         return Scaffold(
           appBar: AppBar(
+            automaticallyImplyLeading: false,
             title: Text('예약 내역', style: theme.typo.headline1),
             backgroundColor: theme.color.surface,
           ),

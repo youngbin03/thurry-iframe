@@ -127,15 +127,20 @@ class _StoreCardState extends State<StoreCard> {
             const SizedBox(height: 16),
             SizedBox(
               height: MediaQuery.of(context).size.height * 0.16,
-              child: Consumer<StoreService>(
-                builder: (context, storeService, child) {
-                  final availableProducts =
-                      widget.store.products.where((product) {
-                    final menuDiscount = storeService.getMenuDailyDiscount(
-                        widget.store.id, product.name);
-                    return menuDiscount != null &&
-                        (menuDiscount['quantity'] as int? ?? 0) > 0;
-                  }).toList();
+              child: StreamBuilder<List<Product>>(
+                stream: context
+                    .read<StoreService>()
+                    .getAvailableProductsStream(widget.store),
+                builder: (context, snapshot) {
+                  if (snapshot.hasError) {
+                    return _buildEmptyProductsView();
+                  }
+
+                  if (!snapshot.hasData) {
+                    return const Center(child: CircularProgressIndicator());
+                  }
+
+                  final availableProducts = snapshot.data!;
 
                   if (availableProducts.isEmpty) {
                     return _buildEmptyProductsView();
@@ -152,137 +157,159 @@ class _StoreCardState extends State<StoreCard> {
                         padding: const EdgeInsets.only(left: 20),
                         itemBuilder: (context, index) {
                           final product = availableProducts[index];
-                          final discountRate = storeService.getDiscountRate(
-                              widget.store.id, product);
 
-                          return Padding(
-                            padding: EdgeInsets.only(
-                              right: index == availableProducts.length - 1
-                                  ? 20
-                                  : 8,
-                            ),
-                            child: AspectRatio(
-                              aspectRatio: aspectRatio,
-                              child: Container(
-                                decoration: BoxDecoration(
-                                  color: widget.theme.color.background,
-                                  borderRadius: BorderRadius.circular(12),
+                          return StreamBuilder<Map<String, dynamic>>(
+                            stream: context
+                                .read<StoreService>()
+                                .getDailyDiscountStream(widget.store.id),
+                            builder: (context, discountSnapshot) {
+                              final discounts = discountSnapshot.data ?? {};
+                              final menuDiscount = discounts.values.firstWhere(
+                                (discount) =>
+                                    discount['menuName'] == product.name,
+                                orElse: () => {},
+                              );
+
+                              final discountRate =
+                                  menuDiscount['discountedRate'] ?? 0.0;
+                              final quantity = menuDiscount['quantity'] ?? 0;
+
+                              return Padding(
+                                padding: EdgeInsets.only(
+                                  right: index == availableProducts.length - 1
+                                      ? 20
+                                      : 8,
                                 ),
-                                child: Stack(
-                                  fit: StackFit.expand,
-                                  children: [
-                                    ClipRRect(
+                                child: AspectRatio(
+                                  aspectRatio: aspectRatio,
+                                  child: Container(
+                                    decoration: BoxDecoration(
+                                      color: widget.theme.color.background,
                                       borderRadius: BorderRadius.circular(12),
-                                      child: Image.network(
-                                        product.imageUrl,
-                                        fit: BoxFit.cover,
-                                        errorBuilder:
-                                            (context, error, stackTrace) {
-                                          return Container(
-                                            color: widget
-                                                .theme.color.hintContainer,
-                                            child: Center(
-                                              child: Icon(
-                                                Icons.image_not_supported,
-                                                color:
-                                                    widget.theme.color.subtext,
-                                              ),
-                                            ),
-                                          );
-                                        },
-                                      ),
                                     ),
-                                    Container(
-                                      height: 150,
-                                      decoration: BoxDecoration(
-                                        borderRadius: BorderRadius.circular(12),
-                                        gradient: LinearGradient(
-                                          begin: Alignment.topCenter,
-                                          end: Alignment.bottomCenter,
-                                          colors: [
-                                            Colors.transparent,
-                                            Colors.black.withOpacity(0.7),
-                                          ],
-                                        ),
-                                      ),
-                                    ),
-                                    Positioned(
-                                      top: 12,
-                                      right: 12,
-                                      child: Container(
-                                        padding: const EdgeInsets.symmetric(
-                                          horizontal: 8,
-                                          vertical: 4,
-                                        ),
-                                        decoration: BoxDecoration(
-                                          color: widget.theme.color.primary
-                                              .withOpacity(0.7),
+                                    child: Stack(
+                                      fit: StackFit.expand,
+                                      children: [
+                                        ClipRRect(
                                           borderRadius:
-                                              BorderRadius.circular(8),
-                                        ),
-                                        child: Text(
-                                          '${(discountRate * 100).toInt()}%',
-                                          style:
-                                              widget.theme.typo.body1.copyWith(
-                                            color: widget.theme.color.onPrimary,
-                                            fontWeight: FontWeight.bold,
-                                          ),
-                                        ),
-                                      ),
-                                    ),
-                                    Positioned(
-                                      left: 12,
-                                      right: 12,
-                                      bottom: 12,
-                                      child: Column(
-                                        mainAxisSize: MainAxisSize.min,
-                                        crossAxisAlignment:
-                                            CrossAxisAlignment.start,
-                                        children: [
-                                          Text(
-                                            product.name,
-                                            style: widget.theme.typo.body1
-                                                .copyWith(
-                                              color: Colors.white,
-                                              fontWeight: FontWeight.bold,
-                                            ),
-                                            maxLines: 1,
-                                            overflow: TextOverflow.ellipsis,
-                                          ),
-                                          const SizedBox(height: 4),
-                                          FittedBox(
-                                            fit: BoxFit.scaleDown,
-                                            child: Row(
-                                              children: [
-                                                Text(
-                                                  '₩${NumberFormat('#,###').format(product.price)}',
-                                                  style: widget.theme.typo.body2
-                                                      .copyWith(
-                                                    decoration: TextDecoration
-                                                        .lineThrough,
-                                                    color: Colors.white70,
+                                              BorderRadius.circular(12),
+                                          child: Image.network(
+                                            product.imageUrl,
+                                            fit: BoxFit.cover,
+                                            errorBuilder:
+                                                (context, error, stackTrace) {
+                                              return Container(
+                                                color: widget
+                                                    .theme.color.hintContainer,
+                                                child: Center(
+                                                  child: Icon(
+                                                    Icons.image_not_supported,
+                                                    color: widget
+                                                        .theme.color.subtext,
                                                   ),
                                                 ),
-                                                const SizedBox(width: 8),
-                                                Text(
-                                                  '₩${NumberFormat('#,###').format(storeService.getDiscountedPrice(widget.store.id, product))}',
-                                                  style: widget
-                                                      .theme.typo.headline3
-                                                      .copyWith(
-                                                    color: Colors.white,
-                                                    fontWeight: FontWeight.bold,
-                                                  ),
-                                                ),
+                                              );
+                                            },
+                                          ),
+                                        ),
+                                        Container(
+                                          height: 150,
+                                          decoration: BoxDecoration(
+                                            borderRadius:
+                                                BorderRadius.circular(12),
+                                            gradient: LinearGradient(
+                                              begin: Alignment.topCenter,
+                                              end: Alignment.bottomCenter,
+                                              colors: [
+                                                Colors.transparent,
+                                                Colors.black.withOpacity(0.7),
                                               ],
                                             ),
                                           ),
-                                        ],
-                                      ),
+                                        ),
+                                        Positioned(
+                                          top: 12,
+                                          right: 12,
+                                          child: Container(
+                                            padding: const EdgeInsets.symmetric(
+                                              horizontal: 8,
+                                              vertical: 4,
+                                            ),
+                                            decoration: BoxDecoration(
+                                              color: widget.theme.color.primary
+                                                  .withOpacity(0.7),
+                                              borderRadius:
+                                                  BorderRadius.circular(8),
+                                            ),
+                                            child: Text(
+                                              '${(discountRate * 100).toInt()}%',
+                                              style: widget.theme.typo.body1
+                                                  .copyWith(
+                                                color: widget
+                                                    .theme.color.onPrimary,
+                                                fontWeight: FontWeight.bold,
+                                              ),
+                                            ),
+                                          ),
+                                        ),
+                                        Positioned(
+                                          left: 12,
+                                          right: 12,
+                                          bottom: 12,
+                                          child: Column(
+                                            mainAxisSize: MainAxisSize.min,
+                                            crossAxisAlignment:
+                                                CrossAxisAlignment.start,
+                                            children: [
+                                              Text(
+                                                product.name,
+                                                style: widget.theme.typo.body1
+                                                    .copyWith(
+                                                  color: Colors.white,
+                                                  fontWeight: FontWeight.bold,
+                                                ),
+                                                maxLines: 1,
+                                                overflow: TextOverflow.ellipsis,
+                                              ),
+                                              const SizedBox(height: 4),
+                                              FittedBox(
+                                                fit: BoxFit.scaleDown,
+                                                child: Row(
+                                                  children: [
+                                                    Text(
+                                                      '₩${NumberFormat('#,###').format(product.price)}',
+                                                      style: widget
+                                                          .theme.typo.body2
+                                                          .copyWith(
+                                                        decoration:
+                                                            TextDecoration
+                                                                .lineThrough,
+                                                        color: Colors.white70,
+                                                      ),
+                                                    ),
+                                                    const SizedBox(width: 8),
+                                                    Text(
+                                                      '₩${NumberFormat('#,###').format(context.read<StoreService>().getDiscountedPrice(widget.store.id, product))}',
+                                                      style: widget
+                                                          .theme.typo.headline3
+                                                          .copyWith(
+                                                        color: Colors.white,
+                                                        fontWeight:
+                                                            FontWeight.bold,
+                                                      ),
+                                                    ),
+                                                  ],
+                                                ),
+                                              ),
+                                            ],
+                                          ),
+                                        ),
+                                      ],
                                     ),
-                                  ],
+                                  ),
                                 ),
-                              ),
-                            ),
+                              );
+                            },
                           );
                         },
                       );
