@@ -43,11 +43,11 @@ class _StoreHomeViewState extends State<StoreHomeView> {
   @override
   void initState() {
     super.initState();
-    _startImageTimer();
     _initializeStoreData();
     _setupStockListener();
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
+      _startImageTimer();
       _precacheStoreImages();
     });
   }
