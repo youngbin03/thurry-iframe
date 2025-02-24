@@ -48,6 +48,7 @@ dependencies:
   flutter_local_notifications: ^18.0.0
   tosspayments_widget_sdk_flutter: ^2.0.8
   toss_payment: ^0.2.6
+  flutter_native_splash: ^2.0.5
   
   http: ^1.2.2
   geolocator: ^9.0.2

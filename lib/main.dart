@@ -14,6 +14,7 @@ import 'package:Thurry/services/manager_reservation_service.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:firebase_core/firebase_core.dart';
+//import 'package:flutter_native_splash/flutter_native_splash.dart';
 import 'package:provider/provider.dart';
 import 'package:kakao_flutter_sdk_user/kakao_flutter_sdk_user.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
@@ -37,7 +38,8 @@ import 'package:Thurry/features/manager/services/manager_notification_service.da
 final GlobalKey<NavigatorState> navigatorKey = GlobalKey<NavigatorState>();
 
 void main() async {
-  WidgetsFlutterBinding.ensureInitialized();
+  WidgetsBinding widgetsBinding = WidgetsFlutterBinding.ensureInitialized();
+  //FlutterNativeSplash.preserve(widgetsBinding: widgetsBinding);
 
   try {
     // 1. KakaoFirebaseAuth 초기화
@@ -184,6 +186,7 @@ void main() async {
         await _updateFcmTokenArray(updatedUser.uid, newToken);
       }
     });
+    //FlutterNativeSplash.remove();
   } catch (e) {
     print("초기화 중 오류 발생: $e");
     runApp(MyApp(loggedIn: false, navigatorKey: navigatorKey));
