@@ -266,11 +266,11 @@ class _StoreRegisterViewState extends State<StoreRegisterView> {
         'address': _addressController.text,
         'openingTime': _openingTimeController.text,
         'closingTime': _closingTimeController.text,
-        'discountRate': int.parse(_discountRateController.text) / 100,
         'imageUrls': storeImageUrls,
         'staffs': [widget.user.uid],
         'createdAt': ServerValue.timestamp,
         'updatedAt': ServerValue.timestamp,
+        'discountRate': int.parse(_discountRateController.text),
       };
 
       // 5. Firebase에 스토어 데이터 저장
