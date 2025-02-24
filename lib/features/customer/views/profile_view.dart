@@ -1,7 +1,9 @@
 import 'dart:ffi';
+import 'dart:io';
 
 import 'package:Thurry/theme/foundation/app_theme.dart';
 import 'package:Thurry/theme/res/palette.dart';
+import 'package:app_settings/app_settings.dart';
 import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_database/firebase_database.dart';
@@ -13,6 +15,7 @@ import '../../../theme/dark_theme.dart';
 import '../../../widgets/custom_toast.dart';
 import 'package:settings_ui/settings_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
+import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 
 class ProfileView extends StatefulWidget {
   const ProfileView({super.key});
@@ -21,12 +24,12 @@ class ProfileView extends StatefulWidget {
   State<ProfileView> createState() => _ProfileViewState();
 }
 
-class _ProfileViewState extends State<ProfileView> {
+class _ProfileViewState extends State<ProfileView> with WidgetsBindingObserver {
   String? _userName;
   String? _userEmail;
   bool _isLoading = true;
   String? _appVersion;
-  bool _notificationsEnabled = true;
+  bool _notificationsEnabled = false;
   bool _privacyAgreed = true;
   String? _userPhone;
   String? _loginType;
@@ -34,8 +37,31 @@ class _ProfileViewState extends State<ProfileView> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this); // 앱 생명주기 관찰자 등록
+    _checkCurrentNotificationStatus(); // 초기 알림 상태 확인
     _fetchUserData();
     _fetchAppVersion();
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this); // 관찰자 해제
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    // 앱이 포그라운드로 돌아올 때 알림 상태 다시 확인
+    if (state == AppLifecycleState.resumed) {
+      _checkCurrentNotificationStatus();
+    }
+  }
+
+  Future<void> _checkCurrentNotificationStatus() async {
+    final hasPermission = await _checkNotificationPermission();
+    setState(() {
+      _notificationsEnabled = hasPermission;
+    });
   }
 
   Future<void> _fetchUserData() async {
@@ -179,6 +205,118 @@ class _ProfileViewState extends State<ProfileView> {
 
     if (confirmed == true) {
       await _requestAccountDeletion(context);
+    }
+  }
+
+  Future<bool> _checkNotificationPermission() async {
+    final flutterLocalNotificationsPlugin = FlutterLocalNotificationsPlugin();
+
+    // iOS에서는 권한 상태를 확인할 수 있습니다
+    if (Platform.isIOS) {
+      final settings = await flutterLocalNotificationsPlugin
+          .resolvePlatformSpecificImplementation<
+              IOSFlutterLocalNotificationsPlugin>()
+          ?.requestPermissions(
+            alert: true,
+            badge: true,
+            sound: true,
+          );
+      return settings ?? false;
+    }
+    // Android에서는 알림 채널 활성화 여부를 확인합니다
+    else if (Platform.isAndroid) {
+      final androidImpl =
+          flutterLocalNotificationsPlugin.resolvePlatformSpecificImplementation<
+              AndroidFlutterLocalNotificationsPlugin>();
+      final channelEnabled =
+          await androidImpl?.areNotificationsEnabled() ?? false;
+      return channelEnabled;
+    }
+    return false;
+  }
+
+  Future<void> _handleNotificationToggle(bool value) async {
+    if (value) {
+      // 알림을 켜려고 할 때
+      final hasPermission = await _checkNotificationPermission();
+      if (!hasPermission) {
+        // 권한이 없으면 앱 설정으로 이동
+        if (!mounted) return;
+        final result = await showDialog<bool>(
+          context: context,
+          builder: (context) {
+            final theme = context.watch<ThemeService>().theme;
+            return AlertDialog(
+              title: Text('알림 권한 필요', style: theme.typo.headline2),
+              content: const Text(
+                '알림을 받으려면 앱 설정에서 알림 권한을 허용해주세요.',
+              ),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.pop(context, false),
+                  child: Text('취소', style: theme.typo.body1),
+                ),
+                TextButton(
+                  onPressed: () => Navigator.pop(context, true),
+                  child: Text(
+                    '설정으로 이동',
+                    style: theme.typo.body1.copyWith(
+                      color: theme.color.primary,
+                    ),
+                  ),
+                ),
+              ],
+            );
+          },
+        );
+
+        if (result == true) {
+          await AppSettings.openAppSettings(
+            type: AppSettingsType.notification,
+          );
+        }
+        // 설정 변경 여부와 관계없이 스위치는 꺼진 상태로 유지
+        setState(() => _notificationsEnabled = false);
+      } else {
+        setState(() => _notificationsEnabled = true);
+      }
+    } else {
+      // 알림을 끄려고 할 때
+      final result = await showDialog<bool>(
+        context: context,
+        builder: (context) {
+          final theme = context.watch<ThemeService>().theme;
+          return AlertDialog(
+            title: Text('알림 끄기', style: theme.typo.headline2),
+            content: const Text(
+              '알림을 끄시면 중요한 알림을 받을 수 없습니다. 계속하시겠습니까?',
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(context, false),
+                child: Text('취소', style: theme.typo.body1),
+              ),
+              TextButton(
+                onPressed: () => Navigator.pop(context, true),
+                child: Text(
+                  '확인',
+                  style: theme.typo.body1.copyWith(
+                    color: theme.color.primary,
+                  ),
+                ),
+              ),
+            ],
+          );
+        },
+      );
+
+      if (result == true) {
+        await AppSettings.openAppSettings(
+          type: AppSettingsType.notification,
+        );
+      }
+      // 사용자의 선택을 반영
+      setState(() => _notificationsEnabled = !result!);
     }
   }
 
@@ -327,9 +465,7 @@ class _ProfileViewState extends State<ProfileView> {
                                     color: theme.color.primary),
                                 title: const Text('알림'),
                                 initialValue: _notificationsEnabled,
-                                onToggle: (value) {
-                                  setState(() => _notificationsEnabled = value);
-                                },
+                                onToggle: _handleNotificationToggle,
                                 activeSwitchColor: theme.color.primary,
                               ),
                               Divider(height: 1, color: theme.color.background),

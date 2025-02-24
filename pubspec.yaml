@@ -66,7 +66,7 @@ dependencies:
   settings_ui: ^2.0.2
   flutter_bounceable: ^1.1.0
   pull_to_refresh: ^2.0.0
-
+  app_settings: ^5.1.1
 dev_dependencies:
   flutter_test:
     sdk: flutter
