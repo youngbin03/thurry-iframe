@@ -1512,9 +1512,11 @@ class _StoreManagerViewState extends State<StoreManagerView> {
         }
 
         // 2. Realtime Database에서 메뉴 데이터 삭제
-        await FirebaseDatabase.instance
-            .ref('stores/$_storeId/menus/${product.id}')
-            .remove();
+        final updates = {
+          'stores/$_storeId/menus/${product.id}': null, // 특정 메뉴만 null로 설정
+        };
+
+        await FirebaseDatabase.instance.ref().update(updates);
 
         // 3. 성공 메시지 표시
         if (!mounted) return;

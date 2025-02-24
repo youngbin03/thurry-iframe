@@ -3,6 +3,7 @@ import 'package:Thurry/widgets/notification.dart';
 import 'package:firebase_database/firebase_database.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 
 class ManagerNotificationService {
   static final DatabaseReference _reservationsRef =
@@ -78,8 +79,11 @@ class ManagerNotificationService {
 
         //print('[로컬알림] 예약 데이터 파싱 완료: ${data.toString()}');
 
-        // 가게 정보 조회
-        print('[로컬알림] 가게 정보 조회 시작: $storeId');
+        // 현재 로그인한 사용자의 ID 가져오기
+        final currentUserId = FirebaseAuth.instance.currentUser?.uid;
+        if (currentUserId == null) return;
+
+        // 해당 매장의 스태프 목록 확인
         final storeSnapshot = await _storesRef.child(storeId).get();
 
         if (!storeSnapshot.exists) {
@@ -93,36 +97,30 @@ class ManagerNotificationService {
 
         //print('[로컬알림] 스태프 목록: $staffs');
 
-        // 메뉴 정보 처리
-        final rawItems = data['items'] as List<Object?>;
-        final menuInfo = rawItems.map((item) {
-          final menuItem =
-              Map<String, dynamic>.from(item as Map<Object?, Object?>);
-          return '${menuItem['productName']} ${menuItem['quantity']}개';
-        }).join(', ');
+        // 현재 사용자가 해당 매장의 스태프인 경우에만 알림 전송
+        if (staffs.contains(currentUserId)) {
+          // 메뉴 정보 처리
+          final rawItems = data['items'] as List<Object?>;
+          final menuInfo = rawItems.map((item) {
+            final menuItem =
+                Map<String, dynamic>.from(item as Map<Object?, Object?>);
+            return '${menuItem['productName']} ${menuItem['quantity']}개';
+          }).join(', ');
 
-        print('[로컬알림] 메뉴 정보: $menuInfo');
+          print('[로컬알림] 메뉴 정보: $menuInfo');
 
-        // 픽업 시간 포맷팅
-        final pickupTime = DateTime.parse(data['pickupTime'] as String);
-        final formattedTime =
-            '${pickupTime.hour.toString().padLeft(2, '0')}:${pickupTime.minute.toString().padLeft(2, '0')}';
+          // 픽업 시간 포맷팅
+          final pickupTime = DateTime.parse(data['pickupTime'] as String);
+          final formattedTime =
+              '${pickupTime.hour.toString().padLeft(2, '0')}:${pickupTime.minute.toString().padLeft(2, '0')}';
 
-        //print('[로컬알림] 픽업 시간: $formattedTime');
+          //print('[로컬알림] 픽업 시간: $formattedTime');
 
-        // 로컬 알림 전송
-        for (String staffId in staffs) {
-          //print('[로컬알림] 알림 전송 시도 - 스태프: $staffId');
-
-          try {
-            await NotificationService.showLocalNotification(
-              title: '떠리 주문알림',
-              body: '$menuInfo 예약이 들어왔어요',
-            );
-            //print('[로컬알림] 알림 전송 성공 - 스태프: $staffId');
-          } catch (e) {
-            print('[로컬알림] 알림 전송 실패 - 스태프: $staffId, 에러: $e');
-          }
+          // 로컬 알림 전송
+          await NotificationService.showLocalNotification(
+            title: '떠리 주문알림',
+            body: '$menuInfo 예약이 들어왔어요',
+          );
         }
       } catch (e, stackTrace) {
         print('[로컬알림] 예약 알림 처리 중 오류: $e');
