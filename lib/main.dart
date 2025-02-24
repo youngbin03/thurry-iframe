@@ -146,7 +146,6 @@ void main() async {
             ));
           }
         } else if (userRole == 'customer') {
-          // ... 기존 고객 처리 로직 ...
           runApp(MyApp(
               loggedIn: true, userRole: userRole, navigatorKey: navigatorKey));
         } else {
