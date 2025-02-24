@@ -131,8 +131,8 @@ class _ManagerReceiptViewState extends State<ManagerReceiptView>
           print(
               'DEBUG: 새 예약 감지 - ${reservationData['id']} - $notificationBody');
           NotificationService.showLocalNotification(
-            title: '새로운 예약이 들어왔습니다',
-            body: notificationBody,
+            title: '떠리 주문',
+            body: notificationBody + ' 예약이 들어왔어요',
           );
         }
       }, onError: (error) {

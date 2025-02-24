@@ -162,21 +162,21 @@ void main() async {
       runApp(MyApp(loggedIn: false, navigatorKey: navigatorKey));
     }
 
-    // 7. 포그라운드에서 푸시 수신 시 로컬 알림 표시
-    FirebaseMessaging.onMessage.listen((RemoteMessage message) {
-      final title = message.notification?.title ?? '제목 없음';
-      final body = message.notification?.body ?? '내용 없음';
-      NotificationService.showLocalNotification(
-        title: title,
-        body: body,
-      );
-    });
+    // // 7. 포그라운드에서 푸시 수신 시 로컬 알림 표시
+    // FirebaseMessaging.onMessage.listen((RemoteMessage message) {
+    //   final title = message.notification?.title ?? '제목 없음';
+    //   final body = message.notification?.body ?? '내용 없음';
+    //   NotificationService.showLocalNotification(
+    //     title: title,
+    //     body: body,
+    //   );
+    // });
 
-    // 8. 백그라운드 상태에서 푸시 알림 클릭 시
-    FirebaseMessaging.onMessageOpenedApp.listen((RemoteMessage message) {
-      //print('[main] 백그라운드 푸시 클릭: ${message.data}');
-      // 예) 특정 화면 이동 로직 ...
-    });
+    // // 8. 백그라운드 상태에서 푸시 알림 클릭 시
+    // FirebaseMessaging.onMessageOpenedApp.listen((RemoteMessage message) {
+    //   //print('[main] 백그라운드 푸시 클릭: ${message.data}');
+    //   // 예) 특정 화면 이동 로직 ...
+    // });
 
     // 9. 토큰 갱신 시 DB에 반영
     FirebaseMessaging.instance.onTokenRefresh.listen((newToken) async {
