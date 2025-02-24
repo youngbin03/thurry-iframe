@@ -159,6 +159,7 @@ class _ManagerReceiptViewState extends State<ManagerReceiptView>
 
     return Scaffold(
       appBar: AppBar(
+        automaticallyImplyLeading: false,
         title: Text('예약 관리', style: theme.typo.headline2),
         bottom: TabBar(
           controller: _tabController,

@@ -9,6 +9,7 @@ import 'package:Thurry/features/manager/views/manager_main_view.dart';
 import 'package:Thurry/features/customer/views/customer_main_view.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
+import 'package:Thurry/features/auth/views/customer_register_view.dart';
 
 class LoginView extends StatefulWidget {
   const LoginView({super.key});
@@ -53,10 +54,34 @@ class _LoginViewState extends State<LoginView> {
 
         final database = FirebaseDatabase.instance;
         final userRef = database.ref("users/${currentUser.uid}");
+        final snapshot = await userRef.get();
 
-        // 사용자 정보에서 role 가져오기
-        final snapshot = await userRef.child("role").get();
-        final role = snapshot.value;
+        if (!snapshot.exists) {
+          throw Exception("사용자 데이터를 찾을 수 없습니다.");
+        }
+
+        final userData = snapshot.value as Map<dynamic, dynamic>;
+        final role = userData['role'];
+
+        final List<String> requiredFields = [
+          'name',
+          'phoneNumber',
+          'loginType',
+          'createdAt',
+          'isRegistrationComplete'
+        ];
+
+        bool isComplete = true;
+        for (final field in requiredFields) {
+          if (!userData.containsKey(field) || userData[field] == null) {
+            isComplete = false;
+            break;
+          }
+          if (field == 'isRegistrationComplete' && userData[field] != true) {
+            isComplete = false;
+            break;
+          }
+        }
 
         if (role == 'manager') {
           Navigator.pushReplacement(
@@ -64,12 +89,24 @@ class _LoginViewState extends State<LoginView> {
             MaterialPageRoute(builder: (context) => const ManagerMainView()),
           );
         } else if (role == 'customer') {
-          Navigator.pushReplacement(
-            context,
-            MaterialPageRoute(builder: (context) => const CustomerMainView()),
-          );
+          if (isComplete) {
+            Navigator.pushReplacement(
+              context,
+              MaterialPageRoute(builder: (context) => const CustomerMainView()),
+            );
+          } else {
+            Navigator.pushReplacement(
+              context,
+              MaterialPageRoute(
+                builder: (context) => CustomerRegisterView(
+                  loginType: userData['loginType'] ?? 'kakao',
+                  user: currentUser,
+                  userData: Map<String, dynamic>.from(userData),
+                ),
+              ),
+            );
+          }
         } else {
-          // 최초 가입 유저 (role이 없음)
           Navigator.pushReplacement(
             context,
             MaterialPageRoute(

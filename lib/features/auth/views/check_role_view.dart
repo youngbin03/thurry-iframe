@@ -7,6 +7,8 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_database/firebase_database.dart';
 import 'package:flutter/material.dart';
 import 'package:Thurry/services/theme_service.dart';
+import 'login_view.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 
 class CheckRoleView extends StatefulWidget {
   final String loginType; // 'kakao' 또는 'apple'
@@ -86,13 +88,38 @@ class _CheckRoleViewState extends State<CheckRoleView> {
     final color = context.color;
 
     return Scaffold(
+      appBar: AppBar(
+        automaticallyImplyLeading: false,
+        backgroundColor: Colors.transparent,
+        elevation: 0,
+        leading: IconButton(
+          icon: Transform.scale(
+            scaleX: -1,
+            child: SvgPicture.asset(
+              'assets/icons/chevron-right.svg',
+              colorFilter: ColorFilter.mode(
+                Colors.black,
+                BlendMode.srcIn,
+              ),
+              width: 32,
+              height: 32,
+            ),
+          ),
+          onPressed: () {
+            Navigator.pushReplacement(
+              context,
+              MaterialPageRoute(builder: (context) => const LoginView()),
+            );
+          },
+        ),
+      ),
       body: SafeArea(
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 24.0),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const SizedBox(height: 64),
+              const SizedBox(height: 48),
               Text(
                 '어떤 목적으로\n떠리를 가입하시나요?',
                 style: typo.headline1,

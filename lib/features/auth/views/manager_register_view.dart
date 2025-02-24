@@ -20,11 +20,13 @@ import 'package:url_launcher/url_launcher.dart';
 class ManagerRegisterView extends StatefulWidget {
   final String loginType;
   final User user;
+  final Map<String, dynamic>? userData;
 
   const ManagerRegisterView({
     super.key,
     required this.loginType,
     required this.user,
+    this.userData,
   });
 
   @override
@@ -87,10 +89,12 @@ class _ManagerRegisterViewState extends State<ManagerRegisterView> {
     _storeAddressController.addListener(() => setState(() {}));
     _businessNumberController.addListener(() => setState(() {}));
     _accountNumberController.addListener(() => setState(() {}));
+    _loadTemporaryData();
   }
 
   @override
   void dispose() {
+    _saveTemporaryData();
     _nameController.dispose();
     _phoneController.dispose();
     _emailController.dispose();
@@ -202,12 +206,16 @@ class _ManagerRegisterViewState extends State<ManagerRegisterView> {
         "marketingAgreed": optionalMarketingChecked,
         "role": "manager",
         "loginType": widget.loginType,
-        "createdAt": DateTime.now().toIso8601String(),
-        "updatedAt": DateTime.now().toIso8601String(),
+        "isRegistrationComplete": false,
+        "registrationStep": "store_register",
+        "createdAt": ServerValue.timestamp,
+        "updatedAt": ServerValue.timestamp,
       });
 
+      await _saveStoreRegistrationProgress();
+
       if (mounted) {
-        Navigator.pushReplacement(
+        Navigator.push(
           context,
           MaterialPageRoute(
             builder: (context) => StoreRegisterView(
@@ -346,6 +354,61 @@ class _ManagerRegisterViewState extends State<ManagerRegisterView> {
         ],
       ),
     );
+  }
+
+  Future<void> _saveStoreRegistrationProgress() async {
+    final user = FirebaseAuth.instance.currentUser;
+    if (user != null) {
+      await FirebaseDatabase.instance
+          .ref('storeRegistrationProgress/${user.uid}')
+          .set({
+        'businessInfo': {
+          'businessNumber': _businessNumberController.text,
+          'accountNumber': _accountNumberController.text,
+          'bankName': selectedBank,
+        },
+        'storeInfo': {
+          'name': _storeNameController.text,
+          'address': _storeAddressController.text,
+        },
+        'agreements': {
+          'service': serviceAgreementChecked,
+          'personal': personalInfoChecked,
+          'thirdParty': thirdPartyInfoChecked,
+        },
+        'timestamp': ServerValue.timestamp,
+      });
+    }
+  }
+
+  Future<void> _saveTemporaryData() async {
+    final user = widget.user;
+    final database = FirebaseDatabase.instance;
+    final userRef = database.ref('users/${user.uid}');
+
+    await userRef.update({
+      'name': _nameController.text,
+      'phoneNumber': _phoneController.text,
+      'businessNumber': _businessNumberController.text,
+      'bankName': selectedBank,
+      'accountNumber': _accountNumberController.text,
+      'email': _emailController.text,
+      'isTemporary': true, // 임시 저장 표시
+    });
+  }
+
+  Future<void> _loadTemporaryData() async {
+    if (widget.userData != null) {
+      setState(() {
+        _nameController.text = widget.userData!['name'] ?? '';
+        _phoneController.text = widget.userData!['phoneNumber'] ?? '';
+        _businessNumberController.text =
+            widget.userData!['businessNumber'] ?? '';
+        selectedBank = widget.userData!['bankName'];
+        _accountNumberController.text = widget.userData!['accountNumber'] ?? '';
+        _emailController.text = widget.userData!['email'] ?? '';
+      });
+    }
   }
 
   @override

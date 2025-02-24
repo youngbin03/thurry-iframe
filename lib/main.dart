@@ -1,3 +1,5 @@
+import 'package:Thurry/features/auth/views/customer_register_view.dart';
+import 'package:Thurry/features/auth/views/manager_register_view.dart';
 import 'package:Thurry/features/customer/models/store.dart';
 import 'package:Thurry/features/customer/services/cart_service.dart';
 import 'package:Thurry/features/customer/services/payment_service.dart';
@@ -7,6 +9,7 @@ import 'package:Thurry/features/customer/views/customer_main_view.dart';
 import 'package:Thurry/features/customer/views/customer_recipt_view.dart';
 import 'package:Thurry/features/customer/views/store_home_view.dart';
 import 'package:Thurry/features/manager/views/manager_main_view.dart';
+import 'package:Thurry/features/manager/views/store_register_view.dart';
 import 'package:Thurry/services/manager_reservation_service.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
@@ -93,16 +96,61 @@ void main() async {
         final isRegistrationComplete =
             userData['isRegistrationComplete'] ?? false;
 
-        if (!isRegistrationComplete) {
-          // 회원가입이 완료되지 않은 경우
-          print("미완료된 회원가입 발견");
-          runApp(MyApp(loggedIn: false, navigatorKey: navigatorKey));
-          return;
-        }
+        if (userRole == 'manager') {
+          // 매니저 처리 로직
+          final storesRef = database.ref().child('stores');
+          final storesSnapshot = await storesRef.get();
+          String? foundStoreId;
 
-        print("자동 로그인: ${user.email ?? user.uid} (${userRole ?? '역할 미지정'})");
-        runApp(MyApp(
-            loggedIn: true, userRole: userRole, navigatorKey: navigatorKey));
+          if (storesSnapshot.exists) {
+            final stores = storesSnapshot.value as Map;
+            await Future.forEach(stores.entries, (entry) async {
+              final storeData = entry.value as Map;
+              final storeId = entry.key as String;
+
+              // 1. 직접 매장 소유자인 경우
+              if (storeData['ownerId'] == user.uid) {
+                foundStoreId = storeId;
+                return;
+              }
+
+              // 2. staff 멤버인 경우
+              if (storeData['staffs'] is List) {
+                final staffs = List<String>.from(storeData['staffs']);
+                if (staffs.contains(user.uid)) {
+                  foundStoreId = storeId;
+                  return;
+                }
+              }
+            });
+          }
+
+          // 이미 등록 완료된 매니저는 foundStoreId가 없어도 메인으로 이동
+          if (isRegistrationComplete) {
+            runApp(MyApp(
+              loggedIn: true,
+              userRole: userRole,
+              navigatorKey: navigatorKey,
+              storeId: foundStoreId, // null이어도 메인으로 이동
+            ));
+          } else {
+            // 미완료 회원가입인 경우에만 등록 화면으로
+            runApp(MyApp(
+              loggedIn: false,
+              navigatorKey: navigatorKey,
+              initialRoute: '/manager_register',
+              userData: userData,
+              user: user,
+            ));
+          }
+        } else if (userRole == 'customer') {
+          // ... 기존 고객 처리 로직 ...
+          runApp(MyApp(
+              loggedIn: true, userRole: userRole, navigatorKey: navigatorKey));
+        } else {
+          print("역할 미지정");
+          runApp(MyApp(loggedIn: false, navigatorKey: navigatorKey));
+        }
       } else {
         print("사용자 정보 없음");
         runApp(MyApp(loggedIn: false, navigatorKey: navigatorKey));
@@ -162,12 +210,20 @@ class MyApp extends StatelessWidget {
   final bool loggedIn;
   final String? userRole;
   final GlobalKey<NavigatorState> navigatorKey;
+  final String? storeId;
+  final Map<dynamic, dynamic>? userData;
+  final firebase_auth.User? user;
+  final String? initialRoute;
 
   const MyApp({
     super.key,
     required this.loggedIn,
     this.userRole,
     required this.navigatorKey,
+    this.storeId,
+    this.userData,
+    this.user,
+    this.initialRoute,
   });
 
   @override
@@ -225,20 +281,15 @@ class MyApp extends StatelessWidget {
           return MaterialApp(
             debugShowCheckedModeBanner: false,
             title: '마감할인 앱',
-            // ThemeService의 themeData 사용
             theme: context.watch<ThemeService>().themeData,
-            localizationsDelegates: [
+            localizationsDelegates: const [
               GlobalMaterialLocalizations.delegate,
               GlobalWidgetsLocalizations.delegate,
               GlobalCupertinoLocalizations.delegate,
             ],
-            supportedLocales: const [
-              Locale('ko', 'KR'),
-            ],
-            initialRoute: loggedIn
-                ? (userRole == 'manager' ? '/manager_main' : '/customer_main')
-                : '/login',
+            supportedLocales: const [Locale('ko', 'KR')],
             navigatorKey: navigatorKey,
+            home: const AppInitializer(),
             routes: {
               '/login': (context) => const LoginView(),
               '/cart_view': (context) => const CartView(),
@@ -292,6 +343,151 @@ class MyApp extends StatelessWidget {
           );
         },
       ),
+    );
+  }
+}
+
+class AppInitializer extends StatelessWidget {
+  const AppInitializer({Key? key}) : super(key: key);
+
+  Future<Widget> _getInitialScreen() async {
+    final firebaseUser = FirebaseAuth.instance.currentUser;
+    if (firebaseUser == null) {
+      return const LoginView();
+    }
+
+    final userSnapshot =
+        await FirebaseDatabase.instance.ref('users/${firebaseUser.uid}').get();
+
+    if (userSnapshot.exists) {
+      final userData = Map<String, dynamic>.from(userSnapshot.value as Map);
+      final role = userData['role'] ?? '';
+
+      if (role == 'manager') {
+        // 1. 사용자 필수 필드 검사
+        final List<String> userRequiredFields = [
+          'name',
+          'phoneNumber',
+          'loginType',
+          'createdAt',
+          'storeName',
+          'storeAddress',
+          'storeId',
+          'businessNumber',
+          'bankName',
+          'accountNumber',
+          'email'
+        ];
+
+        bool isUserDataComplete = true;
+        for (final field in userRequiredFields) {
+          if (!userData.containsKey(field) || userData[field] == null) {
+            isUserDataComplete = false;
+            break;
+          }
+        }
+
+        // 사용자 데이터가 불완전하면 ManagerRegisterView로 이동
+        if (!isUserDataComplete) {
+          return ManagerRegisterView(
+            loginType: userData['loginType'] ?? 'kakao',
+            user: firebaseUser,
+            userData: userData,
+          );
+        }
+
+        // 2. 매장 데이터 검사
+        final storeId = userData['storeId'];
+        if (storeId != null) {
+          final storeSnapshot =
+              await FirebaseDatabase.instance.ref('stores/$storeId').get();
+
+          if (storeSnapshot.exists) {
+            final storeData =
+                Map<String, dynamic>.from(storeSnapshot.value as Map);
+
+            // 매장 필수 필드 검사
+            final List<String> storeRequiredFields = [
+              'name',
+              'address',
+              'openingTime',
+              'closingTime',
+              'imageUrls',
+              'createdAt',
+              'updatedAt'
+            ];
+
+            bool isStoreDataComplete = true;
+            for (final field in storeRequiredFields) {
+              if (!storeData.containsKey(field) || storeData[field] == null) {
+                isStoreDataComplete = false;
+                break;
+              }
+            }
+
+            // 매장 데이터가 불완전하면 StoreRegisterView로 이동
+            if (!isStoreDataComplete) {
+              return StoreRegisterView(
+                user: firebaseUser,
+                storeName: userData['storeName'] ?? '',
+                storeAddress: userData['storeAddress'] ?? '',
+              );
+            }
+
+            // 모든 데이터가 완전하면 메인 화면으로 이동
+            return const ManagerMainView();
+          }
+        }
+
+        // storeId가 없거나 매장 데이터가 없으면 StoreRegisterView로 이동
+        return StoreRegisterView(
+          user: firebaseUser,
+          storeName: userData['storeName'] ?? '',
+          storeAddress: userData['storeAddress'] ?? '',
+        );
+      } else if (role == 'customer') {
+        // 기존 customer 검증 로직
+        final List<String> requiredFields = [
+          'name',
+          'phoneNumber',
+          'loginType',
+          'createdAt',
+          'isRegistrationComplete'
+        ];
+        bool isComplete = true;
+        for (final field in requiredFields) {
+          if (!userData.containsKey(field) || userData[field] == null) {
+            isComplete = false;
+            break;
+          }
+          if (field == 'isRegistrationComplete' && userData[field] != true) {
+            isComplete = false;
+            break;
+          }
+        }
+        return isComplete
+            ? const CustomerMainView()
+            : CustomerRegisterView(
+                loginType: userData['loginType'] ?? 'kakao',
+                user: firebaseUser,
+                userData: userData,
+              );
+      }
+    }
+    return const LoginView();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return FutureBuilder<Widget>(
+      future: _getInitialScreen(),
+      builder: (context, snapshot) {
+        if (snapshot.connectionState == ConnectionState.waiting) {
+          return const Scaffold(
+              body: Center(child: CircularProgressIndicator()));
+        }
+        return snapshot.data ?? const LoginView();
+      },
     );
   }
 }

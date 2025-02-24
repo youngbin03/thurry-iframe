@@ -724,8 +724,9 @@ class DiscountManagerViewState extends State<DiscountManagerView>
 
     return Scaffold(
       appBar: AppBar(
-        title: Text('할인 메뉴 관리', style: theme.typo.headline2),
-        centerTitle: true,
+        automaticallyImplyLeading: false, // 뒤로가기 버튼 제거
+        title: Text('매니저 설정', style: theme.typo.headline1),
+        backgroundColor: Colors.white,
       ),
       body: StreamBuilder<DatabaseEvent>(
         stream: _storeId != null

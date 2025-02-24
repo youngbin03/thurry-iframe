@@ -88,13 +88,12 @@ class FirebaseAuthService extends ChangeNotifier {
         try {
           token = await kakao_sdk.UserApi.instance.loginWithKakaoTalk();
         } catch (error) {
-          //print('카카오톡 로그인 실패: $error');
-          // 카카오톡 로그인 실패 시 카카오계정으로 로그인 시도
           token = await kakao_sdk.UserApi.instance.loginWithKakaoAccount();
         }
       } else {
         token = await kakao_sdk.UserApi.instance.loginWithKakaoAccount();
       }
+
       // Firebase 인증 처리
       var provider = OAuthProvider("oidc.kakao");
       var credential = provider.credential(
@@ -106,18 +105,28 @@ class FirebaseAuthService extends ChangeNotifier {
           await FirebaseAuth.instance.signInWithCredential(credential);
 
       if (userCredential.user != null) {
-        // 임시 사용자 데이터 생성
-        await _database.ref('users/${userCredential.user!.uid}').set({
-          'isRegistrationComplete': false,
-          'loginType': 'kakao',
-          'createdAt': ServerValue.timestamp,
-        });
+        final user = userCredential.user!;
+        final userRef = _database.ref('users/${user.uid}');
+        final snapshot = await userRef.get();
 
-        await userCredential.user?.reload();
+        if (!snapshot.exists) {
+          // 신규 사용자: 기본 값으로 생성 (registration 상태는 미완료)
+          await userRef.set({
+            'isRegistrationComplete': false,
+            'loginType': 'kakao',
+            'createdAt': ServerValue.timestamp,
+          });
+        } else {
+          // 기존 사용자인 경우 데이터는 그대로 유지하고, 필요시 일부 필드만 업데이트
+          await userRef.update({
+            'updatedAt': ServerValue.timestamp,
+          });
+        }
+
+        await user.reload();
         await updateFcmToken();
         return true;
       }
-
       return false;
     } catch (e) {
       print('카카오 로그인 또는 Firebase 인증 실패: $e');
@@ -129,11 +138,41 @@ class FirebaseAuthService extends ChangeNotifier {
   Future<void> kakaoLogout() async {
     final kakao_sdk.UserApi api = kakao_sdk.UserApi.instance;
     try {
-      await removeFcmToken(); // FCM 토큰 삭제
+      // 로그아웃 전 현재 사용자 데이터 백업
+      final user = _firebaseAuth.currentUser;
+      if (user != null) {
+        final userRef = _database.ref('users/${user.uid}');
+        final snapshot = await userRef.get();
+        if (snapshot.exists) {
+          // 임시 저장소에 사용자 데이터 보관
+          await _database.ref('userBackups/${user.uid}').set(snapshot.value);
+        }
+      }
+
+      await removeFcmToken();
       await api.logout();
-      //print('카카오 로그아웃 성공');
+
+      notifyListeners();
     } catch (error) {
-      //print('카카오 로그아웃 실패 $error');
+      print('로그아웃 실패: $error');
+      throw Exception('로그아웃 처리 중 오류가 발생했습니다');
+    }
+  }
+
+  // 로그인 시 백업된 데이터 복원
+  Future<void> restoreUserData(String uid) async {
+    try {
+      final backupRef = _database.ref('userBackups/$uid');
+      final snapshot = await backupRef.get();
+
+      if (snapshot.exists) {
+        // 기존 데이터 복원
+        await _database.ref('users/$uid').set(snapshot.value);
+        // 백업 데이터 삭제
+        await backupRef.remove();
+      }
+    } catch (e) {
+      print('사용자 데이터 복원 실패: $e');
     }
   }
 
@@ -158,5 +197,28 @@ class FirebaseAuthService extends ChangeNotifier {
   // 현재 로그인된 사용자 객체 가져오기
   User? getCurrentUser() {
     return _firebaseAuth.currentUser;
+  }
+
+  Future<void> validateUserData(String uid) async {
+    final userRef = _database.ref('users/$uid');
+    final snapshot = await userRef.get();
+
+    if (!snapshot.exists) {
+      throw Exception('사용자 데이터를 찾을 수 없습니다');
+    }
+
+    final userData = snapshot.value as Map<dynamic, dynamic>;
+    final requiredFields = [
+      'role',
+      'phoneNumber',
+      'createdAt',
+      'loginType',
+    ];
+
+    for (final field in requiredFields) {
+      if (!userData.containsKey(field) || userData[field] == null) {
+        throw Exception('필수 사용자 정보가 누락되었습니다: $field');
+      }
+    }
   }
 }

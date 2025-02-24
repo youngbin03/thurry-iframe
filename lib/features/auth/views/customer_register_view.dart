@@ -19,11 +19,13 @@ import 'package:firebase_database/firebase_database.dart';
 class CustomerRegisterView extends StatefulWidget {
   final String loginType;
   final User user; // 소셜 로그인으로 이미 생성된 User 객체
+  final Map<String, dynamic>? userData;
 
   const CustomerRegisterView({
     super.key,
     required this.loginType,
     required this.user,
+    this.userData,
   });
 
   @override
@@ -77,6 +79,7 @@ class _CustomerRegisterViewState extends State<CustomerRegisterView>
   @override
   void initState() {
     super.initState();
+    _loadExistingData();
     WidgetsBinding.instance.addObserver(this);
     _nameController.addListener(() => setState(() {}));
     _phoneController.addListener(() => setState(() {}));
@@ -85,6 +88,8 @@ class _CustomerRegisterViewState extends State<CustomerRegisterView>
 
   @override
   void dispose() {
+    // 임시 데이터 저장
+    _saveRegistrationProgress();
     WidgetsBinding.instance.removeObserver(this);
     _timer?.cancel();
     _nameController.dispose();
@@ -324,38 +329,124 @@ class _CustomerRegisterViewState extends State<CustomerRegisterView>
     );
   }
 
-  // 회원가입 완료 처리
+  Future<void> _handleInitialRegistration() async {
+    try {
+      final userRef = FirebaseDatabase.instance.ref('users/${widget.user.uid}');
+      await userRef.set({
+        'role': 'customer',
+        'registrationStep': 'phone_verification',
+        'isRegistrationComplete': false,
+        'loginType': widget.loginType,
+        'createdAt': ServerValue.timestamp,
+        'updatedAt': ServerValue.timestamp,
+      });
+    } catch (e) {
+      print('초기 회원가입 데이터 생성 실패: $e');
+    }
+  }
+
   Future<void> _completeRegistration() async {
     try {
       final user = widget.user;
       final database = FirebaseDatabase.instance;
       final userRef = database.ref('users/${user.uid}');
 
-      await userRef.set({
-        'role': 'customer',
+      // 사용자 정보 업데이트
+      await userRef.update({
+        'name': _nameController.text, // 이름 추가
         'phoneNumber': _phoneController.text,
-        'isRegistrationComplete': true, // 회원가입 완료 플래그 추가
-        'agreements': {
-          'service': serviceAgreementChecked,
-          'privacy': personalInfoChecked,
-          'thirdParty': thirdPartyInfoChecked,
-          'marketing': optionalMarketingChecked,
-        },
+        'isRegistrationComplete': true,
+        'role': 'customer',
+        'loginType': widget.loginType,
+        'marketingAgreed': optionalMarketingChecked,
         'createdAt': ServerValue.timestamp,
         'updatedAt': ServerValue.timestamp,
       });
 
+      // FirebaseAuth의 displayName도 업데이트
+      await user.updateDisplayName(_nameController.text);
+
+      // FCM 토큰 업데이트
+      final authService =
+          Provider.of<FirebaseAuthService>(context, listen: false);
+      await authService.updateFcmToken();
+
       if (mounted) {
-        Navigator.pushReplacement(
+        Navigator.pushAndRemoveUntil(
           context,
           MaterialPageRoute(
             builder: (context) => const CustomerMainView(),
           ),
+          (route) => false,
         );
       }
     } catch (e) {
       print('회원가입 완료 중 오류 발생: $e');
-      // 에러 처리
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('회원가입 처리 중 오류가 발생했습니다.')),
+        );
+      }
+    }
+  }
+
+  Future<void> _loadExistingData() async {
+    if (widget.userData != null) {
+      setState(() {
+        _nameController.text = widget.userData!['name'] ?? '';
+        _phoneController.text = widget.userData!['phoneNumber'] ?? '';
+
+        final agreements = widget.userData!['agreements'];
+        if (agreements != null) {
+          serviceAgreementChecked = agreements['service'] ?? false;
+          personalInfoChecked = agreements['privacy'] ?? false;
+          thirdPartyInfoChecked = agreements['thirdParty'] ?? false;
+          optionalMarketingChecked = agreements['marketing'] ?? false;
+        }
+      });
+    }
+  }
+
+  Future<void> _saveRegistrationProgress() async {
+    if (!_isVerified) {
+      final user = FirebaseAuth.instance.currentUser;
+      if (user != null) {
+        await FirebaseDatabase.instance
+            .ref('registrationProgress/${user.uid}')
+            .set({
+          'phoneNumber': _phoneController.text,
+          'isVerified': _isVerified,
+          'agreements': {
+            'service': serviceAgreementChecked,
+            'personal': personalInfoChecked,
+            'thirdParty': thirdPartyInfoChecked,
+            'marketing': optionalMarketingChecked,
+          },
+          'timestamp': ServerValue.timestamp,
+        });
+      }
+    }
+  }
+
+  Future<void> _restoreRegistrationProgress() async {
+    final user = FirebaseAuth.instance.currentUser;
+    if (user != null) {
+      final snapshot = await FirebaseDatabase.instance
+          .ref('registrationProgress/${user.uid}')
+          .get();
+
+      if (snapshot.exists) {
+        final data = snapshot.value as Map<dynamic, dynamic>;
+        setState(() {
+          _phoneController.text = data['phoneNumber'] ?? '';
+          _isVerified = data['isVerified'] ?? false;
+          final agreements = data['agreements'] as Map<dynamic, dynamic>;
+          serviceAgreementChecked = agreements['service'] ?? false;
+          personalInfoChecked = agreements['personal'] ?? false;
+          thirdPartyInfoChecked = agreements['thirdParty'] ?? false;
+          optionalMarketingChecked = agreements['marketing'] ?? false;
+        });
+      }
     }
   }
 
@@ -369,6 +460,44 @@ class _CustomerRegisterViewState extends State<CustomerRegisterView>
     return GestureDetector(
       onTap: () => FocusScope.of(context).unfocus(),
       child: Scaffold(
+        appBar: AppBar(
+          automaticallyImplyLeading: false,
+          backgroundColor: Colors.transparent,
+          elevation: 0,
+          leading: IconButton(
+            icon: Transform.scale(
+              scaleX: -1,
+              child: SvgPicture.asset(
+                'assets/icons/chevron-right.svg',
+                colorFilter: ColorFilter.mode(
+                  theme.color.subtext,
+                  BlendMode.srcIn,
+                ),
+                width: 32,
+                height: 32,
+              ),
+            ),
+            onPressed: () => Navigator.pushReplacement(
+              context,
+              PageRouteBuilder(
+                pageBuilder: (ctx, animation, secondaryAnimation) =>
+                    CheckRoleView(loginType: widget.loginType),
+                transitionsBuilder:
+                    (ctx, animation, secondaryAnimation, child) {
+                  const begin = Offset(-1.0, 0.0);
+                  const end = Offset.zero;
+                  const curve = Curves.easeInOut;
+                  var tween = Tween(begin: begin, end: end)
+                      .chain(CurveTween(curve: curve));
+                  var offsetAnimation = animation.drive(tween);
+                  return SlideTransition(
+                      position: offsetAnimation, child: child);
+                },
+                transitionDuration: const Duration(milliseconds: 200),
+              ),
+            ),
+          ),
+        ),
         resizeToAvoidBottomInset: false,
         body: SingleChildScrollView(
           controller: _scrollController,
@@ -384,44 +513,6 @@ class _CustomerRegisterViewState extends State<CustomerRegisterView>
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 const SizedBox(height: 24),
-                // 뒤로가기 버튼
-                Transform.translate(
-                  offset: const Offset(-16, 0), // 왼쪽으로 12픽셀 이동
-                  child: IconButton(
-                    icon: Transform.scale(
-                      scaleX: -1,
-                      child: SvgPicture.asset(
-                        'assets/icons/chevron-right.svg',
-                        colorFilter: ColorFilter.mode(
-                          theme.color.subtext,
-                          BlendMode.srcIn,
-                        ),
-                        width: 32,
-                        height: 32,
-                      ),
-                    ),
-                    onPressed: () => Navigator.pushReplacement(
-                      context,
-                      PageRouteBuilder(
-                        pageBuilder: (ctx, animation, secondaryAnimation) =>
-                            CheckRoleView(loginType: widget.loginType),
-                        transitionsBuilder:
-                            (ctx, animation, secondaryAnimation, child) {
-                          const begin = Offset(-1.0, 0.0);
-                          const end = Offset.zero;
-                          const curve = Curves.easeInOut;
-                          var tween = Tween(begin: begin, end: end)
-                              .chain(CurveTween(curve: curve));
-                          var offsetAnimation = animation.drive(tween);
-                          return SlideTransition(
-                              position: offsetAnimation, child: child);
-                        },
-                        transitionDuration: const Duration(milliseconds: 200),
-                      ),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 32),
                 Text('회원정보를\n입력해주세요', style: typo.headline1),
                 const SizedBox(height: 16),
                 Text(
