@@ -20,6 +20,7 @@ import '../../customer/models/store.dart';
 import '../views/manager_main_view.dart';
 import '../../../core/services/firebase_storage_service.dart';
 import '../../../core/services/firebase_auth_service.dart';
+import '../views/loading_view.dart';
 
 class StoreRegisterView extends StatefulWidget {
   final User user;
@@ -132,7 +133,7 @@ class _StoreRegisterViewState extends State<StoreRegisterView> {
                   ),
             bottomNavigationBar: BottomButton(
               text: '등록하기',
-              onPressed: _handleStoreRegistration,
+              onPressed: _handleSubmit,
               isEnabled: _canRegister(),
             ),
           ),
@@ -434,12 +435,18 @@ class _StoreRegisterViewState extends State<StoreRegisterView> {
     );
   }
 
-  Future<void> _handleStoreRegistration() async {
-    if (!_canRegister()) return;
-
-    setState(() => _isLoading = true);
-
+  Future<void> _handleSubmit() async {
     try {
+      // 로딩 화면으로 전환
+      if (mounted) {
+        Navigator.push(
+          context,
+          MaterialPageRoute(
+            builder: (context) => const LoadingView(),
+          ),
+        );
+      }
+
       final storageService = FirebaseStorageService();
 
       // 1. Firebase에 빈 스토어 데이터 먼저 생성하여 ID 확보
@@ -500,27 +507,25 @@ class _StoreRegisterViewState extends State<StoreRegisterView> {
           Provider.of<FirebaseAuthService>(context, listen: false);
       await authService.updateFcmToken();
 
-      // 8. 메인 화면으로 이동
+      // 로딩 화면 제거 후 메인 화면으로 이동
       if (mounted) {
-        Navigator.pushReplacement(
+        Navigator.pushAndRemoveUntil(
           context,
           MaterialPageRoute(builder: (context) => const ManagerMainView()),
+          (route) => false,
         );
       }
     } catch (e) {
-      print('매장 등록 실패: $e');
-      showCustomToast(
-        context: context,
-        message: '매장 등록에 실패했습니다',
-        theme: context.read<ThemeService>().theme,
-        isSuccess: false,
-      );
-    } finally {
-      setState(() => _isLoading = false);
+      // 에러 처리
+      if (mounted) {
+        Navigator.pop(context); // 로딩 화면 제거
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('매장 등록에 실패했습니다: $e')),
+        );
+      }
     }
   }
 
-//할인율 소수점 문제
   bool _canRegister() {
     return storeImages.isNotEmpty &&
         _nameController.text.isNotEmpty &&
