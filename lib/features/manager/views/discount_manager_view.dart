@@ -684,35 +684,40 @@ class DiscountManagerViewState extends State<DiscountManagerView>
   }
 
   Widget _buildAnimatedList() {
-    // 초기 로드시에만 정렬 적용
     if (_displayProducts.isEmpty) {
       _displayProducts = List<Product>.from(products);
     }
 
     return SingleChildScrollView(
-      child: SizedBox(
-        height: (_displayProducts.length * 120.0) + 80,
-        child: Stack(
-          children: _displayProducts.asMap().entries.map((entry) {
-            final index = entry.key;
-            final product = entry.value;
-            final yPosition = index * 120.0;
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.start,
+        children: [
+          SizedBox(
+            height: (_displayProducts.length * 120.0) + 80,
+            child: Stack(
+              alignment: Alignment.topCenter,
+              children: _displayProducts.asMap().entries.map((entry) {
+                final index = entry.key;
+                final product = entry.value;
+                final yPosition = index * 120.0;
 
-            return AnimatedPositioned(
-              key: ValueKey(product.id),
-              duration: const Duration(milliseconds: 300),
-              curve: Curves.easeInOut,
-              top: yPosition,
-              left: 0,
-              right: 0,
-              child: _buildMenuItem(
-                product,
-                context.watch<ThemeService>().theme,
-                MediaQuery.of(context).size.width < 360 ? 80.0 : 120.0,
-              ),
-            );
-          }).toList(),
-        ),
+                return AnimatedPositioned(
+                  key: ValueKey(product.id),
+                  duration: const Duration(milliseconds: 300),
+                  curve: Curves.easeInOut,
+                  top: yPosition,
+                  left: 0,
+                  right: 0,
+                  child: _buildMenuItem(
+                    product,
+                    context.watch<ThemeService>().theme,
+                    MediaQuery.of(context).size.width < 360 ? 80.0 : 120.0,
+                  ),
+                );
+              }).toList(),
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -725,7 +730,7 @@ class DiscountManagerViewState extends State<DiscountManagerView>
     return Scaffold(
       appBar: AppBar(
         automaticallyImplyLeading: false, // 뒤로가기 버튼 제거
-        title: Text('매니저 설정', style: theme.typo.headline1),
+        title: Text('할인 메뉴관리', style: theme.typo.headline1),
         backgroundColor: Colors.white,
       ),
       body: StreamBuilder<DatabaseEvent>(
@@ -974,9 +979,12 @@ class DiscountManagerViewState extends State<DiscountManagerView>
                                 ],
                               ),
                             )
-                          : AnimatedSwitcher(
-                              duration: const Duration(milliseconds: 100),
-                              child: _buildAnimatedList(),
+                          : Align(
+                              alignment: Alignment.topCenter,
+                              child: AnimatedSwitcher(
+                                duration: const Duration(milliseconds: 100),
+                                child: _buildAnimatedList(),
+                              ),
                             ),
                     ),
                   ],
