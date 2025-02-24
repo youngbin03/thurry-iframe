@@ -3,6 +3,7 @@ import 'package:Thurry/features/customer/models/store.dart';
 import 'package:Thurry/features/customer/services/store_service.dart';
 import 'package:Thurry/theme/foundation/app_theme.dart';
 import 'package:Thurry/widgets/custom_toast.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../../services/theme_service.dart';
@@ -52,11 +53,43 @@ class _StoreManagerViewState extends State<StoreManagerView> {
 
   List<String> storeImages = [];
 
+  // 초기값 저장을 위한 변수들 추가
+  String _initialName = '';
+  String _initialAddress = '';
+  String _initialOpeningTime = '';
+  String _initialClosingTime = '';
+  String _initialDiscountRate = '';
+  List<String> _initialImages = [];
+  bool _hasChanges = false;
+  bool _isInitialized = false; // 초기화 상태 추가
+
   @override
   void initState() {
     super.initState();
+    // 컨트롤러들의 리스너 추가
+    _nameController.addListener(_checkChanges);
+    _addressController.addListener(_checkChanges);
+    _openingTimeController.addListener(_checkChanges);
+    _closingTimeController.addListener(_checkChanges);
+    _discountRateController.addListener(_checkChanges);
+
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _loadStoreData();
+    });
+  }
+
+  // 변경사항 체크 함수
+  void _checkChanges() {
+    final hasTextChanges = _nameController.text != _initialName ||
+        _addressController.text != _initialAddress ||
+        _openingTimeController.text != _initialOpeningTime ||
+        _closingTimeController.text != _initialClosingTime ||
+        _discountRateController.text != _initialDiscountRate;
+
+    final hasImageChanges = !listEquals(storeImages, _initialImages);
+
+    setState(() {
+      _hasChanges = hasTextChanges || hasImageChanges;
     });
   }
 
@@ -113,6 +146,17 @@ class _StoreManagerViewState extends State<StoreManagerView> {
               }
 
               products = _store?.products ?? [];
+
+              // 초기값 저장
+              _initialName = _nameController.text;
+              _initialAddress = _addressController.text;
+              _initialOpeningTime = _openingTimeController.text;
+              _initialClosingTime = _closingTimeController.text;
+              _initialDiscountRate = _discountRateController.text;
+              _initialImages = List<String>.from(storeImages);
+
+              _isInitialized = true; // 초기화 완료 표시
+              _hasChanges = false; // 변경사항 초기화
             });
           }
         }
@@ -240,12 +284,14 @@ class _StoreManagerViewState extends State<StoreManagerView> {
                 ),
                 floatingActionButtonLocation:
                     FloatingActionButtonLocation.centerDocked,
-                floatingActionButton: BottomButton(
-                  text: '저장하기',
-                  onPressed: _handleSave,
-                  isEnabled: true,
-                  bottomPadding: 10,
-                ),
+                floatingActionButton: (_isInitialized && _hasChanges)
+                    ? BottomButton(
+                        text: '저장하기',
+                        onPressed: _handleSave,
+                        isEnabled: true,
+                        bottomPadding: 10,
+                      )
+                    : SizedBox.shrink(),
               ),
               if (_isLoading)
                 Container(
@@ -891,11 +937,15 @@ class _StoreManagerViewState extends State<StoreManagerView> {
   }
 
   Future<void> _handleSave() async {
-    if (!_formKey.currentState!.validate() || _storeId == null) return;
-
-    setState(() => _isLoading = true);
+    // 키보드 숨기기
+    FocusScope.of(context).unfocus();
 
     try {
+      setState(() {
+        _isLoading = true;
+        _isBasicInfoEditing = false; // 편집 상태 해제
+      });
+
       final storageService = FirebaseStorageService();
       List<String> updatedImageUrls = [];
 
@@ -925,6 +975,17 @@ class _StoreManagerViewState extends State<StoreManagerView> {
 
       await FirebaseDatabase.instance.ref('stores/$_storeId').update(updates);
 
+      // 저장 성공 후 초기값 업데이트
+      setState(() {
+        _initialName = _nameController.text;
+        _initialAddress = _addressController.text;
+        _initialOpeningTime = _openingTimeController.text;
+        _initialClosingTime = _closingTimeController.text;
+        _initialDiscountRate = _discountRateController.text;
+        _initialImages = List<String>.from(updatedImageUrls);
+        _hasChanges = false; // 변경사항 초기화
+      });
+
       showCustomToast(
         context: context,
         message: '매장 정보가 업데이트되었습니다.',
@@ -932,10 +993,10 @@ class _StoreManagerViewState extends State<StoreManagerView> {
         isSuccess: true,
       );
     } catch (e) {
-      print('매장 정보 업데이트 실패: $e');
+      print('매장 정보 저장 실패: $e');
       showCustomToast(
         context: context,
-        message: '매장 정보 업데이트에 실패했습니다',
+        message: '매장 정보 저장에 실패했습니다',
         theme: context.read<ThemeService>().theme,
         isSuccess: false,
       );
@@ -1540,14 +1601,12 @@ class _StoreManagerViewState extends State<StoreManagerView> {
 
   @override
   void dispose() {
-    _nameController.dispose();
-    _addressController.dispose();
-    _openingTimeController.dispose();
-    _closingTimeController.dispose();
-    _discountRateController.dispose();
-    _menuNameController.dispose();
-    _menuPriceController.dispose();
-    _menuDescriptionController.dispose();
+    // 리스너 제거
+    _nameController.removeListener(_checkChanges);
+    _addressController.removeListener(_checkChanges);
+    _openingTimeController.removeListener(_checkChanges);
+    _closingTimeController.removeListener(_checkChanges);
+    _discountRateController.removeListener(_checkChanges);
     super.dispose();
   }
 }
