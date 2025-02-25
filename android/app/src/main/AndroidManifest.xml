@@ -6,7 +6,7 @@
 <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
 <uses-permission android:name="android.permission.ACCESS_NOTIFICATION_POLICY"/>
     <application
-        android:label="rethurry"
+        android:label="떠리"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
         <activity 

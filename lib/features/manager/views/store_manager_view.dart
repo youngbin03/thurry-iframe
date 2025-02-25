@@ -66,6 +66,9 @@ class _StoreManagerViewState extends State<StoreManagerView> {
   @override
   void initState() {
     super.initState();
+    _loadStoreData();
+    // 초기 이미지 목록 저장
+    _initialImages = [];
     // 컨트롤러들의 리스너 추가
     _nameController.addListener(_checkChanges);
     _addressController.addListener(_checkChanges);
@@ -180,8 +183,8 @@ class _StoreManagerViewState extends State<StoreManagerView> {
 
     if (image != null) {
       setState(() {
-        // 선택된 이미지를 storeImages 리스트에 추가
         storeImages.add(image.path);
+        _checkChanges(); // 이미지 추가 후 변경사항 체크
       });
     }
   }
@@ -193,7 +196,6 @@ class _StoreManagerViewState extends State<StoreManagerView> {
       // Firebase Storage에서 이미지 삭제
       if (imageUrl.startsWith('http')) {
         try {
-          // URL에서 파일 경로 추출
           final uri = Uri.parse(imageUrl);
           final path = uri.path;
           final startIndex = path.indexOf('/o/') + 3;
@@ -217,6 +219,7 @@ class _StoreManagerViewState extends State<StoreManagerView> {
 
       setState(() {
         storeImages = updatedImageUrls;
+        _checkChanges(); // 이미지 삭제 후 변경사항 체크
       });
 
       showCustomToast(
