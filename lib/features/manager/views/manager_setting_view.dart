@@ -286,7 +286,7 @@ class _ManagerSettingViewState extends State<ManagerSettingView>
 
       showCustomToast(
         context: context,
-        message: '회원 탈퇴 요청이 완료되었습니다. 관리자가 처리할 예정입니다.',
+        message: '회원 탈퇴 요청이 완료되었습니다. 일주일뒤 계정이 완전히 삭제됩니다.',
         theme: context.read<ThemeService>().theme,
         isSuccess: true,
       );
@@ -312,7 +312,26 @@ class _ManagerSettingViewState extends State<ManagerSettingView>
       builder: (BuildContext context) {
         return AlertDialog(
           title: Text('회원 탈퇴', style: theme.typo.headline2),
-          content: const Text('정말로 회원 탈퇴를 요청하시겠습니까? 요청이 접수되면 관리자가 계정을 삭제합니다.'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                '정말 떠리를 떠나시겠어요?',
+                style: theme.typo.headline3,
+              ),
+              const SizedBox(height: 12),
+              Text(
+                '• 계정 삭제는 7일 후에 완료됩니다.\n'
+                '• 7일 이내 재로그인 시 탈퇴가 취소됩니다.\n'
+                '• 삭제된 계정 정보는 복구할 수 없습니다.',
+                style: theme.typo.body2.copyWith(
+                  color: theme.color.subtext,
+                  height: 1.5,
+                ),
+              ),
+            ],
+          ),
           actions: [
             TextButton(
               onPressed: () => Navigator.of(context).pop(false),
@@ -1094,7 +1113,7 @@ class _ManagerSettingViewState extends State<ManagerSettingView>
               ),
               const SizedBox(width: 12),
               Text(
-                '이름 변경',
+                '닉네임 변경',
                 style: theme.typo.headline2,
                 textAlign: TextAlign.center,
               ),
@@ -1103,7 +1122,7 @@ class _ManagerSettingViewState extends State<ManagerSettingView>
           content: TextField(
             controller: controller,
             decoration: InputDecoration(
-              hintText: '새로운 이름을 입력하세요',
+              hintText: '새로운 닉네임을 입력하세요',
               hintStyle: theme.typo.body2.copyWith(color: theme.color.hint),
               filled: true,
               fillColor: theme.color.background,
@@ -1162,7 +1181,7 @@ class _ManagerSettingViewState extends State<ManagerSettingView>
           setState(() => _managerName = newName);
         }
       } catch (e) {
-        print('이름 업데이트 실패: $e');
+        print('닉네임 업데이트 실패: $e');
       }
     }
   }

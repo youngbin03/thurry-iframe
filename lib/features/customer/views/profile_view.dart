@@ -155,7 +155,7 @@ class _ProfileViewState extends State<ProfileView> with WidgetsBindingObserver {
 
       showCustomToast(
         context: context,
-        message: '회원 탈퇴 요청이 완료되었습니다. 관리자가 처리할 예정입니다.',
+        message: '회원 탈퇴 요청이 완료되었습니다. 일주일뒤 계정이 완전히 삭제됩니다.',
         theme: context.watch<ThemeService>().theme,
         isSuccess: true,
       );
@@ -181,8 +181,26 @@ class _ProfileViewState extends State<ProfileView> with WidgetsBindingObserver {
       builder: (BuildContext context) {
         return AlertDialog(
           title: Text('회원 탈퇴', style: theme.typo.headline2),
-          content: const Text(
-              '정말로 회원 탈퇴를 요청하시겠습니까? 요청이 접수되면 관리자가 계정을 삭제합니다. 완전히 탈퇴가 완료되기까지 최대 30일이 소요될 수 있습니다.'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                '정말 떠리를 떠나시겠어요?',
+                style: theme.typo.headline3,
+              ),
+              const SizedBox(height: 12),
+              Text(
+                '• 계정 삭제는 7일 후에 완료됩니다.\n'
+                '• 7일 이내 재로그인 시 탈퇴가 취소됩니다.\n'
+                '• 삭제된 계정 정보는 복구할 수 없습니다.',
+                style: theme.typo.body2.copyWith(
+                  color: theme.color.subtext,
+                  height: 1.5,
+                ),
+              ),
+            ],
+          ),
           actions: [
             TextButton(
               onPressed: () => Navigator.of(context).pop(false),
@@ -684,7 +702,7 @@ class _ProfileViewState extends State<ProfileView> with WidgetsBindingObserver {
               ),
               const SizedBox(width: 12),
               Text(
-                '이름 변경',
+                '닉네임 변경',
                 style: theme.typo.headline2,
                 textAlign: TextAlign.center,
               ),
@@ -695,7 +713,7 @@ class _ProfileViewState extends State<ProfileView> with WidgetsBindingObserver {
             child: TextFormField(
               controller: controller,
               decoration: InputDecoration(
-                hintText: '새로운 이름을 입력하세요',
+                hintText: '새로운 닉네임을 입력하세요',
                 hintStyle: theme.typo.body2.copyWith(color: theme.color.hint),
                 filled: true,
                 fillColor: theme.color.background,
@@ -714,10 +732,10 @@ class _ProfileViewState extends State<ProfileView> with WidgetsBindingObserver {
               autofocus: true,
               validator: (value) {
                 if (value == null || value.trim().isEmpty) {
-                  return '이름을 입력해주세요';
+                  return '닉네임을 입력해주세요';
                 }
                 if (value.length > 20) {
-                  return '이름은 20자 이내로 입력해주세요';
+                  return '닉네임은 20자 이내로 입력해주세요';
                 }
                 return null;
               },
@@ -785,19 +803,19 @@ class _ProfileViewState extends State<ProfileView> with WidgetsBindingObserver {
           if (mounted) {
             showCustomToast(
               context: context,
-              message: '이름이 성공적으로 변경되었습니다.',
+              message: '닉네임이 성공적으로 변경되었습니다.',
               theme: theme,
               isSuccess: true,
             );
           }
         }
       } catch (e) {
-        print('이름 업데이트 실패: $e');
+        print('닉네임 업데이트 실패: $e');
         // 실패 토스트 메시지
         if (mounted) {
           showCustomToast(
             context: context,
-            message: '이름 변경에 실패했습니다. 다시 시도해주세요.',
+            message: '닉네임 변경에 실패했습니다. 다시 시도해주세요.',
             theme: theme,
             isSuccess: false,
           );
