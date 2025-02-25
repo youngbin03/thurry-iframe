@@ -1,5 +1,7 @@
 import 'package:Thurry/theme/foundation/app_theme.dart';
 import 'package:Thurry/widgets/custom_toast.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:Thurry/core/services/firebase_auth_service.dart';
@@ -327,6 +329,9 @@ class PrivacyPolicyBottomSheet extends StatelessWidget {
     final theme = context.watch<ThemeService>().theme;
     final controller = WebViewController()
       ..setJavaScriptMode(JavaScriptMode.unrestricted)
+      ..setBackgroundColor(const Color(0x00000000))
+      ..setUserAgent(
+          "Mozilla/5.0 (iPhone; CPU iPhone OS 15_0 like Mac OS X) AppleWebKit/537.36 (KHTML, like Gecko) Version/15.0 Mobile/15E148 Safari/537.36")
       ..loadRequest(Uri.parse(
           'https://warp-chokeberry-e8a.notion.site/1a57ed29c92f802686eaf4550684f385'));
 
@@ -357,7 +362,7 @@ class PrivacyPolicyBottomSheet extends StatelessWidget {
                     color: theme.color.text,
                   ),
                 ),
-                const Spacer(flex: 1),
+                const Spacer(),
                 IconButton(
                   icon: Icon(Icons.close, color: theme.color.text),
                   onPressed: () => Navigator.pop(context),
@@ -365,11 +370,15 @@ class PrivacyPolicyBottomSheet extends StatelessWidget {
               ],
             ),
           ),
-          const Divider(
-            color: Color(0xFFE0E0E0),
-          ),
+          const Divider(color: Color(0xFFE0E0E0)),
           Expanded(
-            child: WebViewWidget(controller: controller),
+            child: WebViewWidget(
+              controller: controller,
+              gestureRecognizers: <Factory<OneSequenceGestureRecognizer>>{
+                Factory<VerticalDragGestureRecognizer>(
+                    () => VerticalDragGestureRecognizer()),
+              },
+            ),
           ),
         ],
       ),
