@@ -12,6 +12,7 @@ class InputField extends StatefulWidget {
     this.onClear,
     this.focusNode,
     this.autofocus = false,
+    this.suffixIcon,
   });
 
   final String? hint;
@@ -21,6 +22,7 @@ class InputField extends StatefulWidget {
   final void Function()? onClear;
   final FocusNode? focusNode;
   final bool autofocus;
+  final Widget? suffixIcon;
 
   @override
   State<InputField> createState() => _InputFieldState();
@@ -96,26 +98,7 @@ class _InputFieldState extends State<InputField> {
         ),
 
         /// 삭제 버튼
-        suffixIcon: controller.text.isEmpty
-            ? null
-            : GestureDetector(
-                onTap: () {
-                  setState(() {
-                    controller.clear();
-                    widget.onClear?.call();
-                  });
-                },
-                child: Padding(
-                  padding: const EdgeInsets.all(12),
-                  child: SvgPicture.asset(
-                    'assets/icons/close.svg',
-                    colorFilter: ColorFilter.mode(
-                      context.color.subtext,
-                      BlendMode.srcIn,
-                    ),
-                  ),
-                ),
-              ),
+        suffixIcon: widget.suffixIcon,
       ),
     );
   }

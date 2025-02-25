@@ -222,12 +222,15 @@ class _StoreHomeViewState extends State<StoreHomeView> {
                   backgroundColor: theme.color.surface,
                   title: _isCollapsed
                       ? Row(
-                          mainAxisSize: MainAxisSize.min,
                           children: [
-                            Text(
-                              store.name,
-                              style: theme.typo.headline4.copyWith(
-                                color: theme.color.primary,
+                            Expanded(
+                              child: Text(
+                                store.name,
+                                style: theme.typo.headline4.copyWith(
+                                  color: theme.color.primary,
+                                ),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
                               ),
                             ),
                             const SizedBox(width: 8),
@@ -254,6 +257,8 @@ class _StoreHomeViewState extends State<StoreHomeView> {
                                       color: theme.color.primary,
                                       fontWeight: FontWeight.bold,
                                     ),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
                                   ),
                                 ],
                               ),
@@ -417,7 +422,14 @@ class _StoreHomeViewState extends State<StoreHomeView> {
                         Row(
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
-                            Text(store.name, style: theme.typo.headline1),
+                            Expanded(
+                              child: Text(
+                                store.name,
+                                style: theme.typo.headline1,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
                             Container(
                               padding: const EdgeInsets.symmetric(
                                 horizontal: 12,
@@ -441,6 +453,8 @@ class _StoreHomeViewState extends State<StoreHomeView> {
                                       color: theme.color.onPrimary,
                                       fontWeight: FontWeight.bold,
                                     ),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
                                   ),
                                 ],
                               ),
@@ -453,10 +467,14 @@ class _StoreHomeViewState extends State<StoreHomeView> {
                             Icon(Icons.location_on_outlined,
                                 size: 16, color: theme.color.subtext),
                             const SizedBox(width: 4),
-                            Text(
-                              store.address,
-                              style: theme.typo.body1.copyWith(
-                                color: theme.color.subtext,
+                            Flexible(
+                              child: Text(
+                                store.address,
+                                style: theme.typo.body1.copyWith(
+                                  color: theme.color.subtext,
+                                ),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
                               ),
                             ),
                           ],
@@ -473,27 +491,35 @@ class _StoreHomeViewState extends State<StoreHomeView> {
                             children: [
                               Column(
                                 children: [
-                                  Text('남은 수량',
-                                      style: theme.typo.body2.copyWith(
-                                          color: theme.color.primary)),
+                                  Text(
+                                    '남은 수량',
+                                    style: theme.typo.body2.copyWith(
+                                      color: theme.color.primary,
+                                    ),
+                                  ),
                                   const SizedBox(height: 4),
                                   Text(
                                     '${storeService.getStoreTotalStock(store.id)}개',
-                                    style: theme.typo.headline2
-                                        .copyWith(color: theme.color.primary),
+                                    style: theme.typo.headline2.copyWith(
+                                      color: theme.color.primary,
+                                    ),
                                   ),
                                 ],
                               ),
                               Column(
                                 children: [
-                                  Text('최소 할인율',
-                                      style: theme.typo.body2.copyWith(
-                                          color: theme.color.primary)),
+                                  Text(
+                                    '최소 할인율',
+                                    style: theme.typo.body2.copyWith(
+                                      color: theme.color.primary,
+                                    ),
+                                  ),
                                   const SizedBox(height: 4),
                                   Text(
                                     '${(storeService.getStoreMinimumDiscount(store.id) * 100).toStringAsFixed(0)}%',
-                                    style: theme.typo.headline2
-                                        .copyWith(color: theme.color.primary),
+                                    style: theme.typo.headline2.copyWith(
+                                      color: theme.color.primary,
+                                    ),
                                   ),
                                 ],
                               ),

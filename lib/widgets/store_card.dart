@@ -67,9 +67,13 @@ class _StoreCardState extends State<StoreCard> {
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      Text(
-                        widget.store.name,
-                        style: widget.theme.typo.headline2,
+                      Expanded(
+                        child: Text(
+                          widget.store.name,
+                          style: widget.theme.typo.headline2,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
                       ),
                       Container(
                         padding: const EdgeInsets.symmetric(
@@ -93,30 +97,14 @@ class _StoreCardState extends State<StoreCard> {
                   const SizedBox(height: 8),
                   Row(
                     children: [
-                      // Icon(
-                      //   Icons.schedule_outlined,
-                      //   size: 14,
-                      //   color: widget.theme.color.subtext,
-                      // ),
-                      // const SizedBox(width: 4),
-                      // Text(
-                      //   widget.store.walkingTime,
-                      //   style: widget.theme.typo.body1.copyWith(
-                      //     color: widget.theme.color.subtext,
-                      //   ),
-                      // ),
-                      // const SizedBox(width: 8),
-                      // Text(
-                      //   '•',
-                      //   style: widget.theme.typo.body2.copyWith(
-                      //     color: widget.theme.color.subtext,
-                      //   ),
-                      // ),
-                      // const SizedBox(width: 8),
-                      Text(
-                        widget.store.address,
-                        style: widget.theme.typo.body2.copyWith(
-                          color: widget.theme.color.subtext,
+                      Expanded(
+                        child: Text(
+                          widget.store.address,
+                          style: widget.theme.typo.body2.copyWith(
+                            color: widget.theme.color.subtext,
+                          ),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
                         ),
                       ),
                     ],

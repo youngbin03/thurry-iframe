@@ -233,6 +233,160 @@ class StoreListViewState extends State<StoreListView> {
         return a.walkingTime.compareTo(b.walkingTime);
       });
 
+    // 검색 활성화 상태에서 검색 결과가 없으면 no result UI 표시
+    if (_showSearch && sortedStores.isEmpty) {
+      return Scaffold(
+        appBar: AppBar(
+          automaticallyImplyLeading: false,
+          title: AnimatedSwitcher(
+            duration: const Duration(milliseconds: 300),
+            child: _showSearch
+                ? AnimatedContainer(
+                    duration: const Duration(milliseconds: 300),
+                    width: MediaQuery.of(context).size.width - 100,
+                    child: Padding(
+                      padding: const EdgeInsets.only(right: 8),
+                      child: InputField(
+                        focusNode: _searchFocusNode,
+                        autofocus: true,
+                        hint: '매장 검색',
+                        onChanged: (value) {
+                          storeService.searchStores(value);
+                        },
+                        onSubmitted: (value) {
+                          storeService.searchStores(value);
+                        },
+                        onClear: () {
+                          setState(() {
+                            _showSearch = false;
+                            storeService.searchStores('');
+                          });
+                          _searchFocusNode.unfocus();
+                        },
+                      ),
+                    ),
+                  )
+                : Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 4),
+                    child: Text('매장 목록', style: theme.typo.headline1),
+                  ),
+          ),
+          backgroundColor: theme.color.surface,
+          actions: [
+            IconButton(
+              icon: _showSearch
+                  ? Container(
+                      padding: const EdgeInsets.all(6),
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                          colors: [
+                            theme.color.primary.withOpacity(0.7),
+                            theme.color.primary,
+                          ],
+                          begin: Alignment.topLeft,
+                          end: Alignment.bottomRight,
+                        ),
+                        shape: BoxShape.circle,
+                        boxShadow: [
+                          BoxShadow(
+                            color: Colors.black.withOpacity(0.2),
+                            offset: const Offset(0, 2),
+                            blurRadius: 4,
+                          ),
+                        ],
+                      ),
+                      child: Icon(
+                        Icons.close,
+                        size: 24,
+                        color: Colors.white,
+                      ),
+                    )
+                  : SvgPicture.asset(
+                      'assets/icons/search.svg',
+                      colorFilter: ColorFilter.mode(
+                        theme.color.text,
+                        BlendMode.srcIn,
+                      ),
+                      width: 28,
+                      height: 28,
+                    ),
+              onPressed: () {
+                if (_showSearch) {
+                  setState(() {
+                    _showSearch = false;
+                    storeService.searchStores('');
+                  });
+                  _searchFocusNode.unfocus();
+                } else {
+                  setState(() {
+                    _showSearch = true;
+                  });
+                  _searchFocusNode.requestFocus();
+                }
+              },
+            ),
+            Stack(
+              children: [
+                CounterBadge(
+                  isShow: cartService.totalQuantity > 0,
+                  label: cartService.totalQuantity.toString(),
+                  child: IconButton(
+                    icon: SvgPicture.asset(
+                      'assets/icons/basket.svg',
+                      colorFilter: ColorFilter.mode(
+                        theme.color.text,
+                        BlendMode.srcIn,
+                      ),
+                      width: 28,
+                      height: 28,
+                    ),
+                    onPressed: () {
+                      Navigator.pushNamed(context, '/cart_view');
+                    },
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(width: 8),
+          ],
+        ),
+        body: Center(
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Text(
+                '검색 결과가 없습니다.',
+                style: theme.typo.headline2,
+              ),
+              const SizedBox(height: 16),
+              ElevatedButton(
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: theme.color.primary,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                ),
+                onPressed: () {
+                  setState(() {
+                    _showSearch = false;
+                  });
+                  storeService.searchStores('');
+                  _searchFocusNode.unfocus();
+                },
+                child: Text(
+                  '다시 처음으로 돌아가기',
+                  style: theme.typo.body1.copyWith(
+                    color: theme.color.onPrimary,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
+    // 기존 매장 리스트 UI
     return Scaffold(
       appBar: AppBar(
         automaticallyImplyLeading: false,
@@ -241,8 +395,7 @@ class StoreListViewState extends State<StoreListView> {
           child: _showSearch
               ? AnimatedContainer(
                   duration: const Duration(milliseconds: 300),
-                  width:
-                      _showSearch ? MediaQuery.of(context).size.width - 100 : 0,
+                  width: MediaQuery.of(context).size.width - 100,
                   child: Padding(
                     padding: const EdgeInsets.only(right: 8),
                     child: InputField(
@@ -260,6 +413,7 @@ class StoreListViewState extends State<StoreListView> {
                           _showSearch = false;
                           storeService.searchStores('');
                         });
+                        _searchFocusNode.unfocus();
                       },
                     ),
                   ),
@@ -272,22 +426,55 @@ class StoreListViewState extends State<StoreListView> {
         backgroundColor: theme.color.surface,
         actions: [
           IconButton(
-            icon: SvgPicture.asset(
-              'assets/icons/search.svg',
-              colorFilter: ColorFilter.mode(
-                theme.color.text,
-                BlendMode.srcIn,
-              ),
-              width: 28,
-              height: 28,
-            ),
+            icon: _showSearch
+                ? Container(
+                    padding: const EdgeInsets.all(6),
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        colors: [
+                          theme.color.primary.withOpacity(0.7),
+                          theme.color.primary,
+                        ],
+                        begin: Alignment.topLeft,
+                        end: Alignment.bottomRight,
+                      ),
+                      shape: BoxShape.circle,
+                      boxShadow: [
+                        BoxShadow(
+                          color: Colors.black.withOpacity(0.2),
+                          offset: const Offset(0, 2),
+                          blurRadius: 4,
+                        ),
+                      ],
+                    ),
+                    child: Icon(
+                      Icons.close,
+                      size: 24,
+                      color: Colors.white,
+                    ),
+                  )
+                : SvgPicture.asset(
+                    'assets/icons/search.svg',
+                    colorFilter: ColorFilter.mode(
+                      theme.color.text,
+                      BlendMode.srcIn,
+                    ),
+                    width: 28,
+                    height: 28,
+                  ),
             onPressed: () {
-              setState(() {
-                _showSearch = !_showSearch;
-                if (_showSearch) {
-                  _searchFocusNode.requestFocus();
-                }
-              });
+              if (_showSearch) {
+                setState(() {
+                  _showSearch = false;
+                  storeService.searchStores('');
+                });
+                _searchFocusNode.unfocus();
+              } else {
+                setState(() {
+                  _showSearch = true;
+                });
+                _searchFocusNode.requestFocus();
+              }
             },
           ),
           Stack(
@@ -321,7 +508,7 @@ class StoreListViewState extends State<StoreListView> {
         onRefresh: onRefresh,
         header: const WaterDropMaterialHeader(
           backgroundColor: Colors.white,
-          color: Color(0xFF4A8AFF), // primary color
+          color: Color(0xFF4A8AFF),
           distance: 60.0,
         ),
         child: Padding(
