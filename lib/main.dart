@@ -19,6 +19,7 @@ import 'package:provider/provider.dart';
 import 'package:kakao_flutter_sdk_user/kakao_flutter_sdk_user.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:tosspayments_widget_sdk_flutter/payment_widget.dart';
+import 'package:flutter/services.dart';
 
 import 'core/services/firebase_auth_service.dart';
 import 'features/auth/views/login_view.dart';
@@ -38,7 +39,14 @@ import 'package:Thurry/features/manager/services/manager_notification_service.da
 final GlobalKey<NavigatorState> navigatorKey = GlobalKey<NavigatorState>();
 
 void main() async {
-  WidgetsBinding widgetsBinding = WidgetsFlutterBinding.ensureInitialized();
+  WidgetsFlutterBinding.ensureInitialized();
+
+  // 세로 방향으로 고정
+  await SystemChrome.setPreferredOrientations([
+    DeviceOrientation.portraitUp,
+    DeviceOrientation.portraitDown,
+  ]);
+
   //FlutterNativeSplash.preserve(widgetsBinding: widgetsBinding);
 
   try {

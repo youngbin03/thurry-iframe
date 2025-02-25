@@ -502,7 +502,7 @@ class _ProfileViewState extends State<ProfileView> with WidgetsBindingObserver {
                               SettingsTile.switchTile(
                                 leading: Icon(Icons.security_outlined,
                                     color: theme.color.primary),
-                                title: const Text('개인정보수집 동의'),
+                                title: const Text('마케팅 정보 수신 동의'),
                                 initialValue: _privacyAgreed,
                                 onToggle: (value) {
                                   setState(() => _privacyAgreed = value);

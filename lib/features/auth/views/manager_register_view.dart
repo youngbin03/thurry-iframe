@@ -492,7 +492,7 @@ class _ManagerRegisterViewState extends State<ManagerRegisterView> {
                       const SizedBox(height: 24),
                       CustomTextField(
                         controller: _nameController,
-                        hintText: '이름',
+                        hintText: '이름(닉네임)',
                       ),
                       const SizedBox(height: 24),
                       CustomTextField(
