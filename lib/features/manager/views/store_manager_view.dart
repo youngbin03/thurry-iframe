@@ -63,6 +63,28 @@ class _StoreManagerViewState extends State<StoreManagerView> {
   bool _hasChanges = false;
   bool _isInitialized = false; // 초기화 상태 추가
 
+  // 마감시간과 할인율을 드롭다운으로 구현하기 위한 변수들
+  String? _selectedOpeningTime;
+  String? _selectedClosingTime;
+  String? _selectedDiscountRate;
+
+  // 00:00부터 24:00까지 30분 간격으로 49개 옵션 생성
+  final List<String> _openingTimes = List<String>.generate(49, (index) {
+    int hour = index ~/ 2;
+    int minute = (index % 2) * 30;
+    return '${hour.toString().padLeft(2, '0')}:${minute.toString().padLeft(2, '0')}';
+  });
+
+  final List<String> _closingTimes = List<String>.generate(49, (index) {
+    int hour = index ~/ 2;
+    int minute = (index % 2) * 30;
+    return '${hour.toString().padLeft(2, '0')}:${minute.toString().padLeft(2, '0')}';
+  });
+
+  // 할인율 옵션: 0%부터 90%까지 10% 단위로 생성 (총 10개 옵션)
+  final List<String> _discountRateOptions =
+      List<String>.generate(10, (index) => '${index * 10}');
+
   @override
   void initState() {
     super.initState();
@@ -1026,6 +1048,7 @@ class _StoreManagerViewState extends State<StoreManagerView> {
           hintText: '주소를 입력해주세요',
         ),
         const SizedBox(height: 20),
+        // 마감 시간 드롭다운
         Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -1037,10 +1060,50 @@ class _StoreManagerViewState extends State<StoreManagerView> {
             Row(
               children: [
                 Expanded(
-                  child: CustomTextField(
-                    controller: _openingTimeController,
-                    hintText: '',
-                    keyboardType: TextInputType.datetime,
+                  child: DropdownButtonFormField<String>(
+                    decoration: InputDecoration(
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(16),
+                        borderSide: BorderSide(
+                          color: theme.color.hintContainer,
+                          width: 1,
+                        ),
+                      ),
+                      enabledBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(16),
+                        borderSide: BorderSide(
+                          color: theme.color.hintContainer,
+                          width: 1,
+                        ),
+                      ),
+                      contentPadding: const EdgeInsets.symmetric(
+                        vertical: 11.5,
+                        horizontal: 16,
+                      ),
+                      filled: true,
+                      fillColor: theme.color.hintContainer,
+                    ),
+                    value: _selectedOpeningTime,
+                    hint: Text(
+                      '시작 시간',
+                      style: theme.typo.headline5
+                          .copyWith(color: theme.color.text),
+                    ),
+                    items: _openingTimes.map((time) {
+                      return DropdownMenuItem<String>(
+                        value: time,
+                        child: Text(
+                          time,
+                          style: theme.typo.headline5
+                              .copyWith(color: theme.color.text),
+                        ),
+                      );
+                    }).toList(),
+                    onChanged: (value) {
+                      setState(() {
+                        _selectedOpeningTime = value;
+                      });
+                    },
                   ),
                 ),
                 Padding(
@@ -1048,10 +1111,50 @@ class _StoreManagerViewState extends State<StoreManagerView> {
                   child: Text('~', style: theme.typo.body1),
                 ),
                 Expanded(
-                  child: CustomTextField(
-                    controller: _closingTimeController,
-                    hintText: '',
-                    keyboardType: TextInputType.datetime,
+                  child: DropdownButtonFormField<String>(
+                    decoration: InputDecoration(
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(16),
+                        borderSide: BorderSide(
+                          color: theme.color.hintContainer,
+                          width: 1,
+                        ),
+                      ),
+                      enabledBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(16),
+                        borderSide: BorderSide(
+                          color: theme.color.hintContainer,
+                          width: 1,
+                        ),
+                      ),
+                      contentPadding: const EdgeInsets.symmetric(
+                        vertical: 11.5,
+                        horizontal: 16,
+                      ),
+                      filled: true,
+                      fillColor: theme.color.hintContainer,
+                    ),
+                    value: _selectedClosingTime,
+                    hint: Text(
+                      '종료 시간',
+                      style: theme.typo.headline5
+                          .copyWith(color: theme.color.text),
+                    ),
+                    items: _closingTimes.map((time) {
+                      return DropdownMenuItem<String>(
+                        value: time,
+                        child: Text(
+                          time,
+                          style: theme.typo.headline5
+                              .copyWith(color: theme.color.text),
+                        ),
+                      );
+                    }).toList(),
+                    onChanged: (value) {
+                      setState(() {
+                        _selectedClosingTime = value;
+                      });
+                    },
                   ),
                 ),
               ],
@@ -1059,14 +1162,60 @@ class _StoreManagerViewState extends State<StoreManagerView> {
           ],
         ),
         const SizedBox(height: 20),
-        _buildInputField(
-          theme,
-          label: '할인율',
-          controller: _discountRateController,
-          hintText: '기본 할인율을 입력해주세요 (%)',
-          keyboardType: TextInputType.number,
-          inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-          suffix: '%',
+        // 할인율 드롭다운
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              '할인율',
+              style: theme.typo.body2.copyWith(color: theme.color.subtext),
+            ),
+            const SizedBox(height: 8),
+            DropdownButtonFormField<String>(
+              decoration: InputDecoration(
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(24),
+                  borderSide: BorderSide(
+                    color: theme.color.hintContainer,
+                    width: 1,
+                  ),
+                ),
+                enabledBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(16),
+                  borderSide: BorderSide(
+                    color: theme.color.hintContainer,
+                    width: 1,
+                  ),
+                ),
+                contentPadding: const EdgeInsets.symmetric(
+                  vertical: 11.5,
+                  horizontal: 16,
+                ),
+                filled: true,
+                fillColor: theme.color.hintContainer,
+              ),
+              value: _selectedDiscountRate,
+              hint: Text(
+                '할인율 선택',
+                style: theme.typo.headline5.copyWith(color: theme.color.text),
+              ),
+              items: _discountRateOptions.map((rate) {
+                return DropdownMenuItem<String>(
+                  value: rate,
+                  child: Text(
+                    '$rate%',
+                    style:
+                        theme.typo.headline5.copyWith(color: theme.color.text),
+                  ),
+                );
+              }).toList(),
+              onChanged: (value) {
+                setState(() {
+                  _selectedDiscountRate = value;
+                });
+              },
+            ),
+          ],
         ),
       ],
     );

@@ -144,12 +144,11 @@ class _ProfileViewState extends State<ProfileView> with WidgetsBindingObserver {
   Future<void> _requestAccountDeletion(BuildContext context) async {
     try {
       final currentUser = FirebaseAuth.instance.currentUser;
-
       if (currentUser == null) {
         showCustomToast(
           context: context,
           message: '로그인된 사용자가 없습니다.',
-          theme: context.watch<ThemeService>().theme,
+          theme: context.read<ThemeService>().theme,
           isSuccess: false,
         );
         return;
@@ -166,19 +165,23 @@ class _ProfileViewState extends State<ProfileView> with WidgetsBindingObserver {
 
       showCustomToast(
         context: context,
-        message: '회원 탈퇴 요청이 완료되었습니다. 일주일뒤 계정이 완전히 삭제됩니다.',
-        theme: context.watch<ThemeService>().theme,
+        message: '회원 탈퇴 요청이 완료되었습니다. 일주일 후 계정이 완전히 삭제됩니다.',
+        theme: context.read<ThemeService>().theme,
         isSuccess: true,
       );
 
       await FirebaseAuth.instance.signOut();
-      Navigator.of(context).pushReplacementNamed('/login');
+      Navigator.pushAndRemoveUntil(
+        context,
+        MaterialPageRoute(builder: (context) => const LoginView()),
+        (route) => false,
+      );
     } catch (e) {
       print("탈퇴 요청 실패: $e");
       showCustomToast(
         context: context,
         message: '탈퇴 요청에 실패했습니다. 다시 시도해주세요.',
-        theme: context.watch<ThemeService>().theme,
+        theme: context.read<ThemeService>().theme,
         isSuccess: false,
       );
     }
@@ -196,10 +199,7 @@ class _ProfileViewState extends State<ProfileView> with WidgetsBindingObserver {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(
-                '정말 떠리를 떠나시겠어요?',
-                style: theme.typo.headline3,
-              ),
+              Text('정말 떠리를 떠나시겠어요?', style: theme.typo.headline3),
               const SizedBox(height: 12),
               Text(
                 '• 계정 삭제는 7일 후에 완료됩니다.\n'

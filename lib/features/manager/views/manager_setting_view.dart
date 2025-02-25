@@ -274,7 +274,6 @@ class _ManagerSettingViewState extends State<ManagerSettingView>
   Future<void> _requestAccountDeletion(BuildContext context) async {
     try {
       final currentUser = FirebaseAuth.instance.currentUser;
-
       if (currentUser == null) {
         showCustomToast(
           context: context,
@@ -296,13 +295,17 @@ class _ManagerSettingViewState extends State<ManagerSettingView>
 
       showCustomToast(
         context: context,
-        message: '회원 탈퇴 요청이 완료되었습니다. 일주일뒤 계정이 완전히 삭제됩니다.',
+        message: '회원 탈퇴 요청이 완료되었습니다. 일주일 후 계정이 완전히 삭제됩니다.',
         theme: context.read<ThemeService>().theme,
         isSuccess: true,
       );
 
       await FirebaseAuth.instance.signOut();
-      Navigator.of(context).pushReplacementNamed('/login');
+      Navigator.pushAndRemoveUntil(
+        context,
+        MaterialPageRoute(builder: (context) => const LoginView()),
+        (route) => false,
+      );
     } catch (e) {
       print("탈퇴 요청 실패: $e");
       showCustomToast(
