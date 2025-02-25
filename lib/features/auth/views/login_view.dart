@@ -84,15 +84,17 @@ class _LoginViewState extends State<LoginView> {
         }
 
         if (role == 'manager') {
-          Navigator.pushReplacement(
+          Navigator.pushAndRemoveUntil(
             context,
             MaterialPageRoute(builder: (context) => const ManagerMainView()),
+            (route) => false,
           );
         } else if (role == 'customer') {
           if (isComplete) {
-            Navigator.pushReplacement(
+            Navigator.pushAndRemoveUntil(
               context,
               MaterialPageRoute(builder: (context) => const CustomerMainView()),
+              (route) => false,
             );
           } else {
             Navigator.pushReplacement(
