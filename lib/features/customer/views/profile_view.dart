@@ -1,6 +1,7 @@
 import 'dart:ffi';
 import 'dart:io';
 
+import 'package:Thurry/features/auth/views/login_view.dart';
 import 'package:Thurry/theme/foundation/app_theme.dart';
 import 'package:Thurry/theme/res/palette.dart';
 import 'package:app_settings/app_settings.dart';
@@ -119,8 +120,18 @@ class _ProfileViewState extends State<ProfileView> with WidgetsBindingObserver {
 
       await FirebaseAuth.instance.signOut();
       debugPrint('[$email] 계정으로부터 로그아웃 성공');
-      Navigator.of(context).pushReplacementNamed('/login');
+
+      if (!mounted) return;
+
+      // pushReplacement 대신 pushAndRemoveUntil 사용
+      Navigator.pushAndRemoveUntil(
+        context,
+        MaterialPageRoute(builder: (context) => const LoginView()),
+        (route) => false, // 모든 이전 라우트 제거
+      );
     } catch (e) {
+      if (!mounted) return;
+
       showCustomToast(
         context: context,
         message: '로그아웃에 실패했습니다. 다시 시도해주세요.',

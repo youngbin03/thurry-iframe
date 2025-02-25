@@ -10,6 +10,8 @@ import 'package:Thurry/features/customer/views/customer_main_view.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:Thurry/features/auth/views/customer_register_view.dart';
+import 'package:webview_flutter/webview_flutter.dart';
+import 'package:Thurry/services/theme_service.dart';
 
 class LoginView extends StatefulWidget {
   const LoginView({super.key});
@@ -263,7 +265,12 @@ class _LoginViewState extends State<LoginView> {
                   // 개인정보 처리방침 버튼
                   TextButton(
                     onPressed: () {
-                      // TODO: 개인정보 처리방침 페이지로 이동
+                      showModalBottomSheet(
+                        context: context,
+                        isScrollControlled: true,
+                        backgroundColor: Colors.transparent,
+                        builder: (context) => const PrivacyPolicyBottomSheet(),
+                      );
                     },
                     style: TextButton.styleFrom(
                       padding: const EdgeInsets.symmetric(
@@ -306,6 +313,64 @@ class _LoginViewState extends State<LoginView> {
                 child: CircularProgressIndicator(),
               ),
             ),
+        ],
+      ),
+    );
+  }
+}
+
+class PrivacyPolicyBottomSheet extends StatelessWidget {
+  const PrivacyPolicyBottomSheet({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = context.watch<ThemeService>().theme;
+    final controller = WebViewController()
+      ..setJavaScriptMode(JavaScriptMode.unrestricted)
+      ..loadRequest(Uri.parse(
+          'https://warp-chokeberry-e8a.notion.site/1a57ed29c92f802686eaf4550684f385'));
+
+    return Container(
+      height: MediaQuery.of(context).size.height * 0.9,
+      decoration: BoxDecoration(
+        color: theme.color.surface,
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      child: Column(
+        children: [
+          Container(
+            margin: const EdgeInsets.symmetric(vertical: 12),
+            width: 40,
+            height: 4,
+            decoration: BoxDecoration(
+              color: theme.color.hint,
+              borderRadius: BorderRadius.circular(2),
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
+            child: Row(
+              children: [
+                Text(
+                  '개인정보처리방침',
+                  style: theme.typo.headline3.copyWith(
+                    color: theme.color.text,
+                  ),
+                ),
+                const Spacer(flex: 1),
+                IconButton(
+                  icon: Icon(Icons.close, color: theme.color.text),
+                  onPressed: () => Navigator.pop(context),
+                ),
+              ],
+            ),
+          ),
+          const Divider(
+            color: Color(0xFFE0E0E0),
+          ),
+          Expanded(
+            child: WebViewWidget(controller: controller),
+          ),
         ],
       ),
     );
