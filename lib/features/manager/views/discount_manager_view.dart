@@ -13,7 +13,7 @@ import 'dart:math' as math;
 import 'dart:async';
 
 class DiscountManagerView extends StatefulWidget {
-  const DiscountManagerView({Key? key}) : super(key: key);
+  const DiscountManagerView({super.key});
 
   @override
   State<DiscountManagerView> createState() => DiscountManagerViewState();
@@ -106,7 +106,23 @@ class DiscountManagerViewState extends State<DiscountManagerView>
     setState(() => _isLoading = true);
     await _loadStoreData();
     await _loadDailyDiscounts();
+// Firebase에서 discountRate 가져오기
+    if (_storeId != null) {
+      final storeSnapshot =
+          await FirebaseDatabase.instance.ref('stores/$_storeId').get();
+      if (storeSnapshot.exists) {
+        final storeData = storeSnapshot.value as Map<dynamic, dynamic>;
+        final discountRate = storeData['discountRate'];
 
+        if (discountRate != null) {
+          setState(() {
+            _globalDiscountRate = (discountRate is int)
+                ? discountRate.toDouble() / 100 // int면 100으로 나누어 변환
+                : discountRate as double; // 이미 double이면 그대로 사용
+          });
+        }
+      }
+    }
     // 초기 로드 시 정렬 적용
     setState(() {
       _displayProducts = List<Product>.from(products)
