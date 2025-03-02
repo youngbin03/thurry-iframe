@@ -316,14 +316,14 @@ class ReservationCard extends StatelessWidget {
       String newStatus, String successMessage) async {
     final bool isChecked =
         await managerReservationService.getIsChecked(reservation.id);
-    if (newStatus == 'ready' && !isChecked) {
+    if (newStatus == 'ready') {
       final insufficientItems =
           await managerReservationService.checkStockAvailability(
         reservation.storeId,
         reservation.items,
       );
 
-      if (insufficientItems.isNotEmpty && parentContext.mounted) {
+      if (insufficientItems.isNotEmpty && parentContext.mounted && !isChecked) {
         final warningMessages = insufficientItems.entries.map((entry) {
           final orderItem = reservation.items
               .firstWhere((item) => item.productName == entry.key);
