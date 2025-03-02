@@ -364,4 +364,57 @@ class ManagerReservationService extends ChangeNotifier {
     _reservationSubscription?.cancel();
     _reservationSubscription = null;
   }
+
+  // 마감시간 이후 미처리된 예약 자동 거절
+  Future<void> autoRejectPendingReservations(
+      String storeId, String closingTime) async {
+    try {
+      // 현재 시간 가져오기
+      final now = DateTime.now();
+
+      // 마감시간 파싱 (예: "21:00")
+      final parts = closingTime.split(':');
+      final closingHour = int.parse(parts[0]);
+      final closingMinute = int.parse(parts[1]);
+
+      // 오늘 마감시간 + 30분 계산
+      final closingDateTime = DateTime(
+        now.year,
+        now.month,
+        now.day,
+        closingHour,
+        closingMinute,
+      ).add(const Duration(minutes: 30));
+
+      // 현재 시간이 마감시간 + 30분을 지났는지 확인
+      if (now.isAfter(closingDateTime)) {
+        // pending 상태의 예약 가져오기
+        final snapshot = await _database
+            .child('reservations')
+            .orderByChild('storeId')
+            .equalTo(storeId)
+            .get();
+
+        if (!snapshot.exists) return;
+
+        final reservations = snapshot.value as Map<dynamic, dynamic>;
+        final updates = <String, dynamic>{};
+
+        // pending 상태의 예약을 rejected로 변경
+        reservations.forEach((key, value) {
+          if (value['status'] == 'pending') {
+            updates['/reservations/$key/status'] = 'rejected';
+          }
+        });
+
+        // 일괄 업데이트
+        if (updates.isNotEmpty) {
+          await _database.update(updates);
+          print('마감시간 이후 미처리 예약 자동 거절 완료');
+        }
+      }
+    } catch (e) {
+      print('자동 예약 거절 처리 중 오류 발생: $e');
+    }
+  }
 }

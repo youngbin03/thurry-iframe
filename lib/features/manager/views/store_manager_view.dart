@@ -1102,6 +1102,13 @@ class _StoreManagerViewState extends State<StoreManagerView> {
                       setState(() {
                         _selectedOpeningTime = value;
                         _openingTimeController.text = value ?? '';
+
+                        // 시작 시간이 종료 시간보다 늦을 경우 종료 시간 초기화
+                        if (_selectedClosingTime != null &&
+                            _compareTime(value!, _selectedClosingTime!) > 0) {
+                          _selectedClosingTime = null;
+                          _closingTimeController.text = '';
+                        }
                         _checkChanges();
                       });
                     },
@@ -1137,19 +1144,25 @@ class _StoreManagerViewState extends State<StoreManagerView> {
                     ),
                     value: _selectedClosingTime ?? _closingTimeController.text,
                     hint: Text('종료 시간'),
-                    items: _closingTimes.map((time) {
+                    items: _closingTimes
+                        .where((time) =>
+                            _selectedOpeningTime == null ||
+                            _compareTime(_selectedOpeningTime!, time) <= 0)
+                        .map((time) {
                       return DropdownMenuItem<String>(
                         value: time,
                         child: Text(time),
                       );
                     }).toList(),
-                    onChanged: (value) {
-                      setState(() {
-                        _selectedClosingTime = value;
-                        _closingTimeController.text = value ?? '';
-                        _checkChanges();
-                      });
-                    },
+                    onChanged: _selectedOpeningTime == null
+                        ? null
+                        : (value) {
+                            setState(() {
+                              _selectedClosingTime = value;
+                              _closingTimeController.text = value ?? '';
+                              _checkChanges();
+                            });
+                          },
                   ),
                 ),
               ],
@@ -1209,6 +1222,23 @@ class _StoreManagerViewState extends State<StoreManagerView> {
         ),
       ],
     );
+  }
+
+  // 시간 비교 헬퍼 메서드 추가
+  int _compareTime(String time1, String time2) {
+    final t1 = time1.split(':');
+    final t2 = time2.split(':');
+
+    final hour1 = int.parse(t1[0]);
+    final hour2 = int.parse(t2[0]);
+
+    if (hour1 != hour2) {
+      return hour1.compareTo(hour2);
+    }
+
+    final minute1 = int.parse(t1[1]);
+    final minute2 = int.parse(t2[1]);
+    return minute1.compareTo(minute2);
   }
 
   Widget _buildInputField(

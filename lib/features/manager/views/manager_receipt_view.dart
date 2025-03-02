@@ -34,12 +34,29 @@ class _ManagerReceiptViewState extends State<ManagerReceiptView>
   StreamSubscription? _reservationSubscription;
   final _authService = AuthService();
   String? _currentStoreId;
+  Timer? _autoRejectTimer;
+  String? _storeClosingTime;
 
   @override
   void initState() {
     super.initState();
     _tabController = TabController(length: 2, vsync: this);
     _getCurrentStoreId();
+    _setupAutoRejectTimer();
+  }
+
+  void _setupAutoRejectTimer() {
+    // 1분마다 체크
+    _autoRejectTimer = Timer.periodic(const Duration(minutes: 1), (timer) {
+      if (_currentStoreId != null && _storeClosingTime != null) {
+        final managerReservationService =
+            Provider.of<ManagerReservationService>(context, listen: false);
+        managerReservationService.autoRejectPendingReservations(
+          _currentStoreId!,
+          _storeClosingTime!,
+        );
+      }
+    });
   }
 
   Future<void> _getCurrentStoreId() async {
@@ -62,6 +79,7 @@ class _ManagerReceiptViewState extends State<ManagerReceiptView>
       // stores의 모든 매장을 순회하며 staffs 배열에 현재 사용자 ID가 있는지 확인
       final stores = storesSnapshot.value as Map;
       String? foundStoreId;
+      String? closingTime;
 
       stores.forEach((key, value) {
         if (value is Map && value['staffs'] is List) {
@@ -70,6 +88,7 @@ class _ManagerReceiptViewState extends State<ManagerReceiptView>
 
           if (staffs.contains(userId)) {
             foundStoreId = value['id'] as String;
+            closingTime = value['closingTime'] as String?; // 마감시간 가져오기
             //print('DEBUG: 매장 발견! ID: $foundStoreId');
             return;
           }
@@ -77,7 +96,10 @@ class _ManagerReceiptViewState extends State<ManagerReceiptView>
       });
 
       if (foundStoreId != null) {
-        _currentStoreId = foundStoreId;
+        setState(() {
+          _currentStoreId = foundStoreId;
+          _storeClosingTime = closingTime;
+        });
         //print('DEBUG: 현재 매장 ID 설정됨: $_currentStoreId');
         _setupReservationListener();
       } else {
@@ -146,6 +168,7 @@ class _ManagerReceiptViewState extends State<ManagerReceiptView>
   @override
   void dispose() {
     //print('DEBUG: 리스너 해제');
+    _autoRejectTimer?.cancel();
     _reservationSubscription?.cancel();
     _tabController.dispose();
     super.dispose();
