@@ -14,13 +14,13 @@ class ReservationCard extends StatelessWidget {
   final BuildContext parentContext;
 
   const ReservationCard({
-    Key? key,
+    super.key,
     required this.reservation,
     required this.status,
     required this.theme,
     required this.managerReservationService,
     required this.parentContext,
-  }) : super(key: key);
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -314,7 +314,9 @@ class ReservationCard extends StatelessWidget {
 
   Future<void> _handleStatusUpdate(
       String newStatus, String successMessage) async {
-    if (newStatus == 'ready') {
+    final bool isChecked =
+        await managerReservationService.getIsChecked(reservation.id);
+    if (newStatus == 'ready' && !isChecked) {
       final insufficientItems =
           await managerReservationService.checkStockAvailability(
         reservation.storeId,
@@ -441,7 +443,7 @@ class ReservationCard extends StatelessWidget {
                         ],
                       ),
                     );
-                  }).toList(),
+                  }),
                   const SizedBox(height: 8),
                   Text(
                     '정말로 수락하시겠습니까?',

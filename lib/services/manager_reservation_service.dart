@@ -85,8 +85,11 @@ class ManagerReservationService extends ChangeNotifier {
       final reservationData =
           reservationSnapshot.value as Map<dynamic, dynamic>;
 
+      // ✅ 이미 재고를 차감한 예약인지 확인
+      final bool isChecked = reservationData['isChecked'] ?? false;
+
       // 예약이 수락 상태로 변경될 때 FCM 알림 전송
-      if (newStatus == 'ready') {
+      if (newStatus == 'ready' && !isChecked) {
         try {
           final userId = reservationData['userId'] as String;
           final storeName = reservationData['storeName'] as String;
@@ -123,19 +126,19 @@ class ManagerReservationService extends ChangeNotifier {
         final items =
             List<Map<dynamic, dynamic>>.from(reservationData['items'] as List);
 
-        // 2. 오늘 날짜의 dailyDiscounts 참조
+        // 오늘 날짜의 dailyDiscounts 참조
         final today = DateFormat('yyyyMMdd').format(DateTime.now());
         final dailyDiscountsRef =
             _database.child('dailyDiscounts/$storeId/$today');
 
-        // 3. 현재 dailyDiscounts 데이터 가져오기
+        // 현재 dailyDiscounts 데이터 가져오기
         final dailyDiscountsSnapshot = await dailyDiscountsRef.get();
         if (!dailyDiscountsSnapshot.exists) return;
 
         final dailyDiscounts =
             dailyDiscountsSnapshot.value as Map<dynamic, dynamic>;
 
-        // 4. 각 메뉴의 재고 업데이트
+        // 각 메뉴의 재고 업데이트
         final updates = <String, dynamic>{};
 
         for (final item in items) {
@@ -158,10 +161,15 @@ class ManagerReservationService extends ChangeNotifier {
           });
         }
 
-        // 5. dailyDiscounts 업데이트
+        // dailyDiscounts 업데이트
         if (updates.isNotEmpty) {
           await _database.child('dailyDiscounts/$storeId').update(updates);
         }
+        // isChecked를 true로 설정하여 재고가 다시 차감되지 않도록 함
+        await _database
+            .child('reservations')
+            .child(reservationId)
+            .update({'isChecked': true});
       }
 
       // 기존 예약 상태 업데이트 로직
@@ -294,6 +302,25 @@ class ManagerReservationService extends ChangeNotifier {
         return [];
       }
     });
+  }
+
+  Future<bool> getIsChecked(String reservationId) async {
+    try {
+      final snapshot = await _database
+          .child('reservations')
+          .child(reservationId)
+          .child('isChecked')
+          .get();
+
+      if (snapshot.exists) {
+        return snapshot.value as bool; // `isChecked` 값이 있으면 반환
+      } else {
+        return false; // 기본값 false (isChecked가 없는 경우)
+      }
+    } catch (e) {
+      print('isChecked 가져오기 실패: $e');
+      return false; // 오류 발생 시 기본값 false 반환
+    }
   }
 
   Future<Map<String, int>> checkStockAvailability(
