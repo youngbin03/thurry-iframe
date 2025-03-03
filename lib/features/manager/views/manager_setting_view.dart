@@ -54,6 +54,7 @@ class _ManagerSettingViewState extends State<ManagerSettingView>
     _fetchManagerData();
     _fetchAppVersion();
     _fetchStoreData();
+    _loadUserData();
   }
 
   @override
@@ -610,7 +611,7 @@ class _ManagerSettingViewState extends State<ManagerSettingView>
                                       title: Text('마케팅 정보 수신 동의'),
                                       initialValue: _privacyAgreed,
                                       onToggle: (value) {
-                                        setState(() => _privacyAgreed = value);
+                                        _updateMarketingAgreement(value);
                                       },
                                       activeSwitchColor: theme.color.primary,
                                     ),
@@ -1195,6 +1196,58 @@ class _ManagerSettingViewState extends State<ManagerSettingView>
         }
       } catch (e) {
         print('닉네임 업데이트 실패: $e');
+      }
+    }
+  }
+
+  Future<void> _loadUserData() async {
+    setState(() => _isLoading = true);
+    try {
+      final user = FirebaseAuth.instance.currentUser;
+      if (user != null) {
+        final database = FirebaseDatabase.instance;
+        final userRef = database.ref('users/${user.uid}');
+        final snapshot = await userRef.get();
+
+        if (snapshot.exists) {
+          final userData = snapshot.value as Map<dynamic, dynamic>;
+          setState(() {
+            _managerName = userData['name'] ?? '사장님';
+            _managerEmail = user.email;
+            _privacyAgreed = userData['marketingAgreed'] ?? false;
+          });
+        }
+      }
+    } catch (e) {
+      print('사용자 데이터 로드 중 오류: $e');
+    } finally {
+      setState(() => _isLoading = false);
+    }
+  }
+
+  Future<void> _updateMarketingAgreement(bool value) async {
+    try {
+      final user = FirebaseAuth.instance.currentUser;
+      if (user != null) {
+        final database = FirebaseDatabase.instance;
+        final userRef = database.ref('users/${user.uid}');
+        await userRef.update({
+          'marketingAgreed': value,
+          'updatedAt': ServerValue.timestamp,
+        });
+        setState(() => _privacyAgreed = value);
+      }
+    } catch (e) {
+      print('마케팅 동의 업데이트 중 오류: $e');
+      // 오류 발생 시 원래 값으로 되돌림
+      setState(() => _privacyAgreed = !value);
+      if (mounted) {
+        showCustomToast(
+          context: context,
+          message: '설정 저장 중 오류가 발생했습니다.',
+          theme: context.read<ThemeService>().theme,
+          isSuccess: false,
+        );
       }
     }
   }

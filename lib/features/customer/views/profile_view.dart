@@ -40,7 +40,7 @@ class _ProfileViewState extends State<ProfileView> with WidgetsBindingObserver {
     super.initState();
     WidgetsBinding.instance.addObserver(this); // 앱 생명주기 관찰자 등록
     _checkCurrentNotificationStatus(); // 초기 알림 상태 확인
-    _fetchUserData();
+    _loadUserData();
     _fetchAppVersion();
   }
 
@@ -65,44 +65,30 @@ class _ProfileViewState extends State<ProfileView> with WidgetsBindingObserver {
     });
   }
 
-  Future<void> _fetchUserData() async {
+  Future<void> _loadUserData() async {
+    setState(() => _isLoading = true);
     try {
-      final currentUser = FirebaseAuth.instance.currentUser;
-      if (currentUser == null) {
-        throw Exception("로그인된 사용자가 없습니다.");
-      }
+      final user = FirebaseAuth.instance.currentUser;
+      if (user != null) {
+        final database = FirebaseDatabase.instance;
+        final userRef = database.ref('users/${user.uid}');
+        final snapshot = await userRef.get();
 
-      final database = FirebaseDatabase.instance;
-      final userRef = database.ref("users/${currentUser.uid}");
-
-      final snapshot = await userRef.get();
-      if (snapshot.exists) {
-        final data = snapshot.value as Map;
-        setState(() {
-          _userName = data['name'] ?? '소비자';
-          _userEmail = data['email'] ?? ' ';
-          _userPhone = data['phoneNumber'] ?? '';
-          _loginType = data['loginType'] ?? '';
-          _isLoading = false;
-        });
-      } else {
-        setState(() {
-          _userName = '소비자';
-          _userEmail = ' ';
-          _userPhone = '';
-          _loginType = '';
-          _isLoading = false;
-        });
+        if (snapshot.exists) {
+          final userData = snapshot.value as Map<dynamic, dynamic>;
+          setState(() {
+            _userName = userData['name'] ?? '사용자';
+            _userEmail = user.email;
+            _userPhone = userData['phoneNumber'] ?? '';
+            _loginType = userData['loginType'] ?? '';
+            _privacyAgreed = userData['marketingAgreed'] ?? false;
+          });
+        }
       }
     } catch (e) {
-      print("사용자 정보 가져오기 실패: $e");
-      setState(() {
-        _userName = '오류 발생';
-        _userEmail = '오류 발생';
-        _userPhone = '';
-        _loginType = '';
-        _isLoading = false;
-      });
+      print('사용자 데이터 로드 중 오류: $e');
+    } finally {
+      setState(() => _isLoading = false);
     }
   }
 
@@ -349,6 +335,33 @@ class _ProfileViewState extends State<ProfileView> with WidgetsBindingObserver {
     }
   }
 
+  Future<void> _updateMarketingAgreement(bool value) async {
+    try {
+      final user = FirebaseAuth.instance.currentUser;
+      if (user != null) {
+        final database = FirebaseDatabase.instance;
+        final userRef = database.ref('users/${user.uid}');
+        await userRef.update({
+          'marketingAgreed': value,
+          'updatedAt': ServerValue.timestamp,
+        });
+        setState(() => _privacyAgreed = value);
+      }
+    } catch (e) {
+      print('마케팅 동의 업데이트 중 오류: $e');
+      // 오류 발생 시 원래 값으로 되돌림
+      setState(() => _privacyAgreed = !value);
+      if (mounted) {
+        showCustomToast(
+          context: context,
+          message: '설정 저장 중 오류가 발생했습니다.',
+          theme: context.read<ThemeService>().theme,
+          isSuccess: false,
+        );
+      }
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = context.watch<ThemeService>().theme;
@@ -505,7 +518,7 @@ class _ProfileViewState extends State<ProfileView> with WidgetsBindingObserver {
                                 title: const Text('마케팅 정보 수신 동의'),
                                 initialValue: _privacyAgreed,
                                 onToggle: (value) {
-                                  setState(() => _privacyAgreed = value);
+                                  _updateMarketingAgreement(value);
                                 },
                                 activeSwitchColor: theme.color.primary,
                               ),
