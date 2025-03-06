@@ -33,8 +33,13 @@ class CartService with ChangeNotifier {
     // Firebase에서 가져온 현재 실제 재고
     final dailyStock = _storeService.getDailyStock(productName);
 
-    // 이미 Firebase에 반영된 상태라면 장바구니 수량을 차감하지 않고 그대로 반환
-    return dailyStock;
+    // 장바구니에 있는 동일 상품의 총 수량 계산
+    final cartQuantity = cartItemList
+        .where((item) => item.product.name == productName)
+        .fold(0, (sum, item) => sum + item.count);
+
+    // 실제 사용 가능한 재고 반환
+    return dailyStock - cartQuantity;
   }
 
   void _updateStock(String productName, int quantityDiff) {

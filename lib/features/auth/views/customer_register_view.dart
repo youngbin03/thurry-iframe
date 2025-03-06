@@ -241,6 +241,11 @@ class _CustomerRegisterViewState extends State<CustomerRegisterView>
 
   //==================== (2) 인증번호 검증 ====================
   Future<void> _verifyCode() async {
+    // 인증 시작 시 이전 오류 메시지 초기화
+    setState(() {
+      _verificationError = null;
+    });
+
     if (_timeLeft <= 0) {
       setState(() {
         _verificationError = '인증번호가 만료되었습니다. 재발송해 주세요.';
@@ -268,6 +273,7 @@ class _CustomerRegisterViewState extends State<CustomerRegisterView>
     if (rawNumber == TEST_PHONE_NUMBER && code == TEST_VERIFICATION_CODE) {
       setState(() {
         _isVerified = true;
+        _verificationError = null; // 인증 성공 시 오류 메시지 초기화
       });
       return;
     }
@@ -277,6 +283,7 @@ class _CustomerRegisterViewState extends State<CustomerRegisterView>
       if (success) {
         setState(() {
           _isVerified = true;
+          _verificationError = null; // 인증 성공 시 오류 메시지 초기화
         });
       } else {
         setState(() {
