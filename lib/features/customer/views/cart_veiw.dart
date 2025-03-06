@@ -2,6 +2,7 @@ import 'package:Thurry/features/customer/services/payment_service.dart';
 import 'package:Thurry/features/customer/services/reservation_service.dart';
 import 'package:Thurry/features/customer/services/store_service.dart';
 import 'package:Thurry/services/theme_service.dart';
+import 'package:Thurry/theme/foundation/app_theme.dart';
 import 'package:Thurry/widgets/custom_toast.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -22,6 +23,8 @@ class CartView extends StatefulWidget {
 }
 
 class _CartViewState extends State<CartView> {
+  bool _isLoading = false;
+
   @override
   void initState() {
     super.initState();
@@ -32,18 +35,39 @@ class _CartViewState extends State<CartView> {
     final cartService = context.read<CartService>();
     final storeService = context.read<StoreService>();
 
-    // 재고 정보 새로고침
-    await cartService.refreshStockInfo();
+    // 로딩 표시를 위한 상태 업데이트 추가
+    setState(() => _isLoading = true);
 
-    // 장바구니 아이템 재고 확인 및 자동 조정
-    final adjustedItems = cartService.adjustCartItemsToStock();
+    try {
+      // 재고 정보 새로고침
+      await cartService.refreshStockInfo();
 
-    if (adjustedItems.isNotEmpty && mounted) {
-      _StockChangeDialog.show(
-        context: context,
-        adjustedItems: adjustedItems,
-        storeService: storeService,
-      );
+      // 장바구니 아이템 재고 확인 및 자동 조정
+      final adjustedItems = cartService.adjustCartItemsToStock();
+
+      if (adjustedItems.isNotEmpty && mounted) {
+        _StockChangeDialog.show(
+          context: context,
+          adjustedItems: adjustedItems,
+          storeService: storeService,
+        );
+      }
+    } catch (e) {
+      // 오류 처리
+      print('재고 확인 오류: $e');
+      if (mounted) {
+        showCustomToast(
+          context: context,
+          message: '재고 정보를 불러오는 중 오류가 발생했습니다.',
+          theme: Theme.of(context).extension<AppTheme>()!,
+          isSuccess: false,
+        );
+      }
+    } finally {
+      // 로딩 상태 종료
+      if (mounted) {
+        setState(() => _isLoading = false);
+      }
     }
   }
 

@@ -30,14 +30,11 @@ class CartService with ChangeNotifier {
   }
 
   int getStock(String productName) {
+    // Firebase에서 가져온 현재 실제 재고
     final dailyStock = _storeService.getDailyStock(productName);
 
-    // 장바구니에 있는 동일 상품의 총 수량 계산
-    final cartQuantity = cartItemList
-        .where((item) => item.product.name == productName)
-        .fold(0, (sum, item) => sum + item.count);
-
-    return dailyStock - cartQuantity;
+    // 이미 Firebase에 반영된 상태라면 장바구니 수량을 차감하지 않고 그대로 반환
+    return dailyStock;
   }
 
   void _updateStock(String productName, int quantityDiff) {
@@ -275,20 +272,43 @@ class CartService with ChangeNotifier {
     List<CartItem> adjustedItems = [];
     List<CartItem> newCartItemList = [];
 
-    for (var item in cartItemList) {
-      final currentStock = _storeService.getDailyStock(item.product.name);
+    // 재고 정보 그룹화: 상품명 -> 실제 재고
+    final Map<String, int> realStockMap = {};
 
-      if (currentStock <= 0) {
+    // 1. 먼저 모든 상품의 현재 실제 재고 저장
+    for (var item in cartItemList) {
+      final productName = item.product.name;
+      if (!realStockMap.containsKey(productName)) {
+        realStockMap[productName] = _storeService.getDailyStock(productName);
+      }
+    }
+
+    // 2. 장바구니 아이템 처리 (동일 상품의 재고 합산 고려)
+    Map<String, int> usedStockMap = {}; // 이미 사용된 재고 추적
+
+    for (var item in cartItemList) {
+      final productName = item.product.name;
+      final totalStock = realStockMap[productName] ?? 0;
+      final usedStock = usedStockMap[productName] ?? 0;
+      final availableStock = totalStock - usedStock;
+
+      if (availableStock <= 0) {
         // 재고가 없는 경우 아이템 제거
         adjustedItems.add(item);
-      } else if (currentStock < item.count) {
+      } else if (availableStock < item.count) {
         // 재고가 부족한 경우 수량 조정
-        final adjustedItem = item.copyWith(count: currentStock);
+        final adjustedItem = item.copyWith(count: availableStock);
         newCartItemList.add(adjustedItem);
         adjustedItems.add(item);
+
+        // 사용된 재고 업데이트
+        usedStockMap[productName] = (usedStock + availableStock);
       } else {
         // 재고가 충분한 경우 그대로 유지
         newCartItemList.add(item);
+
+        // 사용된 재고 업데이트
+        usedStockMap[productName] = (usedStock + item.count);
       }
     }
 
@@ -302,8 +322,13 @@ class CartService with ChangeNotifier {
 
   /// 매장 재고 정보 새로고침
   Future<void> refreshStockInfo() async {
-    for (var item in cartItemList) {
-      await _storeService.loadStoreDailyStock(item.store.id);
+    // 장바구니에 있는 모든 매장의 고유 ID 목록 추출
+    final Set<String> storeIds =
+        cartItemList.map((item) => item.store.id).toSet();
+
+    // 각 매장별로 재고 정보 새로고침
+    for (final storeId in storeIds) {
+      await _storeService.loadStoreDailyStock(storeId);
     }
   }
 }

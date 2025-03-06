@@ -324,13 +324,9 @@ class StoreService with ChangeNotifier {
     }
   }
 
-  Future<void> initializeDailyStock(String storeId) async {
+  Future<void> loadStoreDailyStock(String storeId) async {
     try {
-      //print('일일 재고 초기화 시작: $storeId');
-
-      // 날짜 형식을 yyyyMMdd로 변경
       final today = DateTime.now().toString().split(' ')[0].replaceAll('-', '');
-      //print('조회 날짜: $today');
 
       final snapshot = await _database
           .ref('dailyDiscounts')
@@ -338,33 +334,41 @@ class StoreService with ChangeNotifier {
           .child(today)
           .get();
 
-      //print('Firebase 응답: ${snapshot.value}');
-
       if (snapshot.exists) {
         final data = snapshot.value as Map<dynamic, dynamic>;
-        _dailyStockMap.clear();
+        _dailyDiscountMap[storeId] = {};
 
-        data.forEach((productId, productData) {
-          if (productData is Map) {
-            final menuName = productData['menuName']?.toString() ?? '';
-            final quantity = productData['quantity'] ?? 0;
+        // 해당 매장의 재고만 초기화 (전체 맵을 초기화하지 않음)
+        // 현재 매장에 있는 상품들의 이름 목록 생성
+        final storeProductNames = <String>[];
+
+        data.forEach((menuId, menuData) {
+          if (menuData is Map) {
+            final menuName = menuData['menuName']?.toString() ?? '이름 없음';
+            final quantity = menuData['quantity'] ?? 0;
+
+            // 해당 매장 상품 이름 저장
+            storeProductNames.add(menuName);
+
+            // 재고 정보 저장
             _dailyStockMap[menuName] = quantity;
-            //print('상품 재고 설정: $menuName -> $quantity');
+
+            // 할인 정보 저장
+            _dailyDiscountMap[storeId]![menuId.toString()] = {
+              'menuName': menuName,
+              'quantity': quantity,
+              'discountedRate': menuData['discountedRate'] ?? 0.0,
+            };
           }
         });
 
-        //print('최종 재고 맵: $_dailyStockMap');
+        // 캐시 초기화 및 UI 업데이트
+        _availableProductsCache.remove(storeId);
         notifyListeners();
-      } else {
-        //print('재고 데이터 없음');
       }
-
-      // 캐시 초기화
-      _availableProductsCache.remove(storeId);
-      notifyListeners();
-    } catch (e, stackTrace) {
-      //print('일일 재고 초기화 실패: $e');
-      //print('스택 트레이스: $stackTrace');
+    } catch (e) {
+      print('재고 업데이트 실패: $e');
+      throw Exception('재고 업데이트에 실패했습니다.');
     }
   }
 
@@ -508,64 +512,6 @@ class StoreService with ChangeNotifier {
         );
 
     return menuData.value.isEmpty ? null : menuData.value;
-  }
-
-  Future<void> loadStoreDailyStock(String storeId) async {
-    try {
-      final today = DateTime.now().toString().split(' ')[0].replaceAll('-', '');
-      //print('\n=== 매장 재고 및 할인 정보 로딩 시작 ===');
-      //print('매장 ID: $storeId');
-      //print('날짜: $today');
-
-      final snapshot = await _database
-          .ref('dailyDiscounts')
-          .child(storeId)
-          .child(today)
-          .get();
-
-      if (snapshot.exists) {
-        final data = snapshot.value as Map<dynamic, dynamic>;
-        _dailyDiscountMap[storeId] = {};
-        _dailyStockMap.clear();
-
-        data.forEach((menuId, menuData) {
-          if (menuData is Map) {
-            final menuName = menuData['menuName']?.toString() ?? '이름 없음';
-            final quantity = menuData['quantity'] ?? 0;
-            final discountedRate = menuData['discountedRate'] ?? 0.0;
-
-            // 재고 정보 저장
-            _dailyStockMap[menuName] = quantity;
-
-            // 할인 정보 저장
-            _dailyDiscountMap[storeId]![menuId.toString()] = {
-              'menuName': menuName,
-              'quantity': quantity,
-              'discountedRate': discountedRate,
-            };
-
-            //print('메뉴: $menuName');
-            //print('- 남은 수량: $quantity개');
-            //print('- 할인율: ${(discountedRate * 100).toStringAsFixed(0)}%');
-          }
-        });
-
-        // 캐시 초기화
-        _availableProductsCache.remove(storeId);
-
-        //print('\n=== 매장 전체 통계 ===');
-        //print('총 재고: ${getStoreTotalStock(storeId)}개');
-        //print(
-        //    '최소 할인율: ${(getStoreMinimumDiscount(storeId) * 100).toStringAsFixed(0)}%');
-        //print('===============================\n');
-
-        notifyListeners();
-      } else {
-        //print('매장 재고 데이터 없음: $storeId');
-      }
-    } catch (e) {
-      print('매장 재고 로드 실패: $e');
-    }
   }
 
   int getStoreTotalStock(String storeId) {
