@@ -76,6 +76,10 @@ class _CustomerRegisterViewState extends State<CustomerRegisterView>
   final _scrollController = ScrollController();
   double? _lastKeyboardHeight;
 
+  // 테스트용 상수 추가
+  static const String TEST_PHONE_NUMBER = "01058410128"; // 하이픈 없는 형태로 저장
+  static const String TEST_VERIFICATION_CODE = "030610";
+
   @override
   void initState() {
     super.initState();
@@ -191,6 +195,19 @@ class _CustomerRegisterViewState extends State<CustomerRegisterView>
       });
       return;
     }
+
+    // 테스트 전화번호 확인
+    if (rawNumber == TEST_PHONE_NUMBER) {
+      // 테스트 전화번호일 경우 실제 인증 요청 없이 UI만 변경
+      setState(() {
+        _verificationId = 'test-verification-id';
+        _isVerificationCodeSent = true;
+        _isRequestingVerification = false;
+      });
+      _startTimer();
+      return;
+    }
+
     final phoneNumber = '+82${rawNumber.substring(1)}';
 
     try {
@@ -242,6 +259,15 @@ class _CustomerRegisterViewState extends State<CustomerRegisterView>
     if (code.length != 6) {
       setState(() {
         _verificationError = '인증번호 6자리를 입력해주세요.';
+      });
+      return;
+    }
+
+    // 테스트 코드 검증
+    final rawNumber = _phoneController.text.replaceAll(RegExp(r'[^0-9]'), '');
+    if (rawNumber == TEST_PHONE_NUMBER && code == TEST_VERIFICATION_CODE) {
+      setState(() {
+        _isVerified = true;
       });
       return;
     }
