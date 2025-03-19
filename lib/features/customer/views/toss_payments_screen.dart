@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:webview_flutter/webview_flutter.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 class TossPaymentsScreen extends StatefulWidget {
   final int amount;
@@ -50,6 +51,7 @@ class _TossPaymentsScreenState extends State<TossPaymentsScreen> {
             margin: 30px auto;
             text-align: center;
             user-select: none;
+            font-weight: 600;
           }
           #payment-button:hover {
             background-color: #ff8f5e;
@@ -65,14 +67,19 @@ class _TossPaymentsScreenState extends State<TossPaymentsScreen> {
       <body>
         <div id="payment-widget"></div>
         <div id="agreement"></div>
+        <!--결제하기 버튼-->
         <button class="button" id="payment-button" draggable="false">
-          결제하기
+          ${widget.amount} 원 결제하기
         </button>
         <script>
           (async function() {
-            const tossPayments = TossPayments("test_gck_docs_Ovk5rk1EwkEbP0W43n07xlzm");
+           const amount = ${widget.amount}; // 금액을 숫자로 가져옴
+           const formattedAmount = amount.toLocaleString("ko-KR"); // ✅ 천 단위 쉼표 추가
+           document.getElementById("payment-button").innerText = formattedAmount + "원 결제하기"; // ✅ 버튼 텍스트 적용
+
+            const tossPayments = TossPayments("test_gck_EP59LybZ8B9wY5ZEyqeYr6GYo7pR");
             const widgets = tossPayments.widgets({
-              customerKey: "ANONYMOUS",
+              customerKey: "ANONYMOUS", 
             });
 
             await widgets.setAmount({
@@ -86,6 +93,7 @@ class _TossPaymentsScreenState extends State<TossPaymentsScreen> {
             ]);
 
             document.getElementById("payment-button").addEventListener("click", async () => {
+              console.log("🚀 Toss Payments 결제 요청 시작"); // ✅ 콘솔에서 결제 요청 로그 확인
               try {
                 await widgets.requestPayment({
                   orderId: "${widget.orderId}",
@@ -94,7 +102,7 @@ class _TossPaymentsScreenState extends State<TossPaymentsScreen> {
                   failUrl: "$failUrl?orderId=${widget.orderId}",
                 });
               } catch (error) {
-                console.error(error);
+                console.error("❌ Toss Payments 결제 요청 실패:", error);
               }
             });
           })();
@@ -105,13 +113,41 @@ class _TossPaymentsScreenState extends State<TossPaymentsScreen> {
 
     _controller = WebViewController()
       ..setJavaScriptMode(JavaScriptMode.unrestricted)
+      ..addJavaScriptChannel("FlutterLog", onMessageReceived: (message) {
+        print("📝 Toss Payments 콘솔 로그: ${message.message}");
+      })
       ..setNavigationDelegate(NavigationDelegate(
         onPageFinished: (url) {
+          if (url == "about:blank") return; // ✅ 빈 페이지 무시
+          print("🔍 WebView URL 로딩 완료: $url"); // 현재 로딩된 URL 로그 찍기
+
           if (url.startsWith(successUrl)) {
-            Navigator.pop(context, true); // ✅ 결제 성공 반환
+            print("✅ 결제 성공 감지됨!");
+            Navigator.pop(context, true); // 성공 처리
           } else if (url.startsWith(failUrl)) {
-            Navigator.pop(context, false); // ❌ 결제 실패 반환
+            print("❌ 결제 실패 감지됨!");
+            Navigator.pop(context, false); // 실패 처리
+          } else {
+            print("⚠️ 예상하지 못한 URL 감지됨: $url");
           }
+        },
+        onWebResourceError: (error) {
+          print("🚨 WebView 오류 발생: ${error.description}");
+        },
+        onNavigationRequest: (request) async {
+          final url = request.url;
+
+          if (url.startsWith("intent://") || url.startsWith("market://")) {
+            // ✅ 외부 앱 실행
+            try {
+              await launchUrl(Uri.parse(url));
+            } catch (e) {
+              print("🚨 외부 앱 실행 오류: $e");
+            }
+            return NavigationDecision.prevent;
+          }
+
+          return NavigationDecision.navigate;
         },
       ))
       ..loadHtmlString(htmlContent);

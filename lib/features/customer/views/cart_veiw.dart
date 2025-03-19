@@ -406,19 +406,44 @@ class _CartViewState extends State<CartView> {
                                 }
 
                                 try {
-                                  final success =
-                                      await cartService.processPayment(
-                                    context.read<ReservationService>(),
-                                  );
-                                  if (success) {
-                                    // MaterialPageRoute를 직접 사용하여 CustomerMainView로 이동
-                                    Navigator.pushAndRemoveUntil(
-                                      context,
-                                      MaterialPageRoute(
-                                        builder: (context) =>
-                                            CustomerMainView(initialIndex: 1),
+                                  // ✅ Toss Payments 결제 화면으로 이동
+                                  final orderId = const Uuid().v4();
+                                  final paymentResult = await Navigator.push(
+                                    context,
+                                    MaterialPageRoute(
+                                      builder: (context) => TossPaymentsScreen(
+                                        amount: cartService.selectedTotalAmount,
+                                        orderId: orderId,
+                                        orderName: "장바구니 결제",
                                       ),
-                                      (route) => false,
+                                    ),
+                                  );
+
+                                  if (paymentResult == true) {
+                                    // ✅ 결제 성공 -> 예약 생성
+                                    final success =
+                                        await cartService.processPayment(
+                                      context.read<ReservationService>(),
+                                    );
+
+                                    if (success) {
+                                      // ✅ 예약 성공 -> 장바구니 비우고 메인 화면으로 이동
+                                      Navigator.pushAndRemoveUntil(
+                                        context,
+                                        MaterialPageRoute(
+                                          builder: (context) =>
+                                              CustomerMainView(initialIndex: 1),
+                                        ),
+                                        (route) => false,
+                                      );
+                                    }
+                                  } else {
+                                    // ❌ 결제 실패 또는 취소됨
+                                    showCustomToast(
+                                      context: context,
+                                      message: "결제가 취소되었습니다.",
+                                      theme: theme,
+                                      isSuccess: false,
                                     );
                                   }
                                 } catch (e) {
@@ -431,7 +456,7 @@ class _CartViewState extends State<CartView> {
                                 }
                               },
                         child: Text(
-                          '예약하기',
+                          '결제하기',
                           style: theme.typo.headline3.copyWith(
                             color: theme.color.onPrimary,
                           ),
@@ -792,7 +817,7 @@ class _StockChangeDialog extends StatelessWidget {
                                         borderRadius: BorderRadius.circular(6),
                                       ),
                                       child: Text(
-                                        '${newStock}개',
+                                        '$newStock개',
                                         style: theme.typo.body2.copyWith(
                                           color: theme.color.primary,
                                           fontWeight: FontWeight.bold,
@@ -807,7 +832,7 @@ class _StockChangeDialog extends StatelessWidget {
                         ],
                       ),
                     );
-                  }).toList(),
+                  }),
                 ],
               ),
             ),
