@@ -17,6 +17,7 @@ class Store {
   final int updatedAt;
   final double latitude;
   final double longitude;
+  final double? distanceFromUser; //정렬 알고리즘을 위한 유저 기반 거리
 
   const Store({
     required this.id,
@@ -28,6 +29,7 @@ class Store {
     required this.walkingTime,
     required this.products,
     required this.discountRate,
+    this.distanceFromUser,
     this.menuImages = const [],
     this.imageUrls = const [],
     this.staffs = const [],
@@ -41,12 +43,12 @@ class Store {
     return products.fold(0, (sum, product) => sum + product.stock);
   }
 
-  Store copyWith({
-    String? walkingTime,
-    double? latitude,
-    double? longitude,
-    List<Product>? products,
-  }) {
+  Store copyWith(
+      {String? walkingTime,
+      double? latitude,
+      double? longitude,
+      List<Product>? products,
+      double? distanceFromUser}) {
     return Store(
       id: id,
       name: name,
@@ -64,6 +66,8 @@ class Store {
       updatedAt: updatedAt,
       latitude: latitude ?? this.latitude,
       longitude: longitude ?? this.longitude,
+      distanceFromUser: distanceFromUser ?? distanceFromUser,
+      //받아온 거리정보가 없으면 null
     );
   }
 

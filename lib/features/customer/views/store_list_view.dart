@@ -172,7 +172,7 @@ class StoreListViewState extends State<StoreListView> {
                             .copyWith(color: theme.color.primary)),
                     const SizedBox(height: 4),
                     Text(
-                      '${totalStock}개',
+                      '$totalStock개',
                       style: theme.typo.headline2.copyWith(
                         color: theme.color.primary,
                       ),
@@ -220,17 +220,19 @@ class StoreListViewState extends State<StoreListView> {
 
     // 매장을 재고 수량과 도보 시간에 따라 정렬
     final sortedStores = [...storeService.stores]..sort((a, b) {
-        final stockA = storeService.getStoreTotalStock(a.id);
-        final stockB = storeService.getStoreTotalStock(b.id);
+        final distanceA = a.distanceFromUser ?? double.infinity;
+        final distanceB = b.distanceFromUser ?? double.infinity;
 
-        // 재고가 0인 매장은 맨 아래로
-        if (stockA == 0 && stockB > 0) return 1;
-        if (stockA > 0 && stockB == 0) return -1;
-        if (stockA == 0 && stockB == 0) {
-          return a.walkingTime.compareTo(b.walkingTime);
+        // 1. 사용자 위치 기준 (거리 오름차순)
+        final distanceComparison = distanceA.compareTo(distanceB);
+        if (distanceComparison != 0) {
+          return distanceComparison;
         }
 
-        return a.walkingTime.compareTo(b.walkingTime);
+        // 2. 거리가 동일한 경우, 재고 수량 많은 순 (내림차순)
+        final stockA = storeService.getStoreTotalStock(a.id);
+        final stockB = storeService.getStoreTotalStock(b.id);
+        return stockB.compareTo(stockA);
       });
 
     return Scaffold(

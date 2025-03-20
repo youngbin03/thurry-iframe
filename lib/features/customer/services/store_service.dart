@@ -105,8 +105,7 @@ class StoreService with ChangeNotifier {
       for (int i = 0; i < _stores.length; i++) {
         var store = _stores[i];
 
-        // 만약 lat/lng == 0.0 이고 address가 비어있지 않다면,
-        // 주소를 Geocoding해서 lat/lng 얻기
+        // 만약 위도/경도 값이 0.0이면 Geocoding 시도
         if ((store.latitude == 0.0 && store.longitude == 0.0) &&
             store.address.isNotEmpty) {
           try {
@@ -115,12 +114,11 @@ class StoreService with ChangeNotifier {
             final lng = geo['lng'] ?? 0.0;
             store = store.copyWith(latitude: lat, longitude: lng);
           } catch (e) {
-            //print('Geocoding 실패: $e');
+            debugPrint('Geocoding 실패 for ${store.name}: $e');
           }
         }
 
-        // 이제 store.latitude, store.longitude가 유효하면,
-        // 하버사인 거리 계산 → 도보 시간 추정
+        // 유효한 위도/경도 값이 있으면 거리 계산
         if (store.latitude != 0.0 && store.longitude != 0.0) {
           try {
             final distanceInMeters = _calculateHaversineDistanceInMeters(
@@ -129,16 +127,20 @@ class StoreService with ChangeNotifier {
               lat2: store.latitude,
               lon2: store.longitude,
             );
-
             final walkingTime = _calculateWalkingTime(distanceInMeters);
-            store = store.copyWith(walkingTime: walkingTime);
+            // distanceFromUser도 함께 업데이트
+            store = store.copyWith(
+              walkingTime: walkingTime,
+              distanceFromUser: distanceInMeters,
+            );
+            debugPrint(
+                'Store: ${store.name}, Lat: ${store.latitude}, Long: ${store.longitude}, Distance: ${store.distanceFromUser} m');
           } catch (e) {
-            //print('하버사인 거리 계산 실패: $e');
             store = store.copyWith(walkingTime: '정보없음');
+            debugPrint('Distance 계산 실패 for ${store.name}: $e');
           }
         }
 
-        // 리스트에 반영
         _stores[i] = store;
       }
 
