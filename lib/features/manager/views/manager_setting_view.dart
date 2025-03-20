@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:Thurry/features/auth/views/login_view.dart';
 import 'package:Thurry/features/customer/models/store.dart';
+import 'package:Thurry/features/customer/views/terms_webview.dart';
 import 'package:Thurry/features/manager/views/manager_main_view.dart';
 import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
@@ -23,9 +24,9 @@ class ManagerSettingView extends StatefulWidget {
   final String storeId;
 
   const ManagerSettingView({
-    Key? key,
+    super.key,
     required this.storeId,
-  }) : super(key: key);
+  });
 
   @override
   State<ManagerSettingView> createState() => _ManagerSettingViewState();
@@ -709,41 +710,16 @@ class _ManagerSettingViewState extends State<ManagerSettingView>
                                     SettingsTile.navigation(
                                       leading: Icon(Icons.policy_outlined,
                                           color: theme.color.primary),
-                                      title: Text('약관 및 정책'),
+                                      title: const Text('이용약관'),
                                       onPressed: (context) {
-                                        showDialog(
-                                          context: context,
-                                          builder: (context) => AlertDialog(
-                                            title: Text('이용약관',
-                                                style: theme.typo.headline2),
-                                            content: SingleChildScrollView(
-                                              child: Text(
-                                                '''
-        1. 서비스 이용약관
-        본 앱은 음식점의 정보를 제공하는 서비스입니다.
-        
-        2. 개인정보 처리방침
-        - 수집하는 개인정보 항목: 이메일 주소, 프로필 정보
-        - 수집 목적: 서비스 제공 및 고객 지원
-        - 보유 기간: 회원 탈퇴 시까지
-        
-        3. 면책조항
-        본 앱에서 제공하는 정보는 참고용으로만 제공되며, 실제 매장 정보와 차이가 있을 수 있습니다.
-        
-        4. 서비스 변경 및 중단
-        운영상, 기술상의 필요에 따라 서비스를 변경하거나 중단할 수 있습니다.
-                                          ''',
-                                                style: theme.typo.body1,
-                                              ),
+                                        Navigator.push(
+                                          context,
+                                          MaterialPageRoute(
+                                            builder: (context) =>
+                                                const TermsWebView(
+                                              url:
+                                                  'https://warp-chokeberry-e8a.notion.site/4b1902342c684401a60222a3a3577c5c?pvs=4', // 👉 여기에 이용약관 링크 입력
                                             ),
-                                            actions: [
-                                              TextButton(
-                                                onPressed: () =>
-                                                    Navigator.pop(context),
-                                                child: Text('확인',
-                                                    style: theme.typo.body1),
-                                              ),
-                                            ],
                                           ),
                                         );
                                       },
