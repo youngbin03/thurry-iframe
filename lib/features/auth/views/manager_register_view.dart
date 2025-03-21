@@ -1,5 +1,6 @@
 import 'package:Thurry/core/services/auth_service.dart';
 import 'package:Thurry/features/auth/views/check_role_view.dart';
+import 'package:Thurry/features/auth/views/staff_register_view.dart';
 import 'package:Thurry/features/manager/views/store_register_view.dart';
 import 'package:Thurry/theme/foundation/app_theme.dart';
 import 'package:Thurry/widgets/bank_selection_sheet.dart';
@@ -467,8 +468,6 @@ class _ManagerRegisterViewState extends State<ManagerRegisterView> {
                   left: 24,
                   right: 24,
                   top: 16,
-                  // 키보드 높이만큼 추가 padding을 부여하여, 키보드가 열리면
-                  // 약관 동의 컨테이너가 키보드 위로 올라가도록 합니다.
                   bottom: MediaQuery.of(context).viewInsets.bottom + 16,
                 ),
                 child: Form(
@@ -485,7 +484,61 @@ class _ManagerRegisterViewState extends State<ManagerRegisterView> {
                         style: typo.headline4
                             .copyWith(color: color.onHintContainer),
                       ),
-                      const SizedBox(height: 48),
+                      const SizedBox(height: 16),
+
+                      // 직원 가입 정보를 여기로 이동 (한 줄로 배치)
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 16,
+                          vertical: 12,
+                        ),
+                        decoration: BoxDecoration(
+                          color: color.background,
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: Row(
+                          children: [
+                            Text(
+                              '매장 직원이신가요?',
+                              style: typo.subtitle1.copyWith(
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                            const Spacer(),
+                            ElevatedButton(
+                              onPressed: () {
+                                Navigator.push(
+                                  context,
+                                  MaterialPageRoute(
+                                    builder: (context) => StaffRegisterView(
+                                      loginType: widget.loginType,
+                                      user: widget.user,
+                                    ),
+                                  ),
+                                );
+                              },
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: color.primary,
+                                foregroundColor: Colors.white,
+                                elevation: 0,
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(8),
+                                ),
+                                padding:
+                                    const EdgeInsets.symmetric(horizontal: 16),
+                              ),
+                              child: Text(
+                                '직원으로 가입하기',
+                                style: typo.body1.copyWith(
+                                  color: color.onPrimary,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+
+                      const SizedBox(height: 32),
 
                       // 개인 정보 섹션
                       Text('사장님 정보', style: typo.headline4),
@@ -657,8 +710,6 @@ class _ManagerRegisterViewState extends State<ManagerRegisterView> {
                           ],
                         ),
                       ),
-
-                      const SizedBox(height: 100),
                     ],
                   ),
                 ),

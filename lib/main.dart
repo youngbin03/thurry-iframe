@@ -35,6 +35,7 @@ import 'dart:io';
 import 'package:Thurry/features/auth/models/kakao_login.dart';
 import 'package:Thurry/services/firebase_messaging_service.dart';
 import 'package:Thurry/features/manager/services/manager_notification_service.dart';
+import 'package:Thurry/features/auth/views/staff_register_view.dart';
 
 final GlobalKey<NavigatorState> navigatorKey = GlobalKey<NavigatorState>();
 
