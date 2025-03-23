@@ -26,8 +26,8 @@ class _TossPaymentsScreenState extends State<TossPaymentsScreen> {
     super.initState();
 
     // ✅ 성공 & 실패 URL 설정
-    final successUrl = "https://thurry-a244e.firebaseapp.com/success";
-    final failUrl = "https://thurry-a244e.firebaseapp.com/fail";
+    final successUrl = "https://server-40it.onrender.com/success.html";
+    final failUrl = "https://server-40it.onrender.com/fail.html";
 
     final htmlContent = '''
     <!DOCTYPE html>
@@ -121,7 +121,7 @@ class _TossPaymentsScreenState extends State<TossPaymentsScreen> {
           if (url == "about:blank") return; // ✅ 빈 페이지 무시
           print("🔍 WebView URL 로딩 완료: $url"); // 현재 로딩된 URL 로그 찍기
 
-          if (url.startsWith(successUrl)) {
+          if (url.contains('/success.html')) {
             print("✅ 결제 성공 감지됨!");
             Navigator.pop(context, true); // 성공 처리
           } else if (url.startsWith(failUrl)) {
