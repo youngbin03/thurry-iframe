@@ -1,0 +1,2 @@
+/Users/kse/Documents/thurryApp/thurry-client/android/app/.cxx/RelWithDebInfo/6913qf5h/x86/CMakeFiles/edit_cache.dir
+/Users/kse/Documents/thurryApp/thurry-client/android/app/.cxx/RelWithDebInfo/6913qf5h/x86/CMakeFiles/rebuild_cache.dir

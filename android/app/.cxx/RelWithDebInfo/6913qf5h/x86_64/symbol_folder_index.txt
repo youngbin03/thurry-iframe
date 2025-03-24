@@ -1,0 +1,1 @@
+/Users/kse/Documents/thurryApp/thurry-client/build/app/intermediates/cxx/RelWithDebInfo/6913qf5h/obj/x86_64
