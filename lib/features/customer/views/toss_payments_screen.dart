@@ -98,7 +98,7 @@ class _TossPaymentsScreenState extends State<TossPaymentsScreen> {
                 await widgets.requestPayment({
                   orderId: "${widget.orderId}",
                   orderName: "${widget.orderName}",
-                  successUrl: "$successUrl?orderId=${widget.orderId}&amount=${widget.amount}",
+                  successUrl: "$successUrl",
                   failUrl: "$failUrl?orderId=${widget.orderId}",
                 });
               } catch (error) {
