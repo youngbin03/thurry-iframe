@@ -93,6 +93,7 @@ void main() async {
       javaScriptAppKey: '3603235ce533a9b3b7a8192bf07c5908',
     );
 
+
     // 자동 로그인 처리 수정
     firebase_auth.User? user = firebase_auth.FirebaseAuth.instance.currentUser;
     if (user != null) {
