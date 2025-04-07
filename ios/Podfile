@@ -54,6 +54,7 @@ post_install do |installer|
         ## dart: PermissionGroup.photos
         'PERMISSION_PHOTOS=1',
       ]
+      config.build_settings['SWIFT_VERSION'] = '5'
     end
   end
 end

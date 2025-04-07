@@ -11,6 +11,7 @@ import 'package:provider/provider.dart';
 import 'dart:io';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_svg/flutter_svg.dart';
+import 'package:google_maps_places_autocomplete_widgets/google_maps_places_autocomplete_widgets.dart';
 
 import '../../../services/theme_service.dart';
 import '../../../widgets/bottom_button.dart';
@@ -21,6 +22,7 @@ import '../views/manager_main_view.dart';
 import '../../../core/services/firebase_storage_service.dart';
 import '../../../core/services/firebase_auth_service.dart';
 import '../views/loading_view.dart';
+
 
 class StoreRegisterView extends StatefulWidget {
   final User user;
@@ -227,51 +229,96 @@ class _StoreRegisterViewState extends State<StoreRegisterView> {
     );
   }
 
-  Widget _buildBasicInfoSection(AppTheme theme) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text('기본 정보', style: theme.typo.headline3),
-        const SizedBox(height: 16),
-        CustomTextField(
-          controller: _nameController,
-          hintText: '매장명을 입력해주세요',
-        ),
-        const SizedBox(height: 16),
-        CustomTextField(
-          controller: _addressController,
-          hintText: '매장 주소를 입력해주세요',
-        ),
-        const SizedBox(height: 16),
-        Row(
-          children: [
-            Expanded(
-              child: _buildTimeDropdown(
-                context,
-                _openingTimeController,
-                '마감시간',
-                theme,
-              ),
+ Widget _buildBasicInfoSection(AppTheme theme) {
+  return Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      Text('기본 정보', style: theme.typo.headline3),
+      const SizedBox(height: 16),
+
+      // 1) 매장명
+      CustomTextField(
+        controller: _nameController,
+        hintText: '매장명을 입력해주세요',
+      ),
+      const SizedBox(height: 16),
+
+      // 2) 주소 자동완성 위젯(google_maps_places_autocomplete_widgets)
+      //    기존에 CustomTextField(_addressController)는 제거 또는 주석
+      Text(
+        '매장 주소 검색',
+        style: theme.typo.body1,
+      ),
+      const SizedBox(height: 8),
+      PlaceAutoCompleteWidget(
+        apiKey: "YOUR_GOOGLE_API_KEY", // 실제 키로 교체
+        language: "ko",                // 한글 검색
+        components: "country:kr",      // 한국으로 제한 (원하면 제거)
+
+        onPlaceSelected: (Place place) async {
+          // place.description = 사용자에게 보이는 주소
+          // place.placeId = 구글 Place ID
+          print("사용자가 선택한 주소: ${place.description}");
+
+          // 2-1) Place ID로 위경도 조회
+          //      만약 위경도가 필요 없고 주소 문자열만 필요하면 생략해도 됨
+          final geocoding = GoogleMapsGeocoding(apiKey: "YOUR_GOOGLE_API_KEY");
+          final response = await geocoding.searchByPlaceId(place.placeId!);
+          if (response.results.isNotEmpty) {
+            final location = response.results.first.geometry.location;
+            final lat = location.lat;
+            final lng = location.lng;
+
+            // 2-2) setState로 텍스트필드 갱신 (검증용)
+            setState(() {
+              _addressController.text = place.description ?? '';
+            });
+
+            // 필요하다면 lat/lng를 별도 변수에 저장해서,
+            // 추후 파이어베이스에 함께 저장도 가능
+            print("위도: $lat, 경도: $lng");
+          } else {
+            print("Geocoding 실패 or 빈결과");
+          }
+        },
+      ),
+
+      const SizedBox(height: 16),
+
+      // 3) 영업시간 (기존코드 그대로)
+      Row(
+        children: [
+          Expanded(
+            child: _buildTimeDropdown(
+              context,
+              _openingTimeController,
+              '마감시간',
+              theme,
             ),
-            const Padding(
-              padding: EdgeInsets.symmetric(horizontal: 8),
-              child: Text('~'),
+          ),
+          const Padding(
+            padding: EdgeInsets.symmetric(horizontal: 8),
+            child: Text('~'),
+          ),
+          Expanded(
+            child: _buildTimeDropdown(
+              context,
+              _closingTimeController,
+              '마감종료',
+              theme,
             ),
-            Expanded(
-              child: _buildTimeDropdown(
-                context,
-                _closingTimeController,
-                '마감종료',
-                theme,
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 16),
-        _buildDiscountRateDropdown(theme),
-      ],
-    );
-  }
+          ),
+        ],
+      ),
+
+      const SizedBox(height: 16),
+
+      // 4) 기본 할인율 (기존코드 그대로)
+      _buildDiscountRateDropdown(theme),
+    ],
+  );
+}
+
 
   Widget _buildTimeDropdown(
     BuildContext context,
