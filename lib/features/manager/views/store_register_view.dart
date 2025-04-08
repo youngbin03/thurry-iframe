@@ -1,27 +1,32 @@
-import 'package:Thurry/features/auth/views/manager_register_view.dart';
-import 'package:Thurry/theme/foundation/app_theme.dart';
-import 'package:Thurry/widgets/custom_toast.dart';
+import 'package:flutter/cupertino.dart';
+import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_database/firebase_database.dart';
 import 'package:firebase_storage/firebase_storage.dart';
-import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
 import 'dart:io';
-import 'package:flutter/rendering.dart';
 import 'package:flutter_svg/flutter_svg.dart';
-import 'package:google_maps_places_autocomplete_widgets/google_maps_places_autocomplete_widgets.dart';
+import 'package:webview_flutter/webview_flutter.dart';
 
-import '../../../services/theme_service.dart';
-import '../../../widgets/bottom_button.dart';
-import '../../../widgets/custom_text_field.dart';
-import '../../customer/models/product.dart';
-import '../../customer/models/store.dart';
-import '../views/manager_main_view.dart';
-import '../../../core/services/firebase_storage_service.dart';
-import '../../../core/services/firebase_auth_service.dart';
-import '../views/loading_view.dart';
+import 'package:Thurry/features/auth/views/manager_register_view.dart';
+import 'package:Thurry/theme/foundation/app_theme.dart';
+import 'package:Thurry/widgets/custom_toast.dart';
+import 'package:Thurry/widgets/bottom_button.dart';
+import 'package:Thurry/widgets/custom_text_field.dart';
+import 'package:Thurry/core/services/firebase_storage_service.dart';
+import 'package:Thurry/core/services/firebase_auth_service.dart';
+import 'package:Thurry/features/customer/models/product.dart';
+import 'package:Thurry/features/customer/models/store.dart';
+import 'package:Thurry/features/manager/views/loading_view.dart';
+import 'package:Thurry/features/manager/views/manager_main_view.dart';
+import 'package:Thurry/services/theme_service.dart';
+import 'package:flutter/services.dart';
+import '../../manager/models/kakao_address_search_screen.dart';
+import '../../manager/models/kakao_address_autocomplete.dart';
+
+
+const String kakaoApiKey = "f3e4d8b869c9a8752c768561c49943b8"; // 실제 API 키로 교체
 
 
 class StoreRegisterView extends StatefulWidget {
@@ -40,6 +45,8 @@ class StoreRegisterView extends StatefulWidget {
   State<StoreRegisterView> createState() => _StoreRegisterViewState();
 }
 
+
+
 class _StoreRegisterViewState extends State<StoreRegisterView> {
   final _formKey = GlobalKey<FormState>();
   final _nameController = TextEditingController();
@@ -52,6 +59,13 @@ class _StoreRegisterViewState extends State<StoreRegisterView> {
   List<Product> menuItems = [];
   bool _isLoading = false;
 
+  /// 카카오 주소검색 화면을 띄워 주소를 선택하는 함수
+  void _onAddressSelected(Map<String, dynamic> selectedAddress) {
+  setState(() {
+    _addressController.text = selectedAddress['address_name'] ?? '';
+  });
+}
+
   @override
   void initState() {
     super.initState();
@@ -59,6 +73,8 @@ class _StoreRegisterViewState extends State<StoreRegisterView> {
     _nameController.text = widget.storeName;
     _addressController.text = widget.storeAddress;
   }
+
+
 
   @override
   Widget build(BuildContext context) {
@@ -229,103 +245,83 @@ class _StoreRegisterViewState extends State<StoreRegisterView> {
     );
   }
 
- Widget _buildBasicInfoSection(AppTheme theme) {
-  return Column(
-    crossAxisAlignment: CrossAxisAlignment.start,
-    children: [
-      Text('기본 정보', style: theme.typo.headline3),
-      const SizedBox(height: 16),
+  Widget _buildBasicInfoSection(AppTheme theme) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text('기본 정보', style: theme.typo.headline3),
+        const SizedBox(height: 16),
 
-      // 1) 매장명
-      CustomTextField(
-        controller: _nameController,
-        hintText: '매장명을 입력해주세요',
-      ),
-      const SizedBox(height: 16),
+        // 1) 매장명
+        CustomTextField(
+          controller: _nameController,
+          hintText: '매장명을 입력해주세요',
+        ),
+        const SizedBox(height: 16),
 
-      // 2) 주소 자동완성 위젯(google_maps_places_autocomplete_widgets)
-      //    기존에 CustomTextField(_addressController)는 제거 또는 주석
-      Text(
-        '매장 주소 검색',
-        style: theme.typo.body1,
-      ),
-      const SizedBox(height: 8),
-      PlaceAutoCompleteWidget(
-        apiKey: "YOUR_GOOGLE_API_KEY", // 실제 키로 교체
-        language: "ko",                // 한글 검색
-        components: "country:kr",      // 한국으로 제한 (원하면 제거)
+Text(
+  '매장 주소 검색',
+  style: theme.typo.body1,
+),
+const SizedBox(height: 8),
+// KakaoAddressAutoComplete 위젯 사용:
+// - kakaoApiKey는 상수로 선언한 값 (이미 import되어 있음)
+// - onAddressSelected 콜백이 호출되면 선택된 주소를 _addressController에 반영합니다.
+KakaoAddressAutoComplete(
+  kakaoApiKey: kakaoApiKey,
+  onAddressSelected: _onAddressSelected,
+),
+const SizedBox(height: 16),
+// (선택된 주소 확인용) readOnly TextField 추가 (원하는 경우)
+TextField(
+  controller: _addressController,
+  decoration: const InputDecoration(
+    labelText: "선택된 주소",
+    border: OutlineInputBorder(),
+  ),
+  readOnly: true,
+),
 
-        onPlaceSelected: (Place place) async {
-          // place.description = 사용자에게 보이는 주소
-          // place.placeId = 구글 Place ID
-          print("사용자가 선택한 주소: ${place.description}");
-
-          // 2-1) Place ID로 위경도 조회
-          //      만약 위경도가 필요 없고 주소 문자열만 필요하면 생략해도 됨
-          final geocoding = GoogleMapsGeocoding(apiKey: "YOUR_GOOGLE_API_KEY");
-          final response = await geocoding.searchByPlaceId(place.placeId!);
-          if (response.results.isNotEmpty) {
-            final location = response.results.first.geometry.location;
-            final lat = location.lat;
-            final lng = location.lng;
-
-            // 2-2) setState로 텍스트필드 갱신 (검증용)
-            setState(() {
-              _addressController.text = place.description ?? '';
-            });
-
-            // 필요하다면 lat/lng를 별도 변수에 저장해서,
-            // 추후 파이어베이스에 함께 저장도 가능
-            print("위도: $lat, 경도: $lng");
-          } else {
-            print("Geocoding 실패 or 빈결과");
-          }
-        },
-      ),
-
-      const SizedBox(height: 16),
-
-      // 3) 영업시간 (기존코드 그대로)
-      Row(
-        children: [
-          Expanded(
-            child: _buildTimeDropdown(
-              context,
-              _openingTimeController,
-              '마감시간',
-              theme,
+        // 3) 영업시간 (기존 코드 그대로)
+        Row(
+          children: [
+            Expanded(
+              child: _buildTimeDropdown(
+                context,
+                _openingTimeController,
+                '마감시간',
+                theme,
+              ),
             ),
-          ),
-          const Padding(
-            padding: EdgeInsets.symmetric(horizontal: 8),
-            child: Text('~'),
-          ),
-          Expanded(
-            child: _buildTimeDropdown(
-              context,
-              _closingTimeController,
-              '마감종료',
-              theme,
+            const Padding(
+              padding: EdgeInsets.symmetric(horizontal: 8),
+              child: Text('~'),
             ),
-          ),
-        ],
-      ),
+            Expanded(
+              child: _buildTimeDropdown(
+                context,
+                _closingTimeController,
+                '마감종료',
+                theme,
+              ),
+            ),
+          ],
+        ),
 
-      const SizedBox(height: 16),
+        const SizedBox(height: 16),
 
-      // 4) 기본 할인율 (기존코드 그대로)
-      _buildDiscountRateDropdown(theme),
-    ],
-  );
-}
-
+        // 4) 기본 할인율 (기존코드 그대로)
+        _buildDiscountRateDropdown(theme),
+      ],
+    );
+  }
 
   Widget _buildTimeDropdown(
-    BuildContext context,
-    TextEditingController controller,
-    String label,
-    AppTheme theme,
-  ) {
+      BuildContext context,
+      TextEditingController controller,
+      String label,
+      AppTheme theme,
+      ) {
     List<String> timeOptions = [];
     for (int hour = 0; hour < 24; hour++) {
       final String hourStr = hour.toString().padLeft(2, '0');
@@ -394,8 +390,7 @@ class _StoreRegisterViewState extends State<StoreRegisterView> {
                   // 시작 시간이 종료 시간보다 늦으면 종료 시간 초기화
                   if (label == '마감시간' &&
                       _closingTimeController.text.isNotEmpty) {
-                    if (_compareTime(_closingTimeController.text, newValue) <=
-                        0) {
+                    if (_compareTime(_closingTimeController.text, newValue) <= 0) {
                       _closingTimeController.clear();
                     }
                   }
@@ -408,7 +403,6 @@ class _StoreRegisterViewState extends State<StoreRegisterView> {
     );
   }
 
-  // 시간 비교 함수 추가
   int _compareTime(String time1, String time2) {
     final t1 = time1.split(':');
     final t2 = time2.split(':');
@@ -507,7 +501,8 @@ class _StoreRegisterViewState extends State<StoreRegisterView> {
       // 3. 메뉴 이미지 업로드 및 메뉴 데이터 준비 - 경로 수정
       final List<Map<String, dynamic>> menuDataList = [];
       for (var menu in menuItems) {
-        final imageUrl = await storageService.uploadImage(File(menu.imageUrl),
+        final imageUrl = await storageService.uploadImage(
+            File(menu.imageUrl),
             'stores/$storeId/menus/${DateTime.now().millisecondsSinceEpoch}.jpg');
 
         menuDataList.add({
@@ -588,8 +583,8 @@ class _StoreRegisterViewState extends State<StoreRegisterView> {
       final ImagePicker picker = ImagePicker();
       final XFile? image = await picker.pickImage(
         source: ImageSource.gallery,
-        imageQuality: 85, // 이미지 품질 조정
-        maxWidth: 1024, // 최대 너비 제한
+        imageQuality: 85,
+        maxWidth: 1024,
       );
 
       if (image != null) {
@@ -744,16 +739,14 @@ class _StoreRegisterViewState extends State<StoreRegisterView> {
                                   decoration: BoxDecoration(
                                     color: theme.color.surface,
                                     border: Border.all(
-                                      color:
-                                          theme.color.primary.withOpacity(0.3),
+                                      color: theme.color.primary.withOpacity(0.3),
                                       width: 2,
                                     ),
                                     borderRadius: BorderRadius.circular(20),
                                   ),
                                   child: menuImage != null
                                       ? ClipRRect(
-                                          borderRadius:
-                                              BorderRadius.circular(20),
+                                          borderRadius: BorderRadius.circular(20),
                                           child: Image.file(
                                             menuImage!,
                                             width: 140,
@@ -762,8 +755,7 @@ class _StoreRegisterViewState extends State<StoreRegisterView> {
                                           ),
                                         )
                                       : Column(
-                                          mainAxisAlignment:
-                                              MainAxisAlignment.center,
+                                          mainAxisAlignment: MainAxisAlignment.center,
                                           children: [
                                             Icon(
                                               Icons.add_photo_alternate,
@@ -793,9 +785,7 @@ class _StoreRegisterViewState extends State<StoreRegisterView> {
                               controller: menuPriceController,
                               hintText: '가격',
                               keyboardType: TextInputType.number,
-                              inputFormatters: [
-                                FilteringTextInputFormatter.digitsOnly
-                              ],
+                              inputFormatters: [FilteringTextInputFormatter.digitsOnly],
                             ),
                             const SizedBox(height: 16),
                             CustomTextField(
@@ -807,29 +797,14 @@ class _StoreRegisterViewState extends State<StoreRegisterView> {
                               children: [
                                 Expanded(
                                   child: ElevatedButton(
-                                    onPressed: isLoading
-                                        ? null
-                                        : () => Navigator.pop(context),
+                                    onPressed: isLoading ? null : () => Navigator.pop(context),
                                     style: ElevatedButton.styleFrom(
-                                      backgroundColor: context
-                                          .watch<ThemeService>()
-                                          .theme
-                                          .color
-                                          .surface,
-                                      foregroundColor: context
-                                          .watch<ThemeService>()
-                                          .theme
-                                          .color
-                                          .text,
-                                      padding: const EdgeInsets.symmetric(
-                                          vertical: 15),
+                                      backgroundColor: context.watch<ThemeService>().theme.color.surface,
+                                      foregroundColor: context.watch<ThemeService>().theme.color.text,
+                                      padding: const EdgeInsets.symmetric(vertical: 15),
                                       elevation: 0,
                                       side: BorderSide(
-                                          color: context
-                                              .watch<ThemeService>()
-                                              .theme
-                                              .color
-                                              .primary,
+                                          color: context.watch<ThemeService>().theme.color.primary,
                                           width: 1),
                                       shape: RoundedRectangleBorder(
                                         borderRadius: BorderRadius.circular(12),
@@ -837,17 +812,9 @@ class _StoreRegisterViewState extends State<StoreRegisterView> {
                                     ),
                                     child: Text(
                                       '취소',
-                                      style: context
-                                          .watch<ThemeService>()
-                                          .theme
-                                          .typo
-                                          .subtitle2
-                                          .copyWith(
-                                              color: context
-                                                  .watch<ThemeService>()
-                                                  .theme
-                                                  .color
-                                                  .text),
+                                      style: context.watch<ThemeService>().theme.typo.subtitle2.copyWith(
+                                            color: context.watch<ThemeService>().theme.color.text,
+                                          ),
                                     ),
                                   ),
                                 ),
@@ -858,53 +825,34 @@ class _StoreRegisterViewState extends State<StoreRegisterView> {
                                         ? null
                                         : () {
                                             if (menuImage != null &&
-                                                menuNameController
-                                                    .text.isNotEmpty &&
-                                                menuPriceController
-                                                    .text.isNotEmpty) {
+                                                menuNameController.text.isNotEmpty &&
+                                                menuPriceController.text.isNotEmpty) {
                                               // 이미지 업로드 없이 로컬 경로만 저장
                                               final newMenu = Product(
                                                 name: menuNameController.text,
-                                                price: int.parse(
-                                                    menuPriceController.text),
-                                                description:
-                                                    menuDescriptionController
-                                                        .text,
+                                                price: int.parse(menuPriceController.text),
+                                                description: menuDescriptionController.text,
                                                 imageUrl: menuImage!.path,
-                                                discountRate: int.parse(
-                                                        _discountRateController
-                                                            .text) /
-                                                    100,
+                                                discountRate: int.parse(_discountRateController.text) / 100,
                                                 stock: 0,
                                               );
 
-                                              setState(
-                                                  () => menuItems.add(newMenu));
+                                              setState(() => menuItems.add(newMenu));
                                               Navigator.pop(context);
                                             }
                                           },
                                     style: ElevatedButton.styleFrom(
-                                      backgroundColor: context
-                                          .watch<ThemeService>()
-                                          .theme
-                                          .color
-                                          .primary,
+                                      backgroundColor: context.watch<ThemeService>().theme.color.primary,
                                       foregroundColor: Colors.white,
                                       elevation: 0,
-                                      padding: const EdgeInsets.symmetric(
-                                          vertical: 15),
+                                      padding: const EdgeInsets.symmetric(vertical: 15),
                                       shape: RoundedRectangleBorder(
                                         borderRadius: BorderRadius.circular(12),
                                       ),
                                     ),
                                     child: Text(
                                       '추가',
-                                      style: context
-                                          .watch<ThemeService>()
-                                          .theme
-                                          .typo
-                                          .subtitle2
-                                          .copyWith(color: Colors.white),
+                                      style: context.watch<ThemeService>().theme.typo.subtitle2.copyWith(color: Colors.white),
                                     ),
                                   ),
                                 ),
@@ -920,9 +868,7 @@ class _StoreRegisterViewState extends State<StoreRegisterView> {
                 if (isLoading)
                   Container(
                     color: Colors.black.withOpacity(0.3),
-                    child: const Center(
-                      child: CircularProgressIndicator(),
-                    ),
+                    child: const Center(child: CircularProgressIndicator()),
                   ),
               ],
             );
@@ -930,15 +876,5 @@ class _StoreRegisterViewState extends State<StoreRegisterView> {
         );
       },
     );
-  }
-
-  @override
-  void dispose() {
-    _nameController.dispose();
-    _addressController.dispose();
-    _openingTimeController.dispose();
-    _closingTimeController.dispose();
-    _discountRateController.dispose();
-    super.dispose();
   }
 }
