@@ -1,33 +1,26 @@
-import 'package:flutter/cupertino.dart';
-import 'package:flutter/material.dart';
-import 'package:firebase_auth/firebase_auth.dart';
-import 'package:firebase_database/firebase_database.dart';
-import 'package:firebase_storage/firebase_storage.dart';
-import 'package:image_picker/image_picker.dart';
-import 'package:provider/provider.dart';
-import 'dart:io';
-import 'package:flutter_svg/flutter_svg.dart';
-import 'package:webview_flutter/webview_flutter.dart';
-
 import 'package:Thurry/features/auth/views/manager_register_view.dart';
 import 'package:Thurry/theme/foundation/app_theme.dart';
 import 'package:Thurry/widgets/custom_toast.dart';
-import 'package:Thurry/widgets/bottom_button.dart';
-import 'package:Thurry/widgets/custom_text_field.dart';
-import 'package:Thurry/core/services/firebase_storage_service.dart';
-import 'package:Thurry/core/services/firebase_auth_service.dart';
-import 'package:Thurry/features/customer/models/product.dart';
-import 'package:Thurry/features/customer/models/store.dart';
-import 'package:Thurry/features/manager/views/loading_view.dart';
-import 'package:Thurry/features/manager/views/manager_main_view.dart';
-import 'package:Thurry/services/theme_service.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:firebase_database/firebase_database.dart';
+import 'package:firebase_storage/firebase_storage.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import '../../manager/models/kakao_address_search_screen.dart';
-import '../../manager/models/kakao_address_autocomplete.dart';
+import 'package:image_picker/image_picker.dart';
+import 'package:provider/provider.dart';
+import 'dart:io';
+import 'package:flutter/rendering.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 
-
-const String kakaoApiKey = "f3e4d8b869c9a8752c768561c49943b8"; // 실제 API 키로 교체
-
+import '../../../services/theme_service.dart';
+import '../../../widgets/bottom_button.dart';
+import '../../../widgets/custom_text_field.dart';
+import '../../customer/models/product.dart';
+import '../../customer/models/store.dart';
+import '../views/manager_main_view.dart';
+import '../../../core/services/firebase_storage_service.dart';
+import '../../../core/services/firebase_auth_service.dart';
+import '../views/loading_view.dart';
 
 class StoreRegisterView extends StatefulWidget {
   final User user;
@@ -45,8 +38,6 @@ class StoreRegisterView extends StatefulWidget {
   State<StoreRegisterView> createState() => _StoreRegisterViewState();
 }
 
-
-
 class _StoreRegisterViewState extends State<StoreRegisterView> {
   final _formKey = GlobalKey<FormState>();
   final _nameController = TextEditingController();
@@ -59,13 +50,6 @@ class _StoreRegisterViewState extends State<StoreRegisterView> {
   List<Product> menuItems = [];
   bool _isLoading = false;
 
-  /// 카카오 주소검색 화면을 띄워 주소를 선택하는 함수
-  void _onAddressSelected(Map<String, dynamic> selectedAddress) {
-  setState(() {
-    _addressController.text = selectedAddress['address_name'] ?? '';
-  });
-}
-
   @override
   void initState() {
     super.initState();
@@ -73,8 +57,6 @@ class _StoreRegisterViewState extends State<StoreRegisterView> {
     _nameController.text = widget.storeName;
     _addressController.text = widget.storeAddress;
   }
-
-
 
   @override
   Widget build(BuildContext context) {
@@ -251,38 +233,16 @@ class _StoreRegisterViewState extends State<StoreRegisterView> {
       children: [
         Text('기본 정보', style: theme.typo.headline3),
         const SizedBox(height: 16),
-
-        // 1) 매장명
         CustomTextField(
           controller: _nameController,
           hintText: '매장명을 입력해주세요',
         ),
         const SizedBox(height: 16),
-
-Text(
-  '매장 주소 검색',
-  style: theme.typo.body1,
-),
-const SizedBox(height: 8),
-// KakaoAddressAutoComplete 위젯 사용:
-// - kakaoApiKey는 상수로 선언한 값 (이미 import되어 있음)
-// - onAddressSelected 콜백이 호출되면 선택된 주소를 _addressController에 반영합니다.
-KakaoAddressAutoComplete(
-  kakaoApiKey: kakaoApiKey,
-  onAddressSelected: _onAddressSelected,
-),
-const SizedBox(height: 16),
-// (선택된 주소 확인용) readOnly TextField 추가 (원하는 경우)
-TextField(
-  controller: _addressController,
-  decoration: const InputDecoration(
-    labelText: "선택된 주소",
-    border: OutlineInputBorder(),
-  ),
-  readOnly: true,
-),
-
-        // 3) 영업시간 (기존 코드 그대로)
+        CustomTextField(
+          controller: _addressController,
+          hintText: '매장 주소를 입력해주세요',
+        ),
+        const SizedBox(height: 16),
         Row(
           children: [
             Expanded(
@@ -307,21 +267,18 @@ TextField(
             ),
           ],
         ),
-
         const SizedBox(height: 16),
-
-        // 4) 기본 할인율 (기존코드 그대로)
         _buildDiscountRateDropdown(theme),
       ],
     );
   }
 
   Widget _buildTimeDropdown(
-      BuildContext context,
-      TextEditingController controller,
-      String label,
-      AppTheme theme,
-      ) {
+    BuildContext context,
+    TextEditingController controller,
+    String label,
+    AppTheme theme,
+  ) {
     List<String> timeOptions = [];
     for (int hour = 0; hour < 24; hour++) {
       final String hourStr = hour.toString().padLeft(2, '0');
@@ -390,7 +347,8 @@ TextField(
                   // 시작 시간이 종료 시간보다 늦으면 종료 시간 초기화
                   if (label == '마감시간' &&
                       _closingTimeController.text.isNotEmpty) {
-                    if (_compareTime(_closingTimeController.text, newValue) <= 0) {
+                    if (_compareTime(_closingTimeController.text, newValue) <=
+                        0) {
                       _closingTimeController.clear();
                     }
                   }
@@ -403,6 +361,7 @@ TextField(
     );
   }
 
+  // 시간 비교 함수 추가
   int _compareTime(String time1, String time2) {
     final t1 = time1.split(':');
     final t2 = time2.split(':');
@@ -501,8 +460,7 @@ TextField(
       // 3. 메뉴 이미지 업로드 및 메뉴 데이터 준비 - 경로 수정
       final List<Map<String, dynamic>> menuDataList = [];
       for (var menu in menuItems) {
-        final imageUrl = await storageService.uploadImage(
-            File(menu.imageUrl),
+        final imageUrl = await storageService.uploadImage(File(menu.imageUrl),
             'stores/$storeId/menus/${DateTime.now().millisecondsSinceEpoch}.jpg');
 
         menuDataList.add({
@@ -583,8 +541,8 @@ TextField(
       final ImagePicker picker = ImagePicker();
       final XFile? image = await picker.pickImage(
         source: ImageSource.gallery,
-        imageQuality: 85,
-        maxWidth: 1024,
+        imageQuality: 85, // 이미지 품질 조정
+        maxWidth: 1024, // 최대 너비 제한
       );
 
       if (image != null) {
@@ -739,14 +697,16 @@ TextField(
                                   decoration: BoxDecoration(
                                     color: theme.color.surface,
                                     border: Border.all(
-                                      color: theme.color.primary.withOpacity(0.3),
+                                      color:
+                                          theme.color.primary.withOpacity(0.3),
                                       width: 2,
                                     ),
                                     borderRadius: BorderRadius.circular(20),
                                   ),
                                   child: menuImage != null
                                       ? ClipRRect(
-                                          borderRadius: BorderRadius.circular(20),
+                                          borderRadius:
+                                              BorderRadius.circular(20),
                                           child: Image.file(
                                             menuImage!,
                                             width: 140,
@@ -755,7 +715,8 @@ TextField(
                                           ),
                                         )
                                       : Column(
-                                          mainAxisAlignment: MainAxisAlignment.center,
+                                          mainAxisAlignment:
+                                              MainAxisAlignment.center,
                                           children: [
                                             Icon(
                                               Icons.add_photo_alternate,
@@ -785,7 +746,9 @@ TextField(
                               controller: menuPriceController,
                               hintText: '가격',
                               keyboardType: TextInputType.number,
-                              inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                              inputFormatters: [
+                                FilteringTextInputFormatter.digitsOnly
+                              ],
                             ),
                             const SizedBox(height: 16),
                             CustomTextField(
@@ -797,14 +760,29 @@ TextField(
                               children: [
                                 Expanded(
                                   child: ElevatedButton(
-                                    onPressed: isLoading ? null : () => Navigator.pop(context),
+                                    onPressed: isLoading
+                                        ? null
+                                        : () => Navigator.pop(context),
                                     style: ElevatedButton.styleFrom(
-                                      backgroundColor: context.watch<ThemeService>().theme.color.surface,
-                                      foregroundColor: context.watch<ThemeService>().theme.color.text,
-                                      padding: const EdgeInsets.symmetric(vertical: 15),
+                                      backgroundColor: context
+                                          .watch<ThemeService>()
+                                          .theme
+                                          .color
+                                          .surface,
+                                      foregroundColor: context
+                                          .watch<ThemeService>()
+                                          .theme
+                                          .color
+                                          .text,
+                                      padding: const EdgeInsets.symmetric(
+                                          vertical: 15),
                                       elevation: 0,
                                       side: BorderSide(
-                                          color: context.watch<ThemeService>().theme.color.primary,
+                                          color: context
+                                              .watch<ThemeService>()
+                                              .theme
+                                              .color
+                                              .primary,
                                           width: 1),
                                       shape: RoundedRectangleBorder(
                                         borderRadius: BorderRadius.circular(12),
@@ -812,9 +790,17 @@ TextField(
                                     ),
                                     child: Text(
                                       '취소',
-                                      style: context.watch<ThemeService>().theme.typo.subtitle2.copyWith(
-                                            color: context.watch<ThemeService>().theme.color.text,
-                                          ),
+                                      style: context
+                                          .watch<ThemeService>()
+                                          .theme
+                                          .typo
+                                          .subtitle2
+                                          .copyWith(
+                                              color: context
+                                                  .watch<ThemeService>()
+                                                  .theme
+                                                  .color
+                                                  .text),
                                     ),
                                   ),
                                 ),
@@ -825,34 +811,53 @@ TextField(
                                         ? null
                                         : () {
                                             if (menuImage != null &&
-                                                menuNameController.text.isNotEmpty &&
-                                                menuPriceController.text.isNotEmpty) {
+                                                menuNameController
+                                                    .text.isNotEmpty &&
+                                                menuPriceController
+                                                    .text.isNotEmpty) {
                                               // 이미지 업로드 없이 로컬 경로만 저장
                                               final newMenu = Product(
                                                 name: menuNameController.text,
-                                                price: int.parse(menuPriceController.text),
-                                                description: menuDescriptionController.text,
+                                                price: int.parse(
+                                                    menuPriceController.text),
+                                                description:
+                                                    menuDescriptionController
+                                                        .text,
                                                 imageUrl: menuImage!.path,
-                                                discountRate: int.parse(_discountRateController.text) / 100,
+                                                discountRate: int.parse(
+                                                        _discountRateController
+                                                            .text) /
+                                                    100,
                                                 stock: 0,
                                               );
 
-                                              setState(() => menuItems.add(newMenu));
+                                              setState(
+                                                  () => menuItems.add(newMenu));
                                               Navigator.pop(context);
                                             }
                                           },
                                     style: ElevatedButton.styleFrom(
-                                      backgroundColor: context.watch<ThemeService>().theme.color.primary,
+                                      backgroundColor: context
+                                          .watch<ThemeService>()
+                                          .theme
+                                          .color
+                                          .primary,
                                       foregroundColor: Colors.white,
                                       elevation: 0,
-                                      padding: const EdgeInsets.symmetric(vertical: 15),
+                                      padding: const EdgeInsets.symmetric(
+                                          vertical: 15),
                                       shape: RoundedRectangleBorder(
                                         borderRadius: BorderRadius.circular(12),
                                       ),
                                     ),
                                     child: Text(
                                       '추가',
-                                      style: context.watch<ThemeService>().theme.typo.subtitle2.copyWith(color: Colors.white),
+                                      style: context
+                                          .watch<ThemeService>()
+                                          .theme
+                                          .typo
+                                          .subtitle2
+                                          .copyWith(color: Colors.white),
                                     ),
                                   ),
                                 ),
@@ -868,7 +873,9 @@ TextField(
                 if (isLoading)
                   Container(
                     color: Colors.black.withOpacity(0.3),
-                    child: const Center(child: CircularProgressIndicator()),
+                    child: const Center(
+                      child: CircularProgressIndicator(),
+                    ),
                   ),
               ],
             );
@@ -876,5 +883,15 @@ TextField(
         );
       },
     );
+  }
+
+  @override
+  void dispose() {
+    _nameController.dispose();
+    _addressController.dispose();
+    _openingTimeController.dispose();
+    _closingTimeController.dispose();
+    _discountRateController.dispose();
+    super.dispose();
   }
 }

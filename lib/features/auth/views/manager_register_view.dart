@@ -16,6 +16,7 @@ import '../../../widgets/custom_text_field.dart';
 import '../../../core/services/firebase_auth_service.dart';
 import 'package:firebase_database/firebase_database.dart';
 import 'package:url_launcher/url_launcher.dart';
+import '../../manager/models/kakao_address_search_screen.dart';
 
 class ManagerRegisterView extends StatefulWidget {
   final String loginType;
@@ -42,6 +43,8 @@ class _ManagerRegisterViewState extends State<ManagerRegisterView> {
   final _storeAddressController = TextEditingController();
   final _businessNumberController = TextEditingController();
   final _accountNumberController = TextEditingController();
+  final _storeDetailAddressController = TextEditingController();
+
   String? selectedBank;
   bool allAgreementsChecked = false;
   bool serviceAgreementChecked = false;
@@ -191,6 +194,7 @@ class _ManagerRegisterViewState extends State<ManagerRegisterView> {
           _phoneController.text.replaceAll(RegExp(r'[^0-9]'), '');
       final cleanBusinessNumber =
           _businessNumberController.text.replaceAll(RegExp(r'[^0-9]'), '');
+      //final fullAddress = _storeAddressController.text.trim() + " " + _storeDetailAddressController.text.trim();
 
       final database = FirebaseDatabase.instance;
       final userRef = database.ref("users/${widget.user.uid}");
@@ -199,7 +203,7 @@ class _ManagerRegisterViewState extends State<ManagerRegisterView> {
         "phoneNumber": cleanPhoneNumber,
         "email": _emailController.text,
         "storeName": _storeNameController.text,
-        "storeAddress": _storeAddressController.text,
+        "storeAddress": _storeAddressController.text,//구글은 상세 주소가 잘 안받아와져서 일단 지번으로 위치 추적하기로함
         "businessNumber": cleanBusinessNumber,
         "bankName": selectedBank,
         "accountNumber": _accountNumberController.text,
@@ -523,10 +527,32 @@ class _ManagerRegisterViewState extends State<ManagerRegisterView> {
                         hintText: '매장 이름',
                       ),
                       const SizedBox(height: 24),
+                      // 기존의 매장 주소 입력 위젯을 아래와 같이 수정합니다.
+                      const SizedBox(height: 24),
                       CustomTextField(
-                        controller: _storeAddressController,
-                        hintText: '매장 주소',
-                      ),
+                      controller: _storeAddressController,
+                              hintText: '매장 주소 검색',
+                              readOnly: true,
+                              onTap: () async {
+                                final result = await Navigator.push(
+                                  context,
+                                  MaterialPageRoute(
+                                    builder: (context) => KakaoAddressSearchScreen(),
+                                  ),
+                                );
+                                if (result != null && result is String) {
+                                  setState(() {
+                                    _storeAddressController.text = result;
+                                  });
+                                }
+                              },
+                            ),
+                            const SizedBox(height: 12),
+                            // 추가: 상세주소 입력 필드
+                            CustomTextField(
+                              controller: _storeDetailAddressController,
+                              hintText: '상세주소 입력',
+                            ),
                       const SizedBox(height: 24),
                       CustomTextField(
                         controller: _businessNumberController,
