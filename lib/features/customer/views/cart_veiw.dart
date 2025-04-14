@@ -1,3 +1,4 @@
+import 'package:Thurry/core/services/firebase_auth_service.dart';
 import 'package:Thurry/features/customer/services/payment_service.dart';
 import 'package:Thurry/features/customer/services/reservation_service.dart';
 import 'package:Thurry/features/customer/services/store_service.dart';
@@ -14,6 +15,7 @@ import '../services/cart_service.dart';
 import '../models/cart_item.dart';
 import '../models/store.dart';
 import 'toss_payments_screen.dart';
+import '../../../core/services/auth_service.dart';
 
 class CartView extends StatefulWidget {
   const CartView({super.key});
@@ -414,7 +416,17 @@ class _CartViewState extends State<CartView> {
                                       builder: (context) => TossPaymentsScreen(
                                         amount: cartService.selectedTotalAmount,
                                         orderId: orderId,
-                                        orderName: "장바구니 결제",
+                                        orderName:
+                                            "장바구니 결제", // 모카번 외 2개 이런식으로 수정 필요함.
+                                        storeId: cartService
+                                            .selectedCartItemList
+                                            .first
+                                            .store
+                                            .id, // 현재 장바구니가 있는 매장의 storeId 입력 필요함.
+                                        userId: context
+                                                .read<FirebaseAuthService>()
+                                                .getCurrentUserUid() ??
+                                            "고객", // 고객 userId 입력 필요함.
                                       ),
                                     ),
                                   );

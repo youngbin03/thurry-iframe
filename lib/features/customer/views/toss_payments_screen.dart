@@ -6,12 +6,16 @@ class TossPaymentsScreen extends StatefulWidget {
   final int amount;
   final String orderId;
   final String orderName;
+  final String storeId;
+  final String userId;
 
   const TossPaymentsScreen({
     super.key,
     required this.amount,
     required this.orderId,
     required this.orderName,
+    required this.storeId,
+    required this.userId,
   });
 
   @override
@@ -77,7 +81,7 @@ class _TossPaymentsScreenState extends State<TossPaymentsScreen> {
            const formattedAmount = amount.toLocaleString("ko-KR"); // ✅ 천 단위 쉼표 추가
            document.getElementById("payment-button").innerText = formattedAmount + "원 결제하기"; // ✅ 버튼 텍스트 적용
 
-            const tossPayments = TossPayments("test_gck_EP59LybZ8B9wY5ZEyqeYr6GYo7pR");
+            const tossPayments = TossPayments("live_gck_P9BRQmyarYQvQnnnxqwNrJ07KzLN");
             const widgets = tossPayments.widgets({
               customerKey: "ANONYMOUS", 
             });
@@ -100,6 +104,11 @@ class _TossPaymentsScreenState extends State<TossPaymentsScreen> {
                   orderName: "${widget.orderName}",
                   successUrl: "$successUrl",
                   failUrl: "$failUrl?orderId=${widget.orderId}",
+                  orderName: "${widget.orderName}",
+                  metadata: {
+                              storeId: "${widget.storeId}",
+                              userId: "${widget.userId}"
+                            },
                 });
               } catch (error) {
                 console.error("❌ Toss Payments 결제 요청 실패:", error);
