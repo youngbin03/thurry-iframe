@@ -36,6 +36,8 @@ import 'package:Thurry/features/auth/models/kakao_login.dart';
 import 'package:Thurry/services/firebase_messaging_service.dart';
 import 'package:Thurry/features/manager/services/manager_notification_service.dart';
 import 'package:Thurry/features/auth/views/staff_register_view.dart';
+import 'package:Thurry/features/auth/views/check_role_view.dart';
+import 'core/services/auth_service.dart';
 
 final GlobalKey<NavigatorState> navigatorKey = GlobalKey<NavigatorState>();
 
@@ -94,6 +96,16 @@ void main() async {
       javaScriptAppKey: '3603235ce533a9b3b7a8192bf07c5908',
     );
 
+    // 사용자 인증 상태 확인하여 데이터 복구
+    FirebaseAuth.instance
+        .authStateChanges()
+        .listen((firebase_auth.User? user) async {
+      if (user != null) {
+        // 로그인된 사용자가 있으면 데이터 복구 시도
+        final authService = AuthService();
+        await authService.repairUserData();
+      }
+    });
 
     // 자동 로그인 처리 수정
     firebase_auth.User? user = firebase_auth.FirebaseAuth.instance.currentUser;
@@ -375,6 +387,8 @@ class AppInitializer extends StatelessWidget {
       final userData = Map<String, dynamic>.from(userSnapshot.value as Map);
       final role = userData['role'] ?? '';
 
+      print('사용자 역할: $role');
+
       if (role == 'manager') {
         // 1. 사용자 필수 필드 검사
         final List<String> userRequiredFields = [
@@ -401,11 +415,20 @@ class AppInitializer extends StatelessWidget {
 
         // 사용자 데이터가 불완전하면 ManagerRegisterView로 이동
         if (!isUserDataComplete) {
+          print('사용자 데이터가 불완전합니다.');
           return ManagerRegisterView(
             loginType: userData['loginType'] ?? 'kakao',
             user: firebaseUser,
             userData: userData,
           );
+        }
+
+        // isRegistrationComplete 확인 추가
+        if (!userData.containsKey('isRegistrationComplete') ||
+            userData['isRegistrationComplete'] != true) {
+          print('등록이 완료되지 않았습니다.');
+          // 등록이 완료되지 않은 경우 CheckRoleView로 이동
+          return CheckRoleView(loginType: userData['loginType'] ?? 'kakao');
         }
 
         // 2. 매장 데이터 검사
@@ -484,6 +507,60 @@ class AppInitializer extends StatelessWidget {
                 user: firebaseUser,
                 userData: userData,
               );
+      } else if (role == 'staff') {
+        // 직원 역할 처리 추가
+        print('직원 계정 확인: ${firebaseUser.uid}');
+
+        final storeId = userData['storeId'] as String?;
+        if (storeId == null) {
+          print('매장 정보 없는 직원 - 고객 화면으로 이동');
+          return const CustomerMainView();
+        }
+
+        // 매장 데이터에서 승인된 직원인지 확인
+        final storeSnapshot =
+            await FirebaseDatabase.instance.ref('stores/$storeId').get();
+        if (storeSnapshot.exists) {
+          final storeData =
+              Map<String, dynamic>.from(storeSnapshot.value as Map);
+          bool isApprovedStaff = false;
+
+          // staffs 필드 확인
+          if (storeData.containsKey('staffs')) {
+            final staffsData = storeData['staffs'];
+
+            // 배열 형태 처리
+            if (staffsData is List) {
+              for (int i = 0; i < staffsData.length; i++) {
+                if (staffsData[i] == firebaseUser.uid) {
+                  isApprovedStaff = true;
+                  break;
+                }
+              }
+              print('직원 승인 상태(배열): $isApprovedStaff');
+            }
+            // 맵 형태 처리
+            else if (staffsData is Map) {
+              isApprovedStaff = staffsData.containsKey(firebaseUser.uid);
+              print('직원 승인 상태(맵): $isApprovedStaff');
+            }
+          }
+
+          if (isApprovedStaff) {
+            print('승인된 직원 - 매니저 화면으로 이동');
+            return const ManagerMainView();
+          } else {
+            print('미승인 직원 - 고객 화면으로 이동');
+            return const CustomerMainView();
+          }
+        } else {
+          print('매장 데이터 없음 - 고객 화면으로 이동');
+          return const CustomerMainView();
+        }
+      } else {
+        // 역할이 지정되지 않은 경우
+        print('역할 미지정: CheckRoleView로 이동');
+        return CheckRoleView(loginType: userData['loginType'] ?? 'kakao');
       }
     }
     return const LoginView();

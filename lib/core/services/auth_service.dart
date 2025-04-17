@@ -116,4 +116,40 @@ class AuthService {
       //print('디버깅: 로그인된 사용자 없음');
     }
   }
+
+  /// 사용자 데이터에서 name 필드가 비어있는지 확인하고 복구합니다.
+  Future<void> repairUserData() async {
+    try {
+      final User? currentUser = _auth.currentUser;
+      if (currentUser == null) return;
+
+      final database = FirebaseDatabase.instance;
+      final userRef = database.ref('users/${currentUser.uid}');
+
+      final snapshot = await userRef.get();
+      if (!snapshot.exists) return;
+
+      final userData = snapshot.value as Map<dynamic, dynamic>;
+      final String? name = userData['name']?.toString();
+      final String? displayName = userData['displayName']?.toString();
+
+      print('### 데이터 복구 검사: name="$name", displayName="$displayName"');
+
+      // name이 비어있고 displayName이 있는 경우 복구
+      if ((name == null || name.isEmpty) &&
+          displayName != null &&
+          displayName.isNotEmpty) {
+        print('### name 필드 복구 시작: "$displayName"로 설정');
+
+        // name 필드 업데이트
+        await userRef.update({'name': displayName});
+
+        // 검증
+        final verifySnapshot = await userRef.child('name').get();
+        print('### name 필드 복구 결과: "${verifySnapshot.value}"');
+      }
+    } catch (e) {
+      print('### 사용자 데이터 복구 오류: $e');
+    }
+  }
 }
