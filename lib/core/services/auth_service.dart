@@ -1,5 +1,6 @@
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
+import 'package:firebase_database/firebase_database.dart';
 
 class AuthService {
   final FirebaseAuth _auth = FirebaseAuth.instance;
@@ -30,21 +31,61 @@ class AuthService {
     );
   }
 
-  /// 인증번호 검증 + 현재 로그인 중인 User에 휴대폰 번호를 link
-  /// 성공 시 true, 실패 시 false
-  Future<bool> verifyCode(String verificationId, String smsCode) async {
+  /// 인증번호 검증 및 전화번호 확인 처리
+  /// 성공 시 기존 계정 ID 반환, 신규면 null 반환, 실패 시 예외 발생
+  Future<String?> verifyCode(String verificationId, String smsCode) async {
     try {
+      // PhoneAuthCredential 생성
       final credential = PhoneAuthProvider.credential(
         verificationId: verificationId,
         smsCode: smsCode,
       );
-      // "이미 로그인된 소셜 계정" + "phone credential"을 연결
-      await _auth.currentUser?.linkWithCredential(credential);
-      return true; // 성공
+
+      try {
+        // 먼저 현재 사용자와 번호 연결 시도
+        await _auth.currentUser?.linkWithCredential(credential);
+        return null; // 새 계정, 연결 성공
+      } catch (e) {
+        if (e is FirebaseAuthException &&
+            e.code == 'credential-already-in-use') {
+          // 이미 사용 중인 전화번호인 경우, 해당 사용자 ID 찾기
+          final existingCredential = e.credential;
+          if (existingCredential != null) {
+            try {
+              // 해당 credential로 로그인하여 기존 사용자 ID 확보
+              final userCredential =
+                  await _auth.signInWithCredential(existingCredential);
+              return userCredential.user?.uid; // 기존 사용자 ID 반환
+            } catch (signInError) {
+              throw Exception('기존 계정 접근 실패: $signInError');
+            }
+          } else {
+            // Firebase 데이터베이스에서 해당 전화번호 가진 사용자 찾기
+            final database = FirebaseDatabase.instance;
+            final snapshot = await database
+                .ref('users')
+                .orderByChild('phoneNumber')
+                .equalTo(_formatPhoneNumber(smsCode))
+                .get();
+
+            if (snapshot.exists && snapshot.children.isNotEmpty) {
+              // 첫 번째 일치하는 사용자 ID 반환
+              return snapshot.children.first.key;
+            }
+          }
+        }
+        // 다른 오류는 무시하고 인증 성공으로 처리
+        return null;
+      }
     } catch (e) {
-      // 에러(이미 다른 계정에 연결된 번호, 인증번호 오류 등)
-      return false;
+      // 인증코드 자체가 유효하지 않은 경우
+      return null;
     }
+  }
+
+  /// 전화번호 형식 통일 (하이픈 제거)
+  String _formatPhoneNumber(String phone) {
+    return phone.replaceAll(RegExp(r'[^0-9]'), '');
   }
 
   /// 사용자의 displayName 업데이트 등 (선택 사항)

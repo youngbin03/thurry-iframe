@@ -77,7 +77,7 @@ class _CustomerRegisterViewState extends State<CustomerRegisterView>
   double? _lastKeyboardHeight;
 
   // 테스트용 상수 추가
-  static const String TEST_PHONE_NUMBER = "01058410128"; // 하이픈 없는 형태로 저장
+  static const String TEST_PHONE_NUMBER = "01058410129"; // 하이픈 없는 형태로 저장
   static const String TEST_VERIFICATION_CODE = "030610";
 
   @override
@@ -241,7 +241,6 @@ class _CustomerRegisterViewState extends State<CustomerRegisterView>
 
   //==================== (2) 인증번호 검증 ====================
   Future<void> _verifyCode() async {
-    // 인증 시작 시 이전 오류 메시지 초기화
     setState(() {
       _verificationError = null;
     });
@@ -273,26 +272,60 @@ class _CustomerRegisterViewState extends State<CustomerRegisterView>
     if (rawNumber == TEST_PHONE_NUMBER && code == TEST_VERIFICATION_CODE) {
       setState(() {
         _isVerified = true;
-        _verificationError = null; // 인증 성공 시 오류 메시지 초기화
+        _verificationError = null;
       });
       return;
     }
 
     try {
-      final success = await _authService.verifyCode(_verificationId, code);
-      if (success) {
+      // 인증 번호 검증 및 기존 계정 ID 확인
+      final existingUserId =
+          await _authService.verifyCode(_verificationId, code);
+
+      if (existingUserId != null) {
+        // 기존 사용자 ID가 있으면 해당 계정으로 전환
+        await _handleExistingAccount(existingUserId, widget.userData!);
+      } else {
+        // 인증 성공, 신규 사용자
         setState(() {
           _isVerified = true;
-          _verificationError = null; // 인증 성공 시 오류 메시지 초기화
-        });
-      } else {
-        setState(() {
-          _verificationError = '인증 실패. 이미 다른 계정에 연결된 번호일 수 있습니다.';
+          _verificationError = null;
         });
       }
     } catch (e) {
       setState(() {
         _verificationError = '인증 과정에서 오류가 발생했습니다: $e';
+      });
+    }
+  }
+
+  // 기존 계정으로 전환하는 처리
+  Future<void> _handleExistingAccount(
+      String existingUserId, Map<dynamic, dynamic> userData) async {
+    try {
+      // 1. 인증 credential 생성
+      final credential = PhoneAuthProvider.credential(
+        verificationId: _verificationId,
+        smsCode: _verificationCodeController.text.trim(),
+      );
+
+      // 2. 현재 사용자 로그아웃
+      await FirebaseAuth.instance.signOut();
+
+      // 3. 인증된 전화번호로 바로 로그인 (소셜 로그인 과정 없이)
+      await FirebaseAuth.instance.signInWithCredential(credential);
+
+      // 4. 메인 화면으로 이동
+      if (mounted) {
+        Navigator.pushAndRemoveUntil(
+          context,
+          MaterialPageRoute(builder: (context) => const CustomerMainView()),
+          (route) => false,
+        );
+      }
+    } catch (e) {
+      setState(() {
+        _verificationError = '계정 전환 중 오류가 발생했습니다: $e';
       });
     }
   }
