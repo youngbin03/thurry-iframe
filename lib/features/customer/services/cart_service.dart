@@ -9,7 +9,7 @@ import 'reservation_service.dart';
 class CartService with ChangeNotifier {
   List<CartItem> cartItemList = const [];
   late StoreService _storeService;
-  Map<String, int> _stockMap = {};
+  final Map<String, int> _stockMap = {};
 
   CartService();
 
@@ -222,12 +222,16 @@ class CartService with ChangeNotifier {
     notifyListeners();
   }
 
-  Future<bool> processPayment(ReservationService reservationService) async {
+  Future<bool> processPayment(
+    ReservationService reservationService,
+    String paymentKey,
+  ) async {
     try {
       // 선택된 아이템으로 바로 예약 생성
       await reservationService.createReservations(
         items: selectedCartItemList,
-        paymentMethod: 'kakaopay',
+        paymentMethod: 'method',
+        paymentKey: paymentKey,
       );
 
       // 장바구니 비우기

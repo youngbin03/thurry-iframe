@@ -3,9 +3,11 @@ import 'dart:async';
 import 'package:Thurry/core/services/firebase_auth_service.dart';
 import 'package:Thurry/features/customer/models/cart_item.dart';
 import 'package:Thurry/features/customer/models/reservation.dart';
+import 'package:Thurry/features/customer/services/payment_service.dart';
 import 'package:Thurry/features/customer/services/reservation_service.dart';
 import 'package:Thurry/features/customer/services/store_service.dart';
 import 'package:Thurry/services/theme_service.dart';
+import 'package:Thurry/widgets/custom_toast.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:intl/intl.dart';
@@ -591,8 +593,46 @@ class _CustomerReciptViewState extends State<CustomerReciptView> {
                                   );
 
                                   if (confirmed == true) {
-                                    await reservationService
-                                        .cancelReservation(reservation.id);
+                                    try {
+                                      // 상태 확인
+                                      if (reservation.status != 'pending') {
+                                        showCustomToast(
+                                          context: context,
+                                          message:
+                                              '이미 픽업 대기 상태입니다. 취소할 수 없습니다.',
+                                          theme: theme,
+                                          isSuccess: false,
+                                        );
+                                        return;
+                                      }
+
+                                      // 결제 취소 (paymentKey 존재 시)
+                                      if (reservation.paymentKey != null &&
+                                          reservation.paymentKey!.isNotEmpty) {
+                                        await PaymentService.cancelPayment(
+                                          paymentKey: reservation.paymentKey!,
+                                          cancelReason: '고객이 예약을 취소함',
+                                        );
+                                      }
+                                      // 예약 상태 업데이트
+                                      await reservationService
+                                          .cancelReservation(reservation.id);
+
+                                      showCustomToast(
+                                        context: context,
+                                        message: '예약이 성공적으로 취소되었습니다.',
+                                        theme: theme,
+                                        isSuccess: true,
+                                      );
+                                    } catch (e) {
+                                      print('[예약 취소 오류] $e');
+                                      showCustomToast(
+                                        context: context,
+                                        message: '예약 취소 중 문제가 발생했습니다.',
+                                        theme: theme,
+                                        isSuccess: false,
+                                      );
+                                    }
                                   }
                                 },
                                 style: ElevatedButton.styleFrom(

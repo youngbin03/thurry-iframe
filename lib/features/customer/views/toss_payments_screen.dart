@@ -132,7 +132,20 @@ class _TossPaymentsScreenState extends State<TossPaymentsScreen> {
 
           if (url.contains('/success.html')) {
             print("✅ 결제 성공 감지됨!");
-            Navigator.pop(context, true); // 성공 처리
+            final uri = Uri.parse(url);
+            final paymentKey = uri.queryParameters['paymentKey'];
+            final orderId = uri.queryParameters['orderId'];
+            final amount = uri.queryParameters['amount'];
+
+            if (paymentKey != null && orderId != null && amount != null) {
+              Navigator.pop(context, {
+                'paymentKey': paymentKey,
+                'orderId': orderId,
+                'amount': amount,
+              }); // ✅ 성공 처리 - Map 형태로 리턴
+            } else {
+              Navigator.pop(context, false); // ✅ 쿼리 누락된 경우는 실패 처리
+            }
           } else if (url.startsWith(failUrl)) {
             print("❌ 결제 실패 감지됨!");
             Navigator.pop(context, false); // 실패 처리

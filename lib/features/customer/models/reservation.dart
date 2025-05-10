@@ -12,6 +12,7 @@ class Reservation {
   final DateTime createdAt;
   final DateTime pickupTime;
   final String reservationNum;
+  final String? paymentKey;
 
   const Reservation({
     this.id = '',
@@ -25,6 +26,7 @@ class Reservation {
     required this.createdAt,
     required this.pickupTime,
     required this.reservationNum,
+    this.paymentKey, // 추가
   });
 
   factory Reservation.fromJson(Map<String, dynamic> json) {

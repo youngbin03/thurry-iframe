@@ -431,11 +431,15 @@ class _CartViewState extends State<CartView> {
                                     ),
                                   );
 
-                                  if (paymentResult == true) {
+                                  if (paymentResult is Map<String, String> &&
+                                      paymentResult.containsKey('paymentKey') &&
+                                      paymentResult.containsKey('orderId') &&
+                                      paymentResult.containsKey('amount')) {
                                     // ✅ 결제 성공 -> 예약 생성
                                     final success =
                                         await cartService.processPayment(
                                       context.read<ReservationService>(),
+                                      paymentResult['paymentKey']!,
                                     );
 
                                     if (success) {
@@ -459,6 +463,7 @@ class _CartViewState extends State<CartView> {
                                     );
                                   }
                                 } catch (e) {
+                                  print(e);
                                   showCustomToast(
                                     context: context,
                                     message: "예약 생성에 실패했습니다. 다시 시도해주세요.",

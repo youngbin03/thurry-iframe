@@ -40,6 +40,7 @@ class ReservationService extends ChangeNotifier {
   Future<void> createReservations({
     required List<CartItem> items,
     required String paymentMethod,
+    required String paymentKey,
   }) async {
     final userId = _authService.getCurrentUserUid();
     if (userId == null) throw Exception('사용자가 로그인되어 있지 않습니다.');
@@ -87,6 +88,7 @@ class ReservationService extends ChangeNotifier {
           'createdAt': now.toIso8601String(),
           'pickupTime': pickupTime.toIso8601String(),
           'reservationNum': reservationNum,
+          'paymentKey': paymentKey,
         });
       } catch (e) {
         print('예약 생성 실패: $e');
@@ -159,6 +161,7 @@ class ReservationService extends ChangeNotifier {
           pickupTime: DateTime.tryParse(reservation['pickupTime'] ?? '') ??
               DateTime.now(),
           reservationNum: reservation['reservationNum']?.toString() ?? '',
+          paymentKey: reservation['paymentKey'], // null 허용
         );
       }).toList()
         ..sort((a, b) => b.createdAt.compareTo(a.createdAt));

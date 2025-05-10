@@ -2,16 +2,15 @@ import 'dart:convert';
 import 'package:http/http.dart' as http;
 
 Future<bool> requestCancelPayment(
-    String paymentKey, int cancelAmount, String cancelReason) async {
+    String paymentKey, String cancelReason) async {
   final url = Uri.parse(
-      "https://server-40it.onrender.com/api/payments/cancel"); // 예시 API 엔드포인트
+      "https://server-40it.onrender.com/api/payment/cancel"); // 예시 API 엔드포인트
 
   final response = await http.post(
     url,
     headers: {'Content-Type': 'application/json'},
     body: jsonEncode({
       'paymentKey': paymentKey,
-      'cancelAmount': cancelAmount,
       'cancelReason': cancelReason,
     }),
   );
