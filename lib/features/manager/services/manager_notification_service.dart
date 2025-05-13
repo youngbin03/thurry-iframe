@@ -69,7 +69,9 @@ class ManagerNotificationService {
         final data = Map<String, dynamic>.from(rawData);
 
         // createdAt 시간 확인
-        final createdAt = data['createdAt'] as int;
+        final createdAt = data['createdAt'] is String
+            ? int.parse(data['createdAt'])
+            : data['createdAt'] as int;
         if (createdAt < startTime) {
           //print('[로컬알림] 과거 예약 무시: ${DateTime.fromMillisecondsSinceEpoch(createdAt)}');
           return;

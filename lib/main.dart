@@ -83,7 +83,7 @@ void main() async {
     // 5. 알림 서비스 초기화
     await NotificationService.initialize();
     await ManagerNotificationService.initialize();
-    ManagerNotificationService.startListening();
+    //ManagerNotificationService.startListening();
 
     await FirebaseMessagingService.initialize();
 
@@ -93,10 +93,15 @@ void main() async {
       javaScriptAppKey: '3603235ce533a9b3b7a8192bf07c5908',
     );
 
-
     // 자동 로그인 처리 수정
     firebase_auth.User? user = firebase_auth.FirebaseAuth.instance.currentUser;
     if (user != null) {
+      print('=========================================================');
+      print('로그인 성공! 사용자 UID: ${user.uid}');
+      print('사용자 이메일: ${user.email}');
+      print('사용자 전화번호: ${user.phoneNumber}');
+      print('=========================================================');
+
       final database = FirebaseDatabase.instance;
       final userRef = database.ref("users/${user.uid}");
       final snapshot = await userRef.get();
