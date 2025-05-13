@@ -227,10 +227,21 @@ class CartService with ChangeNotifier {
     String paymentKey,
   ) async {
     try {
+      // 결제 방법 감지 - paymentKey의 접두사로 판단
+      String paymentMethod = "unknown";
+      if (paymentKey.startsWith("ap")) {
+        paymentMethod = "kakaopay";
+      } else if (paymentKey.startsWith("tosspay")) {
+        paymentMethod = "tosspay";
+      } else if (paymentKey.startsWith("visa") ||
+          paymentKey.startsWith("card")) {
+        paymentMethod = "card";
+      }
+
       // 선택된 아이템으로 바로 예약 생성
       await reservationService.createReservations(
         items: selectedCartItemList,
-        paymentMethod: 'method',
+        paymentMethod: paymentMethod, // 자동 감지한 결제 방법 사용
         paymentKey: paymentKey,
       );
 

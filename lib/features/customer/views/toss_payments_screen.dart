@@ -158,18 +158,69 @@ class _TossPaymentsScreenState extends State<TossPaymentsScreen> {
         },
         onNavigationRequest: (request) async {
           final url = request.url;
+          print("[URL 요청] $url");
 
-          if (url.startsWith("intent://") || url.startsWith("market://")) {
-            // ✅ 외부 앱 실행
+          // 카카오페이 웹 URL 허용
+          if (url.contains('online-payment.kakaopay.com')) {
+            print("✅ 카카오페이 웹 URL 감지: $url");
+            return NavigationDecision.navigate;
+          }
+
+          // 카카오톡 앱 스킴 처리 (카카오페이 포함)
+          if (url.startsWith("kakaotalk://")) {
+            print("✅ 카카오톡 앱 URL 감지: $url");
             try {
-              await launchUrl(Uri.parse(url));
+              final success = await launchUrl(Uri.parse(url),
+                  mode: LaunchMode.externalApplication);
+              if (!success) {
+                print("❌ 카카오톡 앱 실행 실패");
+              }
+              return NavigationDecision.prevent;
+            } catch (e) {
+              print("🚨 카카오톡 앱 실행 오류: $e");
+              return NavigationDecision.prevent;
+            }
+          }
+
+          // 카카오페이 직접 앱 스킴 처리 (백업)
+          if (url.startsWith("kakaopay://")) {
+            print("✅ 카카오페이 앱 URL 감지: $url");
+            try {
+              await launchUrl(Uri.parse(url),
+                  mode: LaunchMode.externalApplication);
+              return NavigationDecision.prevent;
+            } catch (e) {
+              print("🚨 카카오페이 앱 실행 오류: $e");
+              return NavigationDecision.prevent;
+            }
+          }
+
+          // 기존 앱 스킴 처리
+          if (url.startsWith("intent://") ||
+              url.startsWith("market://") ||
+              url.contains("kakaolink") ||
+              url.contains("kakaokompassauth")) {
+            try {
+              await launchUrl(Uri.parse(url),
+                  mode: LaunchMode.externalApplication);
             } catch (e) {
               print("🚨 외부 앱 실행 오류: $e");
             }
             return NavigationDecision.prevent;
           }
 
-          return NavigationDecision.navigate;
+          // 토스페이먼츠 도메인 허용
+          if (url.contains('tosspayments.com')) {
+            return NavigationDecision.navigate;
+          }
+
+          // 성공/실패 URL 허용
+          if (url.contains('/success.html') || url.contains('/fail.html')) {
+            return NavigationDecision.navigate;
+          }
+
+          print("⚠️ 기타 URL 감지됨: $url");
+          return NavigationDecision.navigate; // 기본적으로는 모든 URL 허용
         },
       ))
       ..loadHtmlString(htmlContent);
