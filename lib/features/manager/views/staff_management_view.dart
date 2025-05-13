@@ -136,7 +136,9 @@ class _ApprovedStaffTab extends StatelessWidget {
             CircleAvatar(
               backgroundColor: theme.color.primary.withOpacity(0.1),
               child: Text(
-                staff['name']?[0] ?? '?',
+                ((staff['name']?.toString() ?? '').isNotEmpty)
+                    ? staff['name']![0]
+                    : '?',
                 style: theme.typo.headline4.copyWith(
                   color: theme.color.primary,
                 ),
@@ -437,7 +439,9 @@ class _PendingStaffTab extends StatelessWidget {
                 CircleAvatar(
                   backgroundColor: theme.color.secondary.withOpacity(0.1),
                   child: Text(
-                    staff['name']?[0] ?? '?',
+                    ((staff['name']?.toString() ?? '').isNotEmpty)
+                        ? staff['name']![0]
+                        : '?',
                     style: theme.typo.headline4.copyWith(
                       color: theme.color.secondary,
                     ),
