@@ -1,7 +1,10 @@
 import 'package:Thurry/core/services/firebase_auth_service.dart';
+import 'package:Thurry/features/auth/views/check_role_view.dart';
+import 'package:Thurry/features/auth/views/login_view.dart';
 import 'package:Thurry/features/manager/views/discount_manager_view.dart';
 import 'package:Thurry/features/manager/views/manager_receipt_view.dart';
 import 'package:Thurry/features/manager/views/store_manager_view.dart';
+import 'package:Thurry/features/manager/views/store_register_view.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:provider/provider.dart';
@@ -36,22 +39,62 @@ class _ManagerMainViewState extends State<ManagerMainView> {
     final userId = authService.getCurrentUserUid();
 
     if (userId != null) {
-      final database = FirebaseDatabase.instance;
-      final userRef = database.ref("users/$userId");
-      final snapshot = await userRef.get();
+      try {
+        final database = FirebaseDatabase.instance;
+        final userRef = database.ref("users/$userId");
+        final snapshot = await userRef.get();
 
-      if (snapshot.exists) {
-        final userData = snapshot.value as Map<dynamic, dynamic>;
-        final String? id = userData['storeId'] as String?;
-        if (id != null) {
-          setState(() {
-            storeId = id;
-            _isLoading = false;
-          });
+        if (snapshot.exists) {
+          final userData = snapshot.value as Map<dynamic, dynamic>;
+
+          // 사용자 등록이 완료되지 않은 경우 처리
+          if (userData['isRegistrationComplete'] != true) {
+            if (mounted) {
+              Navigator.pushReplacement(
+                context,
+                MaterialPageRoute(
+                  builder: (context) => CheckRoleView(
+                    loginType: userData['loginType'] ?? 'kakao',
+                  ),
+                ),
+              );
+            }
+            return;
+          }
+
+          final String? id = userData['storeId'] as String?;
+          if (id != null) {
+            setState(() {
+              storeId = id;
+              storeName = userData['storeName'] ?? '';
+              _isLoading = false;
+            });
+          } else {
+            // 스토어 ID가 없는 경우 적절한 화면으로 리디렉션
+            if (mounted) {
+              Navigator.pushReplacement(
+                context,
+                MaterialPageRoute(
+                  builder: (context) => StoreRegisterView(
+                    user: FirebaseAuth.instance.currentUser!,
+                    storeName: userData['storeName'] ?? '',
+                    storeAddress: userData['storeAddress'] ?? '',
+                  ),
+                ),
+              );
+            }
+          }
         } else {
-          print(userId);
-          print('스토어 ID를 가져올 수 없습니다');
+          // 사용자 정보가 없는 경우
+          if (mounted) {
+            Navigator.pushReplacement(context,
+                MaterialPageRoute(builder: (context) => const LoginView()));
+          }
         }
+      } catch (e) {
+        // 오류 로그 한 번만 기록
+        print('스토어 정보 조회 중 오류 발생: $e');
+        setState(() => _isLoading = false);
       }
     }
   }

@@ -509,6 +509,51 @@ class _ManagerSettingViewState extends State<ManagerSettingView>
                                       trailing: Text(_accountNumber ?? '',
                                           style: theme.typo.body2),
                                     ),
+                                    Divider(
+                                        height: 1,
+                                        color: theme.color.background),
+                                    SettingsTile.navigation(
+                                      leading: Icon(Icons.people_outline,
+                                          color: theme.color.primary),
+                                      title: Text('직원 관리'),
+                                      trailing: FutureBuilder<int>(
+                                        future: _getStaffCount(),
+                                        builder: (context, snapshot) {
+                                          return Row(
+                                            mainAxisSize: MainAxisSize.min,
+                                            children: [
+                                              Text(
+                                                snapshot.connectionState ==
+                                                        ConnectionState.waiting
+                                                    ? '로딩 중...'
+                                                    : snapshot.hasError
+                                                        ? '오류'
+                                                        : '${snapshot.data ?? 0}명',
+                                                style: theme.typo.body2,
+                                              ),
+                                              const SizedBox(width: 4),
+                                              Icon(Icons.chevron_right,
+                                                  color: theme.color.subtext,
+                                                  size: 20),
+                                            ],
+                                          );
+                                        },
+                                      ),
+                                      onPressed: (_) {
+                                        Navigator.push(
+                                          context,
+                                          MaterialPageRoute(
+                                            builder: (context) =>
+                                                StaffManagementView(
+                                              storeId: widget.storeId,
+                                            ),
+                                          ),
+                                        ).then((_) {
+                                          // 직원 관리 페이지에서 돌아오면 직원 수 갱신
+                                          setState(() {});
+                                        });
+                                      },
+                                    ),
                                   ],
                                 ),
                               ),
@@ -1225,6 +1270,60 @@ class _ManagerSettingViewState extends State<ManagerSettingView>
           isSuccess: false,
         );
       }
+    }
+  }
+
+  Future<int> _getStaffCount() async {
+    try {
+      final database = FirebaseDatabase.instance;
+      int approvedCount = 0;
+      int pendingCount = 0;
+
+      // 승인된 직원 수 조회
+      final approvedStaffSnapshot =
+          await database.ref('stores/${widget.storeId}/staffs').get();
+
+      // 승인 대기 중인 직원 수 조회
+      final pendingStaffSnapshot =
+          await database.ref('stores/${widget.storeId}/pending_staffs').get();
+
+      // 승인된 직원 수 계산 - 배열과 맵 형태 모두 처리
+      if (approvedStaffSnapshot.exists) {
+        final dynamic staffsData = approvedStaffSnapshot.value;
+
+        // 배열 형태로 저장된 경우
+        if (staffsData is List) {
+          // null이 아닌 항목만 카운트
+          for (int i = 0; i < staffsData.length; i++) {
+            if (staffsData[i] != null) {
+              approvedCount++;
+            }
+          }
+          print('승인된 직원 수(배열): $approvedCount');
+        }
+        // 맵 형태로 저장된 경우
+        else if (staffsData is Map) {
+          approvedCount = staffsData.length;
+          print('승인된 직원 수(맵): $approvedCount');
+        }
+      }
+
+      // 승인 대기 중인 직원 수 계산
+      if (pendingStaffSnapshot.exists) {
+        final pendingStaffs = pendingStaffSnapshot.value;
+        if (pendingStaffs is Map) {
+          pendingCount = pendingStaffs.length;
+        }
+        print('대기 중인 직원 수: $pendingCount');
+      }
+
+      final totalCount = approvedCount;
+      print('총 직원 수: $totalCount');
+
+      return totalCount;
+    } catch (e) {
+      print('직원 수 조회 중 오류 발생: $e');
+      return 0;
     }
   }
 }
