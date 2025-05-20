@@ -56,12 +56,14 @@ void main() async {
     // 1. KakaoFirebaseAuth 초기화
     await KakaoFirebaseAuth.initialize();
 
+    print("KakaoFirebaseAuth 초기화 완료");
     // 2. Firebase 코어 초기화
     await Firebase.initializeApp(
       name: 'Thurry',
       options: DefaultFirebaseOptions.currentPlatform,
     );
 
+    print("Firebase 초기화 완료");
     // 3. FCM 초기화 및 권한 설정
     await FirebaseMessaging.instance.requestPermission(
       alert: true,

@@ -191,7 +191,12 @@ class FirebaseAuthService extends ChangeNotifier {
 
   // 현재 로그인된 사용자의 UID 가져오기
   String? getCurrentUserUid() {
-    return _firebaseAuth.currentUser?.uid;
+    final user = _firebaseAuth.currentUser;
+    if (user != null) {
+      return user.uid;
+    }
+    // 게스트 모드로 'guest' ID 반환
+    return 'guest';
   }
 
   // 현재 로그인된 사용자 객체 가져오기

@@ -1,4 +1,4 @@
-package com.example.rethurry
+package com.thurry.app
 
 import io.flutter.embedding.android.FlutterActivity
 

@@ -825,7 +825,7 @@ class _StoreHomeViewState extends State<StoreHomeView> {
           gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
             crossAxisCount: 2,
             childAspectRatio:
-                MediaQuery.of(context).size.width > 600 ? 0.9 : 0.8,
+                MediaQuery.of(context).size.width > 600 ? 0.8 : 0.7,
             crossAxisSpacing: 12,
             mainAxisSpacing: 12,
           ),
@@ -963,7 +963,7 @@ class _StoreHomeViewState extends State<StoreHomeView> {
                 ],
               ),
               Padding(
-                padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
+                padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -974,6 +974,7 @@ class _StoreHomeViewState extends State<StoreHomeView> {
                           child: Text(
                             product.name,
                             style: theme.typo.headline3,
+                            maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                           ),
                         ),

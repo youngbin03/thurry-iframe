@@ -545,7 +545,7 @@ class _CartItemTile extends StatelessWidget {
               ),
               child: Padding(
                 padding: const EdgeInsets.only(
-                    left: 4, right: 8, top: 12, bottom: 8),
+                    left: 4, right: 8, top: 12, bottom: 12),
                 child: Row(
                   children: [
                     Checkbox(
@@ -580,6 +580,7 @@ class _CartItemTile extends StatelessWidget {
                     const SizedBox(width: 12),
                     Expanded(
                       child: Column(
+                        mainAxisSize: MainAxisSize.min,
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           const SizedBox(height: 4),

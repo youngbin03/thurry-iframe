@@ -386,6 +386,7 @@ class _StoreCardState extends State<StoreCard> {
   Widget _buildEmptyProductsView() {
     return Container(
       width: double.infinity,
+      height: MediaQuery.of(context).size.height * 0.16,
       margin: const EdgeInsets.symmetric(horizontal: 20),
       decoration: BoxDecoration(
         color: widget.theme.color.background,
@@ -396,19 +397,22 @@ class _StoreCardState extends State<StoreCard> {
         ),
       ),
       child: Column(
+        mainAxisSize: MainAxisSize.min,
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
           Image.asset(
             'assets/images/ThurryLogo2.png',
-            height: 80,
+            height: 60,
             color: widget.theme.color.primary.withOpacity(0.5),
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 8),
           Text(
             '오늘의 할인 상품이 모두 소진되었어요 🥰',
             style: widget.theme.typo.subtitle2.copyWith(
               color: widget.theme.color.primary,
+              fontSize: 13,
             ),
+            textAlign: TextAlign.center,
           ),
         ],
       ),

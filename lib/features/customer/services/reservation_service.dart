@@ -43,6 +43,9 @@ class ReservationService extends ChangeNotifier {
     required String paymentKey,
   }) async {
     final userId = _authService.getCurrentUserUid();
+    if (userId == 'guest') {
+      throw Exception('예약하려면 로그인이 필요합니다. 먼저 로그인해주세요.');
+    }
     if (userId == null) throw Exception('사용자가 로그인되어 있지 않습니다.');
 
     final itemsByStore = _groupItemsByStore(items);
@@ -126,6 +129,10 @@ class ReservationService extends ChangeNotifier {
   //@TODO: 예약 내역 조회
   Stream<List<Reservation>> getReservations() {
     final userId = _authService.getCurrentUserUid();
+    if (userId == 'guest') {
+      // 게스트 사용자는 빈 목록 반환
+      return Stream.value([]);
+    }
     if (userId == null) throw Exception('사용자가 로그인되어 있지 않습니다.');
 
     return _database

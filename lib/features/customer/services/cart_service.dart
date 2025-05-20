@@ -251,7 +251,13 @@ class CartService with ChangeNotifier {
       // 무조건 true 반환하여 결제 성공 처리
       return true;
     } catch (e) {
-      // 에러가 발생해도 true 반환하여 결제 성공 처리
+      // 게스트 모드에서 로그인 필요 오류가 발생한 경우
+      if (e.toString().contains('로그인이 필요합니다')) {
+        // false를 반환하여 호출자에게 로그인 필요 상태임을 알림
+        rethrow; // 오류를 그대로 전파하여 메시지 유지
+      }
+
+      // 다른 오류의 경우 처리
       print('예약 처리 실패: $e');
       return true;
     }
