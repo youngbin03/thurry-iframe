@@ -1,0 +1,45 @@
+{
+  "" : {
+    "const-values" : "/Users/kse/Documents/thurryApp/thurry-client/ios/build/Pods.build/Release-iphoneos/KakaoSDKUser.build/Objects-normal/arm64/KakaoSDKUser-master.swiftconstvalues",
+    "dependencies" : "/Users/kse/Documents/thurryApp/thurry-client/ios/build/Pods.build/Release-iphoneos/KakaoSDKUser.build/Objects-normal/arm64/KakaoSDKUser-master.d",
+    "diagnostics" : "/Users/kse/Documents/thurryApp/thurry-client/ios/build/Pods.build/Release-iphoneos/KakaoSDKUser.build/Objects-normal/arm64/KakaoSDKUser-master.dia",
+    "emit-module-dependencies" : "/Users/kse/Documents/thurryApp/thurry-client/ios/build/Pods.build/Release-iphoneos/KakaoSDKUser.build/Objects-normal/arm64/KakaoSDKUser-master-emit-module.d",
+    "emit-module-diagnostics" : "/Users/kse/Documents/thurryApp/thurry-client/ios/build/Pods.build/Release-iphoneos/KakaoSDKUser.build/Objects-normal/arm64/KakaoSDKUser-master-emit-module.dia",
+    "swift-dependencies" : "/Users/kse/Documents/thurryApp/thurry-client/ios/build/Pods.build/Release-iphoneos/KakaoSDKUser.build/Objects-normal/arm64/KakaoSDKUser-master.swiftdeps"
+  },
+  "/Users/kse/Documents/thurryApp/thurry-client/ios/Pods/KakaoSDKUser/Sources/KakaoSDKUser/model/AccessTokenInfo.swift" : {
+    "index-unit-output-path" : "/Pods.build/Release-iphoneos/KakaoSDKUser.build/Objects-normal/arm64/AccessTokenInfo.o",
+    "llvm-bc" : "/Users/kse/Documents/thurryApp/thurry-client/ios/build/Pods.build/Release-iphoneos/KakaoSDKUser.build/Objects-normal/arm64/AccessTokenInfo.bc",
+    "object" : "/Users/kse/Documents/thurryApp/thurry-client/ios/build/Pods.build/Release-iphoneos/KakaoSDKUser.build/Objects-normal/arm64/AccessTokenInfo.o"
+  },
+  "/Users/kse/Documents/thurryApp/thurry-client/ios/Pods/KakaoSDKUser/Sources/KakaoSDKUser/model/Scope.swift" : {
+    "index-unit-output-path" : "/Pods.build/Release-iphoneos/KakaoSDKUser.build/Objects-normal/arm64/Scope.o",
+    "llvm-bc" : "/Users/kse/Documents/thurryApp/thurry-client/ios/build/Pods.build/Release-iphoneos/KakaoSDKUser.build/Objects-normal/arm64/Scope.bc",
+    "object" : "/Users/kse/Documents/thurryApp/thurry-client/ios/build/Pods.build/Release-iphoneos/KakaoSDKUser.build/Objects-normal/arm64/Scope.o"
+  },
+  "/Users/kse/Documents/thurryApp/thurry-client/ios/Pods/KakaoSDKUser/Sources/KakaoSDKUser/model/User.swift" : {
+    "index-unit-output-path" : "/Pods.build/Release-iphoneos/KakaoSDKUser.build/Objects-normal/arm64/User.o",
+    "llvm-bc" : "/Users/kse/Documents/thurryApp/thurry-client/ios/build/Pods.build/Release-iphoneos/KakaoSDKUser.build/Objects-normal/arm64/User.bc",
+    "object" : "/Users/kse/Documents/thurryApp/thurry-client/ios/build/Pods.build/Release-iphoneos/KakaoSDKUser.build/Objects-normal/arm64/User.o"
+  },
+  "/Users/kse/Documents/thurryApp/thurry-client/ios/Pods/KakaoSDKUser/Sources/KakaoSDKUser/model/UserServiceTerms.swift" : {
+    "index-unit-output-path" : "/Pods.build/Release-iphoneos/KakaoSDKUser.build/Objects-normal/arm64/UserServiceTerms.o",
+    "llvm-bc" : "/Users/kse/Documents/thurryApp/thurry-client/ios/build/Pods.build/Release-iphoneos/KakaoSDKUser.build/Objects-normal/arm64/UserServiceTerms.bc",
+    "object" : "/Users/kse/Documents/thurryApp/thurry-client/ios/build/Pods.build/Release-iphoneos/KakaoSDKUser.build/Objects-normal/arm64/UserServiceTerms.o"
+  },
+  "/Users/kse/Documents/thurryApp/thurry-client/ios/Pods/KakaoSDKUser/Sources/KakaoSDKUser/model/UserShippingAddresses.swift" : {
+    "index-unit-output-path" : "/Pods.build/Release-iphoneos/KakaoSDKUser.build/Objects-normal/arm64/UserShippingAddresses.o",
+    "llvm-bc" : "/Users/kse/Documents/thurryApp/thurry-client/ios/build/Pods.build/Release-iphoneos/KakaoSDKUser.build/Objects-normal/arm64/UserShippingAddresses.bc",
+    "object" : "/Users/kse/Documents/thurryApp/thurry-client/ios/build/Pods.build/Release-iphoneos/KakaoSDKUser.build/Objects-normal/arm64/UserShippingAddresses.o"
+  },
+  "/Users/kse/Documents/thurryApp/thurry-client/ios/Pods/KakaoSDKUser/Sources/KakaoSDKUser/UserApi.swift" : {
+    "index-unit-output-path" : "/Pods.build/Release-iphoneos/KakaoSDKUser.build/Objects-normal/arm64/UserApi.o",
+    "llvm-bc" : "/Users/kse/Documents/thurryApp/thurry-client/ios/build/Pods.build/Release-iphoneos/KakaoSDKUser.build/Objects-normal/arm64/UserApi.bc",
+    "object" : "/Users/kse/Documents/thurryApp/thurry-client/ios/build/Pods.build/Release-iphoneos/KakaoSDKUser.build/Objects-normal/arm64/UserApi.o"
+  },
+  "/Users/kse/Documents/thurryApp/thurry-client/ios/Pods/KakaoSDKUser/Sources/KakaoSDKUser/UserApi+Internal.swift" : {
+    "index-unit-output-path" : "/Pods.build/Release-iphoneos/KakaoSDKUser.build/Objects-normal/arm64/UserApi+Internal.o",
+    "llvm-bc" : "/Users/kse/Documents/thurryApp/thurry-client/ios/build/Pods.build/Release-iphoneos/KakaoSDKUser.build/Objects-normal/arm64/UserApi+Internal.bc",
+    "object" : "/Users/kse/Documents/thurryApp/thurry-client/ios/build/Pods.build/Release-iphoneos/KakaoSDKUser.build/Objects-normal/arm64/UserApi+Internal.o"
+  }
+}

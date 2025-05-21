@@ -5,7 +5,8 @@ import 'package:http/http.dart' as http;
 
 class PaymentResult {
   final bool isSuccess;
-  PaymentResult({required this.isSuccess});
+  final String? message;
+  PaymentResult({required this.isSuccess, this.message});
 }
 
 class PaymentService extends ChangeNotifier {
@@ -13,15 +14,41 @@ class PaymentService extends ChangeNotifier {
 
   Future<PaymentResult> verifyPayment({
     required String paymentKey,
-    required String orderId,
-    required int amount,
+    int retry = 5, // 최대 3회 재시도
+    Duration delay = const Duration(seconds: 1),
   }) async {
-    try {
-      // TODO: 서버 검증 API 호출
-      return PaymentResult(isSuccess: true);
-    } catch (e) {
-      return PaymentResult(isSuccess: false);
+    final url = Uri.parse('$_baseUrl/api/payment/verify');
+
+    for (int i = 0; i < retry; i++) {
+      try {
+        final response = await http.post(
+          url,
+          headers: {'Content-Type': 'application/json'},
+          body: jsonEncode({'paymentKey': paymentKey}),
+        );
+
+        final data = jsonDecode(response.body);
+
+        if (response.statusCode == 200 && data['isSuccess'] == true) {
+          return PaymentResult(isSuccess: true);
+        }
+
+        final currentStatus = data['data']?['status'] ?? '';
+        print('🔁 [재시도 $i] 결제 상태: $currentStatus');
+
+        if (currentStatus != 'IN_PROGRESS') {
+          return PaymentResult(isSuccess: false, message: data['message']);
+        }
+
+        // IN_PROGRESS이면 지연 후 재시도
+        await Future.delayed(delay);
+      } catch (e) {
+        print('🚨 결제 검증 중 예외 발생: $e');
+        return PaymentResult(isSuccess: false, message: '결제 검증 중 오류 발생');
+      }
     }
+
+    return PaymentResult(isSuccess: false, message: '결제 상태가 완료되지 않았습니다.');
   }
 
   static Future<void> cancelPayment({

@@ -1,0 +1,23 @@
+{
+  'version': 0,
+  'use-external-names': 'false',
+  'case-sensitive': 'false',
+  'roots': [{
+    'type': 'directory',
+    'name': "/Users/kse/Documents/thurryApp/thurry-client/ios/build/Release-iphoneos/os_info_plugin/os_info_plugin.framework/Modules"
+    'contents': [{
+      'type': 'file',
+      'name': "module.modulemap",
+      'external-contents': "/Users/kse/Documents/thurryApp/thurry-client/ios/build/Pods.build/Release-iphoneos/os_info_plugin.build/unextended-module.modulemap",
+    }]
+    },
+    {
+    'type': 'directory',
+    'name': "/Users/kse/Documents/thurryApp/thurry-client/ios/build/Release-iphoneos/os_info_plugin/os_info_plugin.framework/Headers"
+    'contents': [{
+      'type': 'file',
+      'name': "os_info_plugin-Swift.h",
+      'external-contents': "/Users/kse/Documents/thurryApp/thurry-client/ios/build/Pods.build/Release-iphoneos/os_info_plugin.build/unextended-interface-header.h",
+    }]
+    }]
+}

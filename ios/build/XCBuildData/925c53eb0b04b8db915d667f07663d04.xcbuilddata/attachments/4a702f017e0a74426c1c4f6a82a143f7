@@ -1,0 +1,5 @@
+ extern const unsigned char os_info_pluginVersionString[];
+ extern const double os_info_pluginVersionNumber;
+
+ const unsigned char os_info_pluginVersionString[] __attribute__ ((used)) = "@(#)PROGRAM:os_info_plugin  PROJECT:Pods-1" "\n";
+ const double os_info_pluginVersionNumber __attribute__ ((used)) = (double)1.;

@@ -182,19 +182,20 @@ class _TossPaymentsScreenState extends State<TossPaymentsScreen> {
             }
           }
 
-          // 카카오페이 직접 앱 스킴 처리 (백업)
-          if (url.startsWith("kakaopay://")) {
-            print("✅ 카카오페이 앱 URL 감지: $url");
+          // ✅ 카카오톡 or 카카오페이 앱 스킴은 외부로 launch
+          if (url.startsWith("kakaotalk://") || url.startsWith("kakaopay://")) {
+            print("✅ 외부 앱 실행 URL 감지: $url");
             try {
-              await launchUrl(Uri.parse(url),
-                  mode: LaunchMode.externalApplication);
-              return NavigationDecision.prevent;
+              final success = await launchUrl(
+                Uri.parse(url),
+                mode: LaunchMode.externalApplication,
+              );
+              if (!success) print("❌ 외부 앱 실행 실패");
             } catch (e) {
-              print("🚨 카카오페이 앱 실행 오류: $e");
-              return NavigationDecision.prevent;
+              print("🚨 외부 앱 실행 오류: $e");
             }
+            return NavigationDecision.prevent; // WebView에서는 로드하지 않음
           }
-
           // 기존 앱 스킴 처리
           if (url.startsWith("intent://") ||
               url.startsWith("market://") ||

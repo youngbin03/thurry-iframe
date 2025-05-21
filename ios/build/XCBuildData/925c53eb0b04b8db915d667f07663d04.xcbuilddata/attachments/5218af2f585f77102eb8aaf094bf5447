@@ -1,0 +1,5 @@
+ extern const unsigned char tosspayments_webview_flutterVersionString[];
+ extern const double tosspayments_webview_flutterVersionNumber;
+
+ const unsigned char tosspayments_webview_flutterVersionString[] __attribute__ ((used)) = "@(#)PROGRAM:tosspayments_webview_flutter  PROJECT:Pods-1" "\n";
+ const double tosspayments_webview_flutterVersionNumber __attribute__ ((used)) = (double)1.;

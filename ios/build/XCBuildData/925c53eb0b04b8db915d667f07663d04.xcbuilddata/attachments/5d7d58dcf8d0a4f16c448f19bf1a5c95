@@ -1,0 +1,65 @@
+{
+  "" : {
+    "const-values" : "/Users/kse/Documents/thurryApp/thurry-client/ios/build/Pods.build/Release-iphoneos/KakaoSDKAuth.build/Objects-normal/arm64/KakaoSDKAuth-master.swiftconstvalues",
+    "dependencies" : "/Users/kse/Documents/thurryApp/thurry-client/ios/build/Pods.build/Release-iphoneos/KakaoSDKAuth.build/Objects-normal/arm64/KakaoSDKAuth-master.d",
+    "diagnostics" : "/Users/kse/Documents/thurryApp/thurry-client/ios/build/Pods.build/Release-iphoneos/KakaoSDKAuth.build/Objects-normal/arm64/KakaoSDKAuth-master.dia",
+    "emit-module-dependencies" : "/Users/kse/Documents/thurryApp/thurry-client/ios/build/Pods.build/Release-iphoneos/KakaoSDKAuth.build/Objects-normal/arm64/KakaoSDKAuth-master-emit-module.d",
+    "emit-module-diagnostics" : "/Users/kse/Documents/thurryApp/thurry-client/ios/build/Pods.build/Release-iphoneos/KakaoSDKAuth.build/Objects-normal/arm64/KakaoSDKAuth-master-emit-module.dia",
+    "swift-dependencies" : "/Users/kse/Documents/thurryApp/thurry-client/ios/build/Pods.build/Release-iphoneos/KakaoSDKAuth.build/Objects-normal/arm64/KakaoSDKAuth-master.swiftdeps"
+  },
+  "/Users/kse/Documents/thurryApp/thurry-client/ios/Pods/KakaoSDKAuth/Sources/KakaoSDKAuth/auth/Auth.swift" : {
+    "index-unit-output-path" : "/Pods.build/Release-iphoneos/KakaoSDKAuth.build/Objects-normal/arm64/Auth.o",
+    "llvm-bc" : "/Users/kse/Documents/thurryApp/thurry-client/ios/build/Pods.build/Release-iphoneos/KakaoSDKAuth.build/Objects-normal/arm64/Auth.bc",
+    "object" : "/Users/kse/Documents/thurryApp/thurry-client/ios/build/Pods.build/Release-iphoneos/KakaoSDKAuth.build/Objects-normal/arm64/Auth.o"
+  },
+  "/Users/kse/Documents/thurryApp/thurry-client/ios/Pods/KakaoSDKAuth/Sources/KakaoSDKAuth/auth/AuthApi.swift" : {
+    "index-unit-output-path" : "/Pods.build/Release-iphoneos/KakaoSDKAuth.build/Objects-normal/arm64/AuthApi.o",
+    "llvm-bc" : "/Users/kse/Documents/thurryApp/thurry-client/ios/build/Pods.build/Release-iphoneos/KakaoSDKAuth.build/Objects-normal/arm64/AuthApi.bc",
+    "object" : "/Users/kse/Documents/thurryApp/thurry-client/ios/build/Pods.build/Release-iphoneos/KakaoSDKAuth.build/Objects-normal/arm64/AuthApi.o"
+  },
+  "/Users/kse/Documents/thurryApp/thurry-client/ios/Pods/KakaoSDKAuth/Sources/KakaoSDKAuth/auth/AuthApiCommon.swift" : {
+    "index-unit-output-path" : "/Pods.build/Release-iphoneos/KakaoSDKAuth.build/Objects-normal/arm64/AuthApiCommon.o",
+    "llvm-bc" : "/Users/kse/Documents/thurryApp/thurry-client/ios/build/Pods.build/Release-iphoneos/KakaoSDKAuth.build/Objects-normal/arm64/AuthApiCommon.bc",
+    "object" : "/Users/kse/Documents/thurryApp/thurry-client/ios/build/Pods.build/Release-iphoneos/KakaoSDKAuth.build/Objects-normal/arm64/AuthApiCommon.o"
+  },
+  "/Users/kse/Documents/thurryApp/thurry-client/ios/Pods/KakaoSDKAuth/Sources/KakaoSDKAuth/auth/AuthController.swift" : {
+    "index-unit-output-path" : "/Pods.build/Release-iphoneos/KakaoSDKAuth.build/Objects-normal/arm64/AuthController.o",
+    "llvm-bc" : "/Users/kse/Documents/thurryApp/thurry-client/ios/build/Pods.build/Release-iphoneos/KakaoSDKAuth.build/Objects-normal/arm64/AuthController.bc",
+    "object" : "/Users/kse/Documents/thurryApp/thurry-client/ios/build/Pods.build/Release-iphoneos/KakaoSDKAuth.build/Objects-normal/arm64/AuthController.o"
+  },
+  "/Users/kse/Documents/thurryApp/thurry-client/ios/Pods/KakaoSDKAuth/Sources/KakaoSDKAuth/auth/AuthRequestAdapter.swift" : {
+    "index-unit-output-path" : "/Pods.build/Release-iphoneos/KakaoSDKAuth.build/Objects-normal/arm64/AuthRequestAdapter.o",
+    "llvm-bc" : "/Users/kse/Documents/thurryApp/thurry-client/ios/build/Pods.build/Release-iphoneos/KakaoSDKAuth.build/Objects-normal/arm64/AuthRequestAdapter.bc",
+    "object" : "/Users/kse/Documents/thurryApp/thurry-client/ios/build/Pods.build/Release-iphoneos/KakaoSDKAuth.build/Objects-normal/arm64/AuthRequestAdapter.o"
+  },
+  "/Users/kse/Documents/thurryApp/thurry-client/ios/Pods/KakaoSDKAuth/Sources/KakaoSDKAuth/auth/AuthRequestRetrier.swift" : {
+    "index-unit-output-path" : "/Pods.build/Release-iphoneos/KakaoSDKAuth.build/Objects-normal/arm64/AuthRequestRetrier.o",
+    "llvm-bc" : "/Users/kse/Documents/thurryApp/thurry-client/ios/build/Pods.build/Release-iphoneos/KakaoSDKAuth.build/Objects-normal/arm64/AuthRequestRetrier.bc",
+    "object" : "/Users/kse/Documents/thurryApp/thurry-client/ios/build/Pods.build/Release-iphoneos/KakaoSDKAuth.build/Objects-normal/arm64/AuthRequestRetrier.o"
+  },
+  "/Users/kse/Documents/thurryApp/thurry-client/ios/Pods/KakaoSDKAuth/Sources/KakaoSDKAuth/auth/MigrateManager.swift" : {
+    "index-unit-output-path" : "/Pods.build/Release-iphoneos/KakaoSDKAuth.build/Objects-normal/arm64/MigrateManager.o",
+    "llvm-bc" : "/Users/kse/Documents/thurryApp/thurry-client/ios/build/Pods.build/Release-iphoneos/KakaoSDKAuth.build/Objects-normal/arm64/MigrateManager.bc",
+    "object" : "/Users/kse/Documents/thurryApp/thurry-client/ios/build/Pods.build/Release-iphoneos/KakaoSDKAuth.build/Objects-normal/arm64/MigrateManager.o"
+  },
+  "/Users/kse/Documents/thurryApp/thurry-client/ios/Pods/KakaoSDKAuth/Sources/KakaoSDKAuth/auth/TokenManagable.swift" : {
+    "index-unit-output-path" : "/Pods.build/Release-iphoneos/KakaoSDKAuth.build/Objects-normal/arm64/TokenManagable.o",
+    "llvm-bc" : "/Users/kse/Documents/thurryApp/thurry-client/ios/build/Pods.build/Release-iphoneos/KakaoSDKAuth.build/Objects-normal/arm64/TokenManagable.bc",
+    "object" : "/Users/kse/Documents/thurryApp/thurry-client/ios/build/Pods.build/Release-iphoneos/KakaoSDKAuth.build/Objects-normal/arm64/TokenManagable.o"
+  },
+  "/Users/kse/Documents/thurryApp/thurry-client/ios/Pods/KakaoSDKAuth/Sources/KakaoSDKAuth/auth/TokenManager.swift" : {
+    "index-unit-output-path" : "/Pods.build/Release-iphoneos/KakaoSDKAuth.build/Objects-normal/arm64/TokenManager.o",
+    "llvm-bc" : "/Users/kse/Documents/thurryApp/thurry-client/ios/build/Pods.build/Release-iphoneos/KakaoSDKAuth.build/Objects-normal/arm64/TokenManager.bc",
+    "object" : "/Users/kse/Documents/thurryApp/thurry-client/ios/build/Pods.build/Release-iphoneos/KakaoSDKAuth.build/Objects-normal/arm64/TokenManager.o"
+  },
+  "/Users/kse/Documents/thurryApp/thurry-client/ios/Pods/KakaoSDKAuth/Sources/KakaoSDKAuth/auth/TokenRefresher.swift" : {
+    "index-unit-output-path" : "/Pods.build/Release-iphoneos/KakaoSDKAuth.build/Objects-normal/arm64/TokenRefresher.o",
+    "llvm-bc" : "/Users/kse/Documents/thurryApp/thurry-client/ios/build/Pods.build/Release-iphoneos/KakaoSDKAuth.build/Objects-normal/arm64/TokenRefresher.bc",
+    "object" : "/Users/kse/Documents/thurryApp/thurry-client/ios/build/Pods.build/Release-iphoneos/KakaoSDKAuth.build/Objects-normal/arm64/TokenRefresher.o"
+  },
+  "/Users/kse/Documents/thurryApp/thurry-client/ios/Pods/KakaoSDKAuth/Sources/KakaoSDKAuth/model/OAuthToken.swift" : {
+    "index-unit-output-path" : "/Pods.build/Release-iphoneos/KakaoSDKAuth.build/Objects-normal/arm64/OAuthToken.o",
+    "llvm-bc" : "/Users/kse/Documents/thurryApp/thurry-client/ios/build/Pods.build/Release-iphoneos/KakaoSDKAuth.build/Objects-normal/arm64/OAuthToken.bc",
+    "object" : "/Users/kse/Documents/thurryApp/thurry-client/ios/build/Pods.build/Release-iphoneos/KakaoSDKAuth.build/Objects-normal/arm64/OAuthToken.o"
+  }
+}
