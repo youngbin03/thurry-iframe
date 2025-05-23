@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
+import 'package:tosspayments_widget_sdk_flutter/model/tosspayments_url.dart';
 
 class TossPaymentsScreen extends StatefulWidget {
   final int amount;
@@ -158,69 +159,15 @@ class _TossPaymentsScreenState extends State<TossPaymentsScreen> {
         },
         onNavigationRequest: (request) async {
           final url = request.url;
-          print("[URL 요청] $url");
+          final appScheme = ConvertUrl(url);
+          print("[URL 요청] $appScheme");
 
-          // 카카오페이 웹 URL 허용
-          if (url.contains('online-payment.kakaopay.com')) {
-            print("✅ 카카오페이 웹 URL 감지: $url");
-            return NavigationDecision.navigate;
-          }
-
-          // 카카오톡 앱 스킴 처리 (카카오페이 포함)
-          if (url.startsWith("kakaotalk://")) {
-            print("✅ 카카오톡 앱 URL 감지: $url");
-            try {
-              final success = await launchUrl(Uri.parse(url),
-                  mode: LaunchMode.externalApplication);
-              if (!success) {
-                print("❌ 카카오톡 앱 실행 실패");
-              }
-              return NavigationDecision.prevent;
-            } catch (e) {
-              print("🚨 카카오톡 앱 실행 오류: $e");
-              return NavigationDecision.prevent;
-            }
-          }
-
-          // ✅ 카카오톡 or 카카오페이 앱 스킴은 외부로 launch
-          if (url.startsWith("kakaotalk://") || url.startsWith("kakaopay://")) {
-            print("✅ 외부 앱 실행 URL 감지: $url");
-            try {
-              final success = await launchUrl(
-                Uri.parse(url),
-                mode: LaunchMode.externalApplication,
-              );
-              if (!success) print("❌ 외부 앱 실행 실패");
-            } catch (e) {
-              print("🚨 외부 앱 실행 오류: $e");
-            }
-            return NavigationDecision.prevent; // WebView에서는 로드하지 않음
-          }
-          // 기존 앱 스킴 처리
-          if (url.startsWith("intent://") ||
-              url.startsWith("market://") ||
-              url.contains("kakaolink") ||
-              url.contains("kakaokompassauth")) {
-            try {
-              await launchUrl(Uri.parse(url),
-                  mode: LaunchMode.externalApplication);
-            } catch (e) {
-              print("🚨 외부 앱 실행 오류: $e");
-            }
+          if (appScheme.isAppLink()) {
+            await appScheme.launchApp(
+                mode: LaunchMode.externalApplication); // 외부 앱 실행
             return NavigationDecision.prevent;
           }
 
-          // 토스페이먼츠 도메인 허용
-          if (url.contains('tosspayments.com')) {
-            return NavigationDecision.navigate;
-          }
-
-          // 성공/실패 URL 허용
-          if (url.contains('/success.html') || url.contains('/fail.html')) {
-            return NavigationDecision.navigate;
-          }
-
-          print("⚠️ 기타 URL 감지됨: $url");
           return NavigationDecision.navigate; // 기본적으로는 모든 URL 허용
         },
       ))

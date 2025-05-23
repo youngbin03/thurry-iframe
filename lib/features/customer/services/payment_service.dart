@@ -14,41 +14,30 @@ class PaymentService extends ChangeNotifier {
 
   Future<PaymentResult> verifyPayment({
     required String paymentKey,
-    int retry = 5, // 최대 3회 재시도
-    Duration delay = const Duration(seconds: 1),
   }) async {
     final url = Uri.parse('$_baseUrl/api/payment/verify');
 
-    for (int i = 0; i < retry; i++) {
-      try {
-        final response = await http.post(
-          url,
-          headers: {'Content-Type': 'application/json'},
-          body: jsonEncode({'paymentKey': paymentKey}),
-        );
+    try {
+      final response = await http.post(
+        url,
+        headers: {'Content-Type': 'application/json'},
+        body: jsonEncode({'paymentKey': paymentKey}),
+      );
 
+      if (response.statusCode == 200) {
         final data = jsonDecode(response.body);
-
-        if (response.statusCode == 200 && data['isSuccess'] == true) {
-          return PaymentResult(isSuccess: true);
-        }
-
-        final currentStatus = data['data']?['status'] ?? '';
-        print('🔁 [재시도 $i] 결제 상태: $currentStatus');
-
-        if (currentStatus != 'IN_PROGRESS') {
-          return PaymentResult(isSuccess: false, message: data['message']);
-        }
-
-        // IN_PROGRESS이면 지연 후 재시도
-        await Future.delayed(delay);
-      } catch (e) {
-        print('🚨 결제 검증 중 예외 발생: $e');
-        return PaymentResult(isSuccess: false, message: '결제 검증 중 오류 발생');
+        return PaymentResult(
+          isSuccess: data['isSuccess'] == true,
+          message: data['message'],
+        );
+      } else {
+        print('❌ 결제 검증 실패: ${response.body}');
+        return PaymentResult(isSuccess: false, message: "결제 상태가 유효하지 않습니다.");
       }
+    } catch (e) {
+      print('🚨 결제 검증 중 오류 발생: $e');
+      return PaymentResult(isSuccess: false, message: "결제 검증 중 오류 발생");
     }
-
-    return PaymentResult(isSuccess: false, message: '결제 상태가 완료되지 않았습니다.');
   }
 
   static Future<void> cancelPayment({
