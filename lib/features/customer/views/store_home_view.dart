@@ -857,149 +857,185 @@ class _StoreHomeViewState extends State<StoreHomeView> {
             : product.getDiscountedPrice(
                 storeService.getDiscountRate(store!.id, product));
 
-        return Container(
-          decoration: BoxDecoration(
-            color: theme.color.surface,
-            borderRadius: BorderRadius.circular(12),
-            boxShadow: [
-              BoxShadow(
-                color: theme.color.text.withOpacity(0.05),
-                blurRadius: 10,
-                offset: const Offset(0, 4),
-              ),
-            ],
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Stack(
-                children: [
-                  ClipRRect(
-                    borderRadius:
-                        const BorderRadius.vertical(top: Radius.circular(12)),
-                    child: AspectRatio(
-                      aspectRatio: 4 / 3,
-                      child: Image.network(
-                        product.imageUrl,
-                        width: double.infinity,
-                        fit: BoxFit.cover,
-                        loadingBuilder: (context, child, loadingProgress) {
-                          if (loadingProgress == null) return child;
-                          return Container(
-                            height: 120,
-                            color: theme.color.hintContainer,
-                            child: Center(
-                              child: CircularProgressIndicator(
-                                value: loadingProgress.expectedTotalBytes !=
-                                        null
-                                    ? loadingProgress.cumulativeBytesLoaded /
-                                        loadingProgress.expectedTotalBytes!
-                                    : null,
-                              ),
-                            ),
-                          );
-                        },
-                        errorBuilder: (context, error, stackTrace) {
-                          print('메뉴 이미지 로딩 에러: $error');
-                          return Container(
-                            height: 120,
-                            color: theme.color.hintContainer,
-                            child: Center(
-                              child: Icon(
-                                Icons.image_not_supported,
-                                color: theme.color.subtext,
-                              ),
-                            ),
-                          );
-                        },
-                      ),
+        return StatefulBuilder(
+          builder: (context, setState) {
+            bool isPressed = false;
+
+            return GestureDetector(
+              onTapDown: (_) => setState(() => isPressed = true),
+              onTapUp: (_) {
+                setState(() => isPressed = false);
+                // 재고가 있고 수량이 0개인 경우 장바구니에 추가
+                if (currentStock > 0 && existingItem.count == 0) {
+                  cartService.addOrUpdateProduct(product.name, 1, store);
+                } else if (currentStock <= 0) {
+                  _shakeKeys[menuId]?.currentState?.shake();
+                }
+              },
+              onTapCancel: () => setState(() => isPressed = false),
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 100),
+                transform: Matrix4.identity()..scale(isPressed ? 0.98 : 1.0),
+                decoration: BoxDecoration(
+                  color: theme.color.surface,
+                  borderRadius: BorderRadius.circular(12),
+                  boxShadow: [
+                    BoxShadow(
+                      color:
+                          theme.color.text.withOpacity(isPressed ? 0.03 : 0.05),
+                      blurRadius: isPressed ? 5 : 10,
+                      offset: Offset(0, isPressed ? 2 : 4),
                     ),
-                  ),
-                  Positioned(
-                    top: 8,
-                    left: 8,
-                    child: ShakeText(
-                      key: _shakeKeys[menuId],
-                      text: '남은수량: $currentStock개',
-                      style: theme.typo.body2.copyWith(
-                        color: theme.color.primary,
-                        fontWeight: FontWeight.bold,
-                      ),
-                      backgroundColor: theme.color.surface.withOpacity(0.9),
-                    ),
-                  ),
-                  Positioned(
-                    bottom: 8,
-                    right: 8,
-                    child: existingItem.count == 0
-                        ? _buildAddButton(
-                            theme,
-                            () {
-                              if (currentStock <= 0) {
-                                _shakeKeys[menuId]?.currentState?.shake();
-                                return;
-                              }
-                              cartService.addOrUpdateProduct(
-                                  product.name, 1, store);
-                            },
-                          )
-                        : CounterButton(
-                            count: existingItem.count,
-                            onCountChange: (newCount) {
-                              if (newCount == null) {
-                                cartService.delete([existingItem]);
-                              } else {
-                                cartService.addOrUpdateProduct(
-                                    product.name, newCount, store);
-                              }
-                            },
-                            color: theme.color.primary,
-                            isAddButtonDisabled: currentStock <= 0,
-                            onAddDisabled: () {
-                              _shakeKeys[menuId]?.currentState?.shake();
-                            },
-                          ),
-                  ),
-                ],
-              ),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
+                  ],
+                ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    Stack(
                       children: [
-                        Expanded(
-                          child: Text(
-                            product.name,
-                            style: theme.typo.headline3,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
+                        ClipRRect(
+                          borderRadius: const BorderRadius.vertical(
+                              top: Radius.circular(12)),
+                          child: AspectRatio(
+                            aspectRatio: 4 / 3,
+                            child: Image.network(
+                              product.imageUrl,
+                              width: double.infinity,
+                              fit: BoxFit.cover,
+                              loadingBuilder:
+                                  (context, child, loadingProgress) {
+                                if (loadingProgress == null) return child;
+                                return Container(
+                                  height: 120,
+                                  color: theme.color.hintContainer,
+                                  child: Center(
+                                    child: CircularProgressIndicator(
+                                      value:
+                                          loadingProgress.expectedTotalBytes !=
+                                                  null
+                                              ? loadingProgress
+                                                      .cumulativeBytesLoaded /
+                                                  loadingProgress
+                                                      .expectedTotalBytes!
+                                              : null,
+                                    ),
+                                  ),
+                                );
+                              },
+                              errorBuilder: (context, error, stackTrace) {
+                                print('메뉴 이미지 로딩 에러: $error');
+                                return Container(
+                                  height: 120,
+                                  color: theme.color.hintContainer,
+                                  child: Center(
+                                    child: Icon(
+                                      Icons.image_not_supported,
+                                      color: theme.color.subtext,
+                                    ),
+                                  ),
+                                );
+                              },
+                            ),
                           ),
+                        ),
+                        Positioned(
+                          top: 8,
+                          left: 8,
+                          child: ShakeText(
+                            key: _shakeKeys[menuId],
+                            text: '남은수량: $currentStock개',
+                            style: theme.typo.body2.copyWith(
+                              color: theme.color.primary,
+                              fontWeight: FontWeight.bold,
+                            ),
+                            backgroundColor:
+                                theme.color.surface.withOpacity(0.9),
+                          ),
+                        ),
+                        Positioned(
+                          bottom: 8,
+                          right: 8,
+                          child: existingItem.count == 0
+                              ? _buildAddButton(
+                                  theme,
+                                  () {
+                                    if (currentStock <= 0) {
+                                      _shakeKeys[menuId]?.currentState?.shake();
+                                      return;
+                                    }
+                                    cartService.addOrUpdateProduct(
+                                        product.name, 1, store);
+                                  },
+                                )
+                              : CounterButton(
+                                  count: existingItem.count,
+                                  onCountChange: (newCount) {
+                                    if (newCount == null) {
+                                      cartService.delete([existingItem]);
+                                    } else {
+                                      cartService.addOrUpdateProduct(
+                                          product.name, newCount, store);
+                                    }
+                                  },
+                                  color: theme.color.primary,
+                                  isAddButtonDisabled: currentStock <= 0,
+                                  onAddDisabled: () {
+                                    _shakeKeys[menuId]?.currentState?.shake();
+                                  },
+                                ),
                         ),
                       ],
                     ),
-                    const SizedBox(height: 2),
-                    Text(
-                      '₩${NumberFormat('#,###').format(product.price)}',
-                      style: theme.typo.body2.copyWith(
-                        decoration: TextDecoration.lineThrough,
-                        color: theme.color.subtext,
-                      ),
-                    ),
-                    Text(
-                      '₩${NumberFormat('#,###').format(discountedPrice)}',
-                      style: theme.typo.headline3.copyWith(
-                        color: theme.color.primary,
-                        fontWeight: FontWeight.bold,
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              Expanded(
+                                child: Text(
+                                  product.name,
+                                  style: theme.typo.headline3,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            product.description,
+                            style: theme.typo.body2.copyWith(
+                              color: theme.color.subtext,
+                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            '₩${NumberFormat('#,###').format(product.price)}',
+                            style: theme.typo.body2.copyWith(
+                              decoration: TextDecoration.lineThrough,
+                              color: theme.color.subtext,
+                            ),
+                          ),
+                          Text(
+                            '₩${NumberFormat('#,###').format(discountedPrice)}',
+                            style: theme.typo.headline3.copyWith(
+                              color: theme.color.primary,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                        ],
                       ),
                     ),
                   ],
                 ),
               ),
-            ],
-          ),
+            );
+          },
         );
       },
     );

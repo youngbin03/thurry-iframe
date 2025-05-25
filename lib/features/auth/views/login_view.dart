@@ -64,8 +64,8 @@ class _LoginViewState extends State<LoginView> {
           throw Exception("사용자 데이터를 찾을 수 없습니다.");
         }
 
-        final userData = snapshot.value as Map<dynamic, dynamic>? ?? {};
-        final role = userData['role'] as String?;
+        final userData = snapshot.value as Map<dynamic, dynamic>;
+        final role = userData['role'];
 
         final List<String> requiredFields = [
           'name',
@@ -151,26 +151,6 @@ class _LoginViewState extends State<LoginView> {
     }
   }
 
-  // 게스트 모드로 계속하기
-  void _handleGuestMode() {
-    try {
-      // 바로 고객 메인 화면으로 이동
-      Navigator.pushAndRemoveUntil(
-        context,
-        MaterialPageRoute(builder: (context) => const CustomerMainView()),
-        (route) => false,
-      );
-    } catch (e) {
-      print("게스트 모드 전환 중 오류 발생: $e");
-      showCustomToast(
-        context: context,
-        message: '오류가 발생했습니다. 다시 시도해주세요.',
-        theme: Theme.of(context).extension<AppTheme>()!,
-        isSuccess: false,
-      );
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     final screenWidth = MediaQuery.of(context).size.width;
@@ -241,37 +221,47 @@ class _LoginViewState extends State<LoginView> {
                       ),
                     ),
                   ),
+                  const SizedBox(height: 12),
 
-                  SizedBox(height: screenHeight * 0.03),
-
-                  // 로그인 없이 계속하기 버튼
+                  // 애플 로그인 버튼
                   Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 16),
                     child: SizedBox(
                       width: double.infinity,
-                      child: OutlinedButton(
-                        onPressed: () => _handleGuestMode(),
-                        style: OutlinedButton.styleFrom(
-                          padding: const EdgeInsets.symmetric(vertical: 14),
-                          side: const BorderSide(
-                              color: Color(0xFFDDDDDD), width: 1),
+                      height: 54,
+                      child: ElevatedButton(
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: Colors.black,
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(14),
                           ),
+                          elevation: 0,
                         ),
-                        child: const Text(
-                          '로그인 없이 계속하기',
-                          style: TextStyle(
-                            color: Color(0xFF666666),
-                            fontSize: 16,
-                            fontFamily: 'Pretendard',
-                            fontWeight: FontWeight.w600,
-                          ),
+                        onPressed: () => _handleLogin('apple'),
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            SvgPicture.asset(
+                              'assets/icons/apple_logo.svg',
+                              width: 24,
+                              height: 24,
+                              color: Colors.white,
+                            ),
+                            const SizedBox(width: 8),
+                            const Text(
+                              'Apple로 로그인',
+                              style: TextStyle(
+                                fontFamily: 'Pretendard',
+                                color: Colors.white,
+                                fontSize: 17,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ],
                         ),
                       ),
                     ),
                   ),
-
                   SizedBox(height: screenHeight * 0.05),
 
                   // 개인정보 처리방침 버튼
