@@ -1,3 +1,4 @@
+import 'package:Thurry/features/customer/services/payment_service.dart';
 import 'package:flutter/material.dart';
 import '../models/cart_item.dart';
 import '../models/product.dart';
@@ -225,7 +226,17 @@ class CartService with ChangeNotifier {
   Future<bool> processPayment(
     ReservationService reservationService,
     String paymentKey,
+    String orderId,
+    int amount,
   ) async {
+    final verifyResult =
+        await PaymentService().verifyPayment(paymentKey: paymentKey);
+
+    if (!verifyResult.isSuccess) {
+      print("❌ 결제 검증 실패: 예약 생성 중단");
+      return false;
+    }
+
     try {
       // 결제 방법 감지 - paymentKey의 접두사로 판단
       String paymentMethod = "unknown";
@@ -241,7 +252,6 @@ class CartService with ChangeNotifier {
       // 선택된 아이템으로 바로 예약 생성
       await reservationService.createReservations(
         items: selectedCartItemList,
-        paymentMethod: paymentMethod, // 자동 감지한 결제 방법 사용
         paymentKey: paymentKey,
       );
 

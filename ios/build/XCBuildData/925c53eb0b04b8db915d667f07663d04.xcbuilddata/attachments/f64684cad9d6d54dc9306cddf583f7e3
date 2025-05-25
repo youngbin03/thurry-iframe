@@ -1,0 +1,15 @@
+{
+  "" : {
+    "const-values" : "/Users/kse/Documents/thurryApp/thurry-client/ios/build/Pods.build/Release-iphoneos/app_settings.build/Objects-normal/arm64/app_settings-master.swiftconstvalues",
+    "dependencies" : "/Users/kse/Documents/thurryApp/thurry-client/ios/build/Pods.build/Release-iphoneos/app_settings.build/Objects-normal/arm64/app_settings-master.d",
+    "diagnostics" : "/Users/kse/Documents/thurryApp/thurry-client/ios/build/Pods.build/Release-iphoneos/app_settings.build/Objects-normal/arm64/app_settings-master.dia",
+    "emit-module-dependencies" : "/Users/kse/Documents/thurryApp/thurry-client/ios/build/Pods.build/Release-iphoneos/app_settings.build/Objects-normal/arm64/app_settings-master-emit-module.d",
+    "emit-module-diagnostics" : "/Users/kse/Documents/thurryApp/thurry-client/ios/build/Pods.build/Release-iphoneos/app_settings.build/Objects-normal/arm64/app_settings-master-emit-module.dia",
+    "swift-dependencies" : "/Users/kse/Documents/thurryApp/thurry-client/ios/build/Pods.build/Release-iphoneos/app_settings.build/Objects-normal/arm64/app_settings-master.swiftdeps"
+  },
+  "/Users/kse/.pub-cache/hosted/pub.dev/app_settings-5.2.0/ios/app_settings/sources/app_settings/AppSettingsPlugin.swift" : {
+    "index-unit-output-path" : "/Pods.build/Release-iphoneos/app_settings.build/Objects-normal/arm64/AppSettingsPlugin.o",
+    "llvm-bc" : "/Users/kse/Documents/thurryApp/thurry-client/ios/build/Pods.build/Release-iphoneos/app_settings.build/Objects-normal/arm64/AppSettingsPlugin.bc",
+    "object" : "/Users/kse/Documents/thurryApp/thurry-client/ios/build/Pods.build/Release-iphoneos/app_settings.build/Objects-normal/arm64/AppSettingsPlugin.o"
+  }
+}

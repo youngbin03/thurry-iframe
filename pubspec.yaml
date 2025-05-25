@@ -47,7 +47,7 @@ dependencies:
   url_launcher: ^6.2.5
   collection: ^1.18.0
   flutter_local_notifications: ^18.0.0
-  tosspayments_widget_sdk_flutter: ^2.0.8
+  tosspayments_widget_sdk_flutter: ^2.1.1
   toss_payment: ^0.2.6
   flutter_native_splash: ^2.0.5
   
@@ -66,7 +66,8 @@ dependencies:
   kakao_flutter_sdk: ^1.9.6
   provider: ^6.1.2
   cloud_functions: ^5.3.0
-  webview_flutter: ^4.0.0
+  webview_flutter: ^4.2.2
+  webview_flutter_wkwebview: ^3.18.5
   package_info_plus: ^4.2.0
   settings_ui: ^2.0.2
   flutter_bounceable: ^1.1.0
