@@ -5,7 +5,8 @@ class KakaoAddressSearchScreen extends StatefulWidget {
   const KakaoAddressSearchScreen({Key? key}) : super(key: key);
 
   @override
-  _KakaoAddressSearchScreenState createState() => _KakaoAddressSearchScreenState();
+  _KakaoAddressSearchScreenState createState() =>
+      _KakaoAddressSearchScreenState();
 }
 
 class _KakaoAddressSearchScreenState extends State<KakaoAddressSearchScreen> {
@@ -65,7 +66,7 @@ class _KakaoAddressSearchScreenState extends State<KakaoAddressSearchScreen> {
       data: fileText,
       mimeType: "text/html",
       encoding: "utf-8",
-      baseUrl: WebUri("about:blank"),
+      baseUrl: WebUri("https://thurry.local"),
     );
   }
 }
