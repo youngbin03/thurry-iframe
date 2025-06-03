@@ -53,10 +53,13 @@ void main() async {
   //FlutterNativeSplash.preserve(widgetsBinding: widgetsBinding);
 
   try {
-    // 1. KakaoFirebaseAuth 초기화
-    await KakaoFirebaseAuth.initialize();
+    // 1. 카카오 SDK 초기화 (먼저 실행)
+    KakaoSdk.init(
+      nativeAppKey: '55222ace9e1d39f1e42c974e33c9d7c3',
+      javaScriptAppKey: '3603235ce533a9b3b7a8192bf07c5908',
+    );
+    print("카카오 SDK 초기화 완료");
 
-    print("KakaoFirebaseAuth 초기화 완료");
     // 2. Firebase 코어 초기화
     await Firebase.initializeApp(
       name: 'Thurry',
@@ -92,13 +95,7 @@ void main() async {
 
     await FirebaseMessagingService.initialize();
 
-    // 6. 카카오 SDK 초기화
-    KakaoSdk.init(
-      nativeAppKey: '55222ace9e1d39f1e42c974e33c9d7c3',
-      javaScriptAppKey: '3603235ce533a9b3b7a8192bf07c5908',
-    );
-
-    // 사용자 인증 상태 확인하여 데이터 복구
+    // 6. 사용자 인증 상태 확인하여 데이터 복구
     FirebaseAuth.instance
         .authStateChanges()
         .listen((firebase_auth.User? user) async {

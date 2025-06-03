@@ -7,27 +7,10 @@ class KakaoFirebaseAuth {
   final firebase_auth.FirebaseAuth _firebaseAuth =
       firebase_auth.FirebaseAuth.instance;
 
-  static bool _initialized = false;
-
-  static Future<void> initialize() async {
-    if (!_initialized) {
-      kakao_sdk.KakaoSdk.init(
-        nativeAppKey: '55222ace9e1d39f1e42c974e33c9d7c3',
-        javaScriptAppKey: '3603235ce533a9b3b7a8192bf07c5908',
-      );
-      _initialized = true;
-    }
-  }
-
   /// 카카오 로그인 및 Firebase 익명 로그인
   Future<void> signInWithKakaoAndFirebase() async {
     try {
-      // 초기화 확인
-      if (!_initialized) {
-        await initialize();
-      }
-
-      // 카카오 로그인
+      // 카카오 로그인 (SDK는 이미 main.dart에서 초기화됨)
       kakao_sdk.User? kakaoUser = await _signInWithKakao();
       if (kakaoUser != null) {
         print('카카오 로그인 성공: ${kakaoUser.id}');
