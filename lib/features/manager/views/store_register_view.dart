@@ -498,9 +498,12 @@ class _StoreRegisterViewState extends State<StoreRegisterView> {
       }
 
       // 7. 사용자의 매장 정보 업데이트
-      await FirebaseDatabase.instance
-          .ref('users/${widget.user.uid}')
-          .update({'storeId': storeId, 'role': 'manager'});
+      await FirebaseDatabase.instance.ref('users/${widget.user.uid}').update({
+        'storeId': storeId,
+        'role': 'manager',
+        'isRegistrationComplete': true, // 등록 완료 상태로 업데이트
+        'updatedAt': ServerValue.timestamp,
+      });
 
       // FCM 토큰 등록 (회원가입 완료 후)
       final authService =

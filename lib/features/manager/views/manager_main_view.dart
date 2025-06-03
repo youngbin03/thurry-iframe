@@ -70,7 +70,8 @@ class _ManagerMainViewState extends State<ManagerMainView> {
               _isLoading = false;
             });
           } else {
-            // 스토어 ID가 없는 경우 적절한 화면으로 리디렉션
+            // 등록이 완료되었지만 storeId가 없는 경우 - 데이터 불일치 상황
+            print('등록 완료된 사용자이지만 storeId가 없습니다. 매장 등록 화면으로 이동합니다.');
             if (mounted) {
               Navigator.pushReplacement(
                 context,

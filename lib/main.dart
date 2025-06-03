@@ -435,8 +435,23 @@ class AppInitializer extends StatelessWidget {
         if (!userData.containsKey('isRegistrationComplete') ||
             userData['isRegistrationComplete'] != true) {
           print('등록이 완료되지 않았습니다.');
-          // 등록이 완료되지 않은 경우 CheckRoleView로 이동
-          return CheckRoleView(loginType: userData['loginType'] ?? 'kakao');
+
+          // 등록 단계 확인
+          final registrationStep = userData['registrationStep'] as String?;
+
+          if (registrationStep == 'store_register') {
+            // 매니저 정보는 입력했지만 매장 정보가 미완료인 경우
+            print('매장 등록 단계로 이동');
+            return StoreRegisterView(
+              user: firebaseUser,
+              storeName: userData['storeName'] ?? '',
+              storeAddress: userData['storeAddress'] ?? '',
+            );
+          } else {
+            // 역할 선택부터 다시 시작
+            print('역할 선택 단계로 이동');
+            return CheckRoleView(loginType: userData['loginType'] ?? 'kakao');
+          }
         }
 
         // 2. 매장 데이터 검사
