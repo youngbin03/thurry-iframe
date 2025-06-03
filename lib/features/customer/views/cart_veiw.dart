@@ -5,6 +5,7 @@ import 'package:Thurry/features/customer/services/store_service.dart';
 import 'package:Thurry/services/theme_service.dart';
 import 'package:Thurry/theme/foundation/app_theme.dart';
 import 'package:Thurry/widgets/custom_toast.dart';
+import 'package:Thurry/widgets/loading_dialog.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:flutter_svg/flutter_svg.dart';
@@ -435,12 +436,19 @@ class _CartViewState extends State<CartView> {
                                       paymentResult.containsKey('paymentKey') &&
                                       paymentResult.containsKey('orderId') &&
                                       paymentResult.containsKey('amount')) {
+                                    showLoadingDialog(context,
+                                        message: "결제를 확인 중입니다...");
+
                                     // ✅ 결제 성공 -> 예약 생성
                                     final success =
                                         await cartService.processPayment(
                                       context.read<ReservationService>(),
                                       paymentResult['paymentKey']!,
+                                      paymentResult['orderId']!,
+                                      int.parse(paymentResult['amount']!),
                                     );
+                                    // 다이얼로그 닫기
+                                    Navigator.of(context).pop(); // <- 꼭 닫아줘야 함
 
                                     if (success) {
                                       // ✅ 예약 성공 -> 장바구니 비우고 메인 화면으로 이동

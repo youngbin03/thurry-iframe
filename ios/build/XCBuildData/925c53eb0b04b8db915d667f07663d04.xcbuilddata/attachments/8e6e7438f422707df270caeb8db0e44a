@@ -1,0 +1,23 @@
+{
+  'version': 0,
+  'use-external-names': 'false',
+  'case-sensitive': 'false',
+  'roots': [{
+    'type': 'directory',
+    'name': "/Users/kse/Documents/thurryApp/thurry-client/ios/build/Release-iphoneos/KakaoSDKAuth/KakaoSDKAuth.framework/Modules"
+    'contents': [{
+      'type': 'file',
+      'name': "module.modulemap",
+      'external-contents': "/Users/kse/Documents/thurryApp/thurry-client/ios/build/Pods.build/Release-iphoneos/KakaoSDKAuth.build/unextended-module.modulemap",
+    }]
+    },
+    {
+    'type': 'directory',
+    'name': "/Users/kse/Documents/thurryApp/thurry-client/ios/build/Release-iphoneos/KakaoSDKAuth/KakaoSDKAuth.framework/Headers"
+    'contents': [{
+      'type': 'file',
+      'name': "KakaoSDKAuth-Swift.h",
+      'external-contents': "/Users/kse/Documents/thurryApp/thurry-client/ios/build/Pods.build/Release-iphoneos/KakaoSDKAuth.build/unextended-interface-header.h",
+    }]
+    }]
+}

@@ -5,7 +5,8 @@ import 'package:http/http.dart' as http;
 
 class PaymentResult {
   final bool isSuccess;
-  PaymentResult({required this.isSuccess});
+  final String? message;
+  PaymentResult({required this.isSuccess, this.message});
 }
 
 class PaymentService extends ChangeNotifier {
@@ -13,14 +14,29 @@ class PaymentService extends ChangeNotifier {
 
   Future<PaymentResult> verifyPayment({
     required String paymentKey,
-    required String orderId,
-    required int amount,
   }) async {
+    final url = Uri.parse('$_baseUrl/api/payment/verify');
+
     try {
-      // TODO: 서버 검증 API 호출
-      return PaymentResult(isSuccess: true);
+      final response = await http.post(
+        url,
+        headers: {'Content-Type': 'application/json'},
+        body: jsonEncode({'paymentKey': paymentKey}),
+      );
+
+      if (response.statusCode == 200) {
+        final data = jsonDecode(response.body);
+        return PaymentResult(
+          isSuccess: data['isSuccess'] == true,
+          message: data['message'],
+        );
+      } else {
+        print('❌ 결제 검증 실패: ${response.body}');
+        return PaymentResult(isSuccess: false, message: "결제 상태가 유효하지 않습니다.");
+      }
     } catch (e) {
-      return PaymentResult(isSuccess: false);
+      print('🚨 결제 검증 중 오류 발생: $e');
+      return PaymentResult(isSuccess: false, message: "결제 검증 중 오류 발생");
     }
   }
 

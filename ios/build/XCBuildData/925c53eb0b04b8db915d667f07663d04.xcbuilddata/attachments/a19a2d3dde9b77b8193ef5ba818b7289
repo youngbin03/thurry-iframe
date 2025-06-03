@@ -1,0 +1,15 @@
+{
+  "" : {
+    "const-values" : "/Users/kse/Documents/thurryApp/thurry-client/ios/build/Pods.build/Release-iphoneos/OrderedSet.build/Objects-normal/arm64/OrderedSet-master.swiftconstvalues",
+    "dependencies" : "/Users/kse/Documents/thurryApp/thurry-client/ios/build/Pods.build/Release-iphoneos/OrderedSet.build/Objects-normal/arm64/OrderedSet-master.d",
+    "diagnostics" : "/Users/kse/Documents/thurryApp/thurry-client/ios/build/Pods.build/Release-iphoneos/OrderedSet.build/Objects-normal/arm64/OrderedSet-master.dia",
+    "emit-module-dependencies" : "/Users/kse/Documents/thurryApp/thurry-client/ios/build/Pods.build/Release-iphoneos/OrderedSet.build/Objects-normal/arm64/OrderedSet-master-emit-module.d",
+    "emit-module-diagnostics" : "/Users/kse/Documents/thurryApp/thurry-client/ios/build/Pods.build/Release-iphoneos/OrderedSet.build/Objects-normal/arm64/OrderedSet-master-emit-module.dia",
+    "swift-dependencies" : "/Users/kse/Documents/thurryApp/thurry-client/ios/build/Pods.build/Release-iphoneos/OrderedSet.build/Objects-normal/arm64/OrderedSet-master.swiftdeps"
+  },
+  "/Users/kse/Documents/thurryApp/thurry-client/ios/Pods/OrderedSet/Sources/OrderedSet.swift" : {
+    "index-unit-output-path" : "/Pods.build/Release-iphoneos/OrderedSet.build/Objects-normal/arm64/OrderedSet.o",
+    "llvm-bc" : "/Users/kse/Documents/thurryApp/thurry-client/ios/build/Pods.build/Release-iphoneos/OrderedSet.build/Objects-normal/arm64/OrderedSet.bc",
+    "object" : "/Users/kse/Documents/thurryApp/thurry-client/ios/build/Pods.build/Release-iphoneos/OrderedSet.build/Objects-normal/arm64/OrderedSet.o"
+  }
+}

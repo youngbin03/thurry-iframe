@@ -1,0 +1,15 @@
+{
+  "" : {
+    "const-values" : "/Users/kse/Documents/thurryApp/thurry-client/ios/build/Pods.build/Release-iphoneos/os_info_plugin.build/Objects-normal/arm64/os_info_plugin-master.swiftconstvalues",
+    "dependencies" : "/Users/kse/Documents/thurryApp/thurry-client/ios/build/Pods.build/Release-iphoneos/os_info_plugin.build/Objects-normal/arm64/os_info_plugin-master.d",
+    "diagnostics" : "/Users/kse/Documents/thurryApp/thurry-client/ios/build/Pods.build/Release-iphoneos/os_info_plugin.build/Objects-normal/arm64/os_info_plugin-master.dia",
+    "emit-module-dependencies" : "/Users/kse/Documents/thurryApp/thurry-client/ios/build/Pods.build/Release-iphoneos/os_info_plugin.build/Objects-normal/arm64/os_info_plugin-master-emit-module.d",
+    "emit-module-diagnostics" : "/Users/kse/Documents/thurryApp/thurry-client/ios/build/Pods.build/Release-iphoneos/os_info_plugin.build/Objects-normal/arm64/os_info_plugin-master-emit-module.dia",
+    "swift-dependencies" : "/Users/kse/Documents/thurryApp/thurry-client/ios/build/Pods.build/Release-iphoneos/os_info_plugin.build/Objects-normal/arm64/os_info_plugin-master.swiftdeps"
+  },
+  "/Users/kse/.pub-cache/hosted/pub.dev/os_info_plugin-0.0.1/ios/Classes/OsInfoPlugin.swift" : {
+    "index-unit-output-path" : "/Pods.build/Release-iphoneos/os_info_plugin.build/Objects-normal/arm64/OsInfoPlugin.o",
+    "llvm-bc" : "/Users/kse/Documents/thurryApp/thurry-client/ios/build/Pods.build/Release-iphoneos/os_info_plugin.build/Objects-normal/arm64/OsInfoPlugin.bc",
+    "object" : "/Users/kse/Documents/thurryApp/thurry-client/ios/build/Pods.build/Release-iphoneos/os_info_plugin.build/Objects-normal/arm64/OsInfoPlugin.o"
+  }
+}

@@ -39,7 +39,6 @@ class ReservationService extends ChangeNotifier {
 
   Future<void> createReservations({
     required List<CartItem> items,
-    required String paymentMethod,
     required String paymentKey,
   }) async {
     final userId = _authService.getCurrentUserUid();
@@ -86,7 +85,6 @@ class ReservationService extends ChangeNotifier {
                   })
               .toList(),
           'totalAmount': storeTotal,
-          'paymentMethod': paymentMethod,
           'status': 'pending',
           'createdAt': now.toIso8601String(),
           'pickupTime': pickupTime.toIso8601String(),

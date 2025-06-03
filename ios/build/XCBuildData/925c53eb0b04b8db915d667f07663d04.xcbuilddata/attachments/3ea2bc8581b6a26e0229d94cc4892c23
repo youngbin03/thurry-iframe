@@ -1,0 +1,11 @@
+framework module os_info_plugin {
+  umbrella header "os_info_plugin-umbrella.h"
+
+  export *
+  module * { export * }
+}
+
+module os_info_plugin.Swift {
+  header "os_info_plugin-Swift.h"
+  requires objc
+}
