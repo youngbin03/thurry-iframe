@@ -47,6 +47,37 @@ class _ManagerMainViewState extends State<ManagerMainView> {
         if (snapshot.exists) {
           final userData = snapshot.value as Map<dynamic, dynamic>;
 
+          // 직원의 경우 승인 상태를 우선 확인
+          final role = userData['role'] as String?;
+          if (role == 'staff') {
+            final approvalStatus = userData['approvalStatus'] as String?;
+            if (approvalStatus == 'approved') {
+              // 승인된 직원은 storeId만 확인
+              final String? id = userData['storeId'] as String?;
+              if (id != null) {
+                setState(() {
+                  storeId = id;
+                  storeName = userData['storeName'] ?? '';
+                  _isLoading = false;
+                });
+                return; // 직원은 여기서 처리 완료
+              }
+            }
+            // 미승인 직원이거나 storeId가 없는 경우 체크롤뷰로 이동
+            if (mounted) {
+              Navigator.pushReplacement(
+                context,
+                MaterialPageRoute(
+                  builder: (context) => CheckRoleView(
+                    loginType: userData['loginType'] ?? 'kakao',
+                  ),
+                ),
+              );
+            }
+            return;
+          }
+
+          // 매니저의 경우 기존 로직 유지
           // 사용자 등록이 완료되지 않은 경우 처리
           if (userData['isRegistrationComplete'] != true) {
             if (mounted) {

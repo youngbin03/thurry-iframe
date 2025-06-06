@@ -50,20 +50,18 @@ void main() async {
     DeviceOrientation.portraitDown,
   ]);
 
-  //FlutterNativeSplash.preserve(widgetsBinding: widgetsBinding);
-
   try {
     // 1. KakaoFirebaseAuth 초기화
     await KakaoFirebaseAuth.initialize();
-
     print("KakaoFirebaseAuth 초기화 완료");
+
     // 2. Firebase 코어 초기화
     await Firebase.initializeApp(
       name: 'Thurry',
       options: DefaultFirebaseOptions.currentPlatform,
     );
-
     print("Firebase 초기화 완료");
+
     // 3. FCM 초기화 및 권한 설정
     await FirebaseMessaging.instance.requestPermission(
       alert: true,
@@ -74,7 +72,6 @@ void main() async {
     // 4. FCM 토큰 가져오기 및 저장
     String? fcmToken = await FirebaseMessaging.instance.getToken();
     if (fcmToken != null) {
-      //print('FCM 토큰: $fcmToken');
       if (FirebaseAuth.instance.currentUser != null) {
         await FirebaseDatabase.instance
             .ref()
@@ -88,8 +85,6 @@ void main() async {
     // 5. 알림 서비스 초기화
     await NotificationService.initialize();
     await ManagerNotificationService.initialize();
-    //ManagerNotificationService.startListening();
-
     await FirebaseMessagingService.initialize();
 
     // 6. 카카오 SDK 초기화
@@ -109,116 +104,19 @@ void main() async {
       }
     });
 
-    // 자동 로그인 처리 수정
-    firebase_auth.User? user = firebase_auth.FirebaseAuth.instance.currentUser;
-    if (user != null) {
-      print('=========================================================');
-      print('로그인 성공! 사용자 UID: ${user.uid}');
-      print('사용자 이메일: ${user.email}');
-      print('사용자 전화번호: ${user.phoneNumber}');
-      print('=========================================================');
-
-      final database = FirebaseDatabase.instance;
-      final userRef = database.ref("users/${user.uid}");
-      final snapshot = await userRef.get();
-
-      if (snapshot.exists) {
-        final userData = snapshot.value as Map<dynamic, dynamic>;
-        final userRole = userData['role'] as String?;
-        final isRegistrationComplete =
-            userData['isRegistrationComplete'] ?? false;
-
-        if (userRole == 'manager') {
-          // 매니저 처리 로직
-          final storesRef = database.ref().child('stores');
-          final storesSnapshot = await storesRef.get();
-          String? foundStoreId;
-
-          if (storesSnapshot.exists) {
-            final stores = storesSnapshot.value as Map;
-            await Future.forEach(stores.entries, (entry) async {
-              final storeData = entry.value as Map;
-              final storeId = entry.key as String;
-
-              // 1. 직접 매장 소유자인 경우
-              if (storeData['ownerId'] == user.uid) {
-                foundStoreId = storeId;
-                return;
-              }
-
-              // 2. staff 멤버인 경우
-              if (storeData['staffs'] is List) {
-                final staffs = List<String>.from(storeData['staffs']);
-                if (staffs.contains(user.uid)) {
-                  foundStoreId = storeId;
-                  return;
-                }
-              }
-            });
-          }
-
-          // 이미 등록 완료된 매니저는 foundStoreId가 없어도 메인으로 이동
-          if (isRegistrationComplete) {
-            runApp(MyApp(
-              loggedIn: true,
-              userRole: userRole,
-              navigatorKey: navigatorKey,
-              storeId: foundStoreId, // null이어도 메인으로 이동
-            ));
-          } else {
-            // 미완료 회원가입인 경우에만 등록 화면으로
-            runApp(MyApp(
-              loggedIn: false,
-              navigatorKey: navigatorKey,
-              initialRoute: '/manager_register',
-              userData: userData,
-              user: user,
-            ));
-          }
-        } else if (userRole == 'customer') {
-          runApp(MyApp(
-              loggedIn: true, userRole: userRole, navigatorKey: navigatorKey));
-        } else {
-          print("역할 미지정");
-          runApp(MyApp(loggedIn: false, navigatorKey: navigatorKey));
-        }
-      } else {
-        print("사용자 정보 없음");
-        runApp(MyApp(loggedIn: false, navigatorKey: navigatorKey));
-      }
-    } else {
-      print("로그인 필요");
-      runApp(MyApp(loggedIn: false, navigatorKey: navigatorKey));
-    }
-
-    // // 7. 포그라운드에서 푸시 수신 시 로컬 알림 표시
-    // FirebaseMessaging.onMessage.listen((RemoteMessage message) {
-    //   final title = message.notification?.title ?? '제목 없음';
-    //   final body = message.notification?.body ?? '내용 없음';
-    //   NotificationService.showLocalNotification(
-    //     title: title,
-    //     body: body,
-    //   );
-    // });
-
-    // // 8. 백그라운드 상태에서 푸시 알림 클릭 시
-    // FirebaseMessaging.onMessageOpenedApp.listen((RemoteMessage message) {
-    //   //print('[main] 백그라운드 푸시 클릭: ${message.data}');
-    //   // 예) 특정 화면 이동 로직 ...
-    // });
-
     // 9. 토큰 갱신 시 DB에 반영
     FirebaseMessaging.instance.onTokenRefresh.listen((newToken) async {
-      //print('[main] 새 FCM 토큰 갱신: $newToken');
       final updatedUser = firebase_auth.FirebaseAuth.instance.currentUser;
       if (updatedUser != null) {
         await _updateFcmTokenArray(updatedUser.uid, newToken);
       }
     });
-    //FlutterNativeSplash.remove();
+
+    // 앱 실행 - 모든 역할 체크는 AppInitializer에서 처리
+    runApp(MyApp(navigatorKey: navigatorKey));
   } catch (e) {
     print("초기화 중 오류 발생: $e");
-    runApp(MyApp(loggedIn: false, navigatorKey: navigatorKey));
+    runApp(MyApp(navigatorKey: navigatorKey));
   }
 }
 
@@ -239,23 +137,11 @@ Future<void> _updateFcmTokenArray(String uid, String? newToken) async {
 }
 
 class MyApp extends StatelessWidget {
-  final bool loggedIn;
-  final String? userRole;
   final GlobalKey<NavigatorState> navigatorKey;
-  final String? storeId;
-  final Map<dynamic, dynamic>? userData;
-  final firebase_auth.User? user;
-  final String? initialRoute;
 
   const MyApp({
     super.key,
-    required this.loggedIn,
-    this.userRole,
     required this.navigatorKey,
-    this.storeId,
-    this.userData,
-    this.user,
-    this.initialRoute,
   });
 
   @override
@@ -385,19 +271,50 @@ class AppInitializer extends StatelessWidget {
   Future<Widget> _getInitialScreen() async {
     final firebaseUser = FirebaseAuth.instance.currentUser;
     if (firebaseUser == null) {
+      print('### 로그인된 사용자 없음 - LoginView로 이동');
       return const LoginView();
     }
 
-    final userSnapshot =
+    print('### 로그인된 사용자 확인: ${firebaseUser.uid}');
+
+    // 데이터 복구 시도
+    final authService = AuthService();
+    await authService.repairUserData();
+
+    // Firebase에서 실제 저장된 데이터 직접 확인
+    print('### Firebase 데이터베이스 직접 조회 시작');
+    final database = FirebaseDatabase.instance;
+    final userRef = database.ref('users/${firebaseUser.uid}');
+    final rawSnapshot = await userRef.get();
+
+    if (rawSnapshot.exists) {
+      print('### 원본 Firebase 데이터: ${rawSnapshot.value}');
+
+      // phoneNumber 필드만 별도로 확인
+      final phoneSnapshot = await userRef.child('phoneNumber').get();
+      print(
+          '### phoneNumber 필드 직접 조회: "${phoneSnapshot.value}" (타입: ${phoneSnapshot.value.runtimeType})');
+
+      // name 필드도 별도로 확인
+      final nameSnapshot = await userRef.child('name').get();
+      print(
+          '### name 필드 직접 조회: "${nameSnapshot.value}" (타입: ${nameSnapshot.value.runtimeType})');
+    } else {
+      print('### Firebase에 사용자 데이터 없음');
+    }
+
+    final snapshot =
         await FirebaseDatabase.instance.ref('users/${firebaseUser.uid}').get();
 
-    if (userSnapshot.exists) {
-      final userData = Map<String, dynamic>.from(userSnapshot.value as Map);
-      final role = userData['role'] ?? '';
+    if (snapshot.exists) {
+      final userData = Map<String, dynamic>.from(snapshot.value as Map);
+      final role = userData['role'] as String?;
 
-      print('사용자 역할: $role');
+      print('### 사용자 역할 확인: "$role"');
+      print('### 전체 사용자 데이터: $userData');
 
       if (role == 'manager') {
+        print('### 매니저 역할 처리 시작');
         // 1. 사용자 필수 필드 검사
         final List<String> userRequiredFields = [
           'name',
@@ -504,6 +421,7 @@ class AppInitializer extends StatelessWidget {
           storeAddress: userData['storeAddress'] ?? '',
         );
       } else if (role == 'customer') {
+        print('### 고객 역할 처리 시작');
         // 기존 customer 검증 로직
         final List<String> requiredFields = [
           'name',
@@ -531,61 +449,117 @@ class AppInitializer extends StatelessWidget {
                 userData: userData,
               );
       } else if (role == 'staff') {
-        // 직원 역할 처리 추가
-        print('직원 계정 확인: ${firebaseUser.uid}');
+        print('### 직원 역할 처리 시작');
+        print('### 직원 계정 확인: ${firebaseUser.uid}');
+        print('### 직원 전체 데이터: $userData');
 
-        final storeId = userData['storeId'] as String?;
-        if (storeId == null) {
-          print('매장 정보 없는 직원 - 고객 화면으로 이동');
-          return const CustomerMainView();
+        // 직원에게 필요한 필수 필드만 검사
+        print('### 직원 필수 필드 검사 시작');
+        final staffRequiredFields = [
+          'name',
+          'phoneNumber',
+          'role',
+          'storeId',
+          'approvalStatus'
+        ];
+        final missingStaffFields = <String>[];
+
+        for (final field in staffRequiredFields) {
+          final value = userData[field];
+          print('### 확인된 필드: $field = $value');
+
+          if (value == null || value.toString().trim().isEmpty) {
+            missingStaffFields.add(field);
+          }
         }
 
-        // 매장 데이터에서 승인된 직원인지 확인
-        final storeSnapshot =
-            await FirebaseDatabase.instance.ref('stores/$storeId').get();
-        if (storeSnapshot.exists) {
-          final storeData =
-              Map<String, dynamic>.from(storeSnapshot.value as Map);
-          bool isApprovedStaff = false;
+        // 직원 데이터 완성도 확인
+        if (missingStaffFields.isNotEmpty) {
+          print('### 직원 필수 필드 누락: $missingStaffFields');
+          print('### CheckRoleView로 이동 - 필수 정보 누락');
+          return CheckRoleView(loginType: userData['loginType'] ?? 'kakao');
+        }
 
-          // staffs 필드 확인
-          if (storeData.containsKey('staffs')) {
-            final staffsData = storeData['staffs'];
+        print('### 직원 필수 필드 모두 확인됨');
 
-            // 배열 형태 처리
+        // 등록 완료 상태 확인
+        final isComplete = userData['isRegistrationComplete'];
+        print('### 등록 완료 상태: $isComplete (타입: ${isComplete.runtimeType})');
+
+        if (isComplete != true) {
+          print('### 등록 미완료 - CheckRoleView로 이동');
+          return CheckRoleView(loginType: userData['loginType'] ?? 'kakao');
+        }
+
+        // 승인 상태 확인
+        final approvalStatus = userData['approvalStatus']?.toString();
+        final storeId = userData['storeId']?.toString();
+
+        print('### 직원 승인 상태: "$approvalStatus"');
+        print('### 직원 소속 매장 ID: "$storeId"');
+
+        if (storeId == null || storeId.isEmpty) {
+          print('### 소속 매장 없음 - CheckRoleView로 이동');
+          return CheckRoleView(loginType: userData['loginType'] ?? 'kakao');
+        }
+
+        // 매장 존재 및 직원 목록 확인
+        try {
+          final storeSnapshot =
+              await FirebaseDatabase.instance.ref('stores/$storeId').get();
+
+          if (!storeSnapshot.exists) {
+            print('### 소속 매장이 존재하지 않음 - CheckRoleView로 이동');
+            return CheckRoleView(loginType: userData['loginType'] ?? 'kakao');
+          }
+
+          final storeData = storeSnapshot.value as Map<dynamic, dynamic>;
+          final storeName = storeData['name'] ?? '알 수 없는 매장';
+          print('### 소속 매장 확인됨: $storeName');
+
+          // 직원 목록에서 현재 사용자 확인
+          final staffsSnapshot = await FirebaseDatabase.instance
+              .ref('stores/$storeId/staffs')
+              .get();
+
+          bool isInStaffList = false;
+
+          if (staffsSnapshot.exists) {
+            final dynamic staffsData = staffsSnapshot.value;
+
             if (staffsData is List) {
-              for (int i = 0; i < staffsData.length; i++) {
-                if (staffsData[i] == firebaseUser.uid) {
-                  isApprovedStaff = true;
-                  break;
-                }
-              }
-              print('직원 승인 상태(배열): $isApprovedStaff');
-            }
-            // 맵 형태 처리
-            else if (staffsData is Map) {
-              isApprovedStaff = staffsData.containsKey(firebaseUser.uid);
-              print('직원 승인 상태(맵): $isApprovedStaff');
+              print('### 매장 직원 목록(배열): $staffsData');
+              isInStaffList = staffsData.contains(firebaseUser.uid);
+            } else if (staffsData is Map) {
+              print('### 매장 직원 목록(맵): ${staffsData.keys.toList()}');
+              isInStaffList = staffsData.containsKey(firebaseUser.uid);
             }
           }
 
-          if (isApprovedStaff) {
-            print('승인된 직원 - 매니저 화면으로 이동');
+          print('### 현재 사용자가 직원 목록에 있는지: $isInStaffList');
+
+          // 승인 상태에 따른 라우팅
+          if (approvalStatus == 'approved' && isInStaffList) {
+            print('### 승인된 직원 - ManagerMainView로 이동');
             return const ManagerMainView();
           } else {
-            print('미승인 직원 - 고객 화면으로 이동');
+            print('### 미승인 직원 또는 직원 목록에 없음 - CustomerMainView로 이동');
+            print('### 승인 상태: $approvalStatus, 직원 목록 포함: $isInStaffList');
             return const CustomerMainView();
           }
-        } else {
-          print('매장 데이터 없음 - 고객 화면으로 이동');
-          return const CustomerMainView();
+        } catch (e) {
+          print('### 매장 정보 확인 중 오류: $e');
+          print('### CheckRoleView로 이동');
+          return CheckRoleView(loginType: userData['loginType'] ?? 'kakao');
         }
       } else {
         // 역할이 지정되지 않은 경우
-        print('역할 미지정: CheckRoleView로 이동');
+        print('### 역할 미지정 (role="$role") - CheckRoleView로 이동');
         return CheckRoleView(loginType: userData['loginType'] ?? 'kakao');
       }
     }
+
+    print('### 사용자 데이터 없음 - LoginView로 이동');
     return const LoginView();
   }
 

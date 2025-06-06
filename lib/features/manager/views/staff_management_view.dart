@@ -213,7 +213,7 @@ class _ApprovedStaffTab extends StatelessWidget {
           TextButton(
             onPressed: () {
               Navigator.pop(context);
-              _removeStaff(context, staff['uid'], theme);
+              _removeStaff(context, staff, theme);
             },
             child: Text(
               '삭제',
@@ -343,24 +343,64 @@ class _ApprovedStaffTab extends StatelessWidget {
 
   Future<void> _removeStaff(
     BuildContext context,
-    String staffUid,
+    Map<String, dynamic> staff,
     AppTheme theme,
   ) async {
     try {
       final database = FirebaseDatabase.instance;
-      // 직원 정보 삭제
-      await database.ref('stores/$storeId/staffs/$staffUid').remove();
+      final staffUid = staff['uid'];
+      final removedAt = DateTime.now().millisecondsSinceEpoch;
+
+      // 1. 현재 직원 목록 가져오기
+      final staffsRef = database.ref('stores/$storeId/staffs');
+      final staffsSnapshot = await staffsRef.get();
+
+      List<String> currentStaffs = [];
+
+      if (staffsSnapshot.exists) {
+        final dynamic staffsData = staffsSnapshot.value;
+
+        // 기존 데이터가 배열 형태인 경우
+        if (staffsData is List) {
+          for (int i = 0; i < staffsData.length; i++) {
+            if (staffsData[i] != null) {
+              currentStaffs.add(staffsData[i].toString());
+            }
+          }
+        }
+        // 기존 데이터가 맵 형태인 경우 (userId: true 형식)
+        else if (staffsData is Map) {
+          currentStaffs = staffsData.keys.map((key) => key.toString()).toList();
+        }
+      }
+
+      // 2. 해당 직원을 목록에서 제거
+      currentStaffs.remove(staffUid);
+
+      // 3. 업데이트된 배열로 저장
+      await staffsRef.set(currentStaffs);
+
+      print('### 디버깅: 직원 목록에서 제거 완료 - 남은 직원: ${currentStaffs.length}명');
+      print('### 디버깅: 제거된 직원: $staffUid');
+
+      // 4. 사용자 정보 업데이트 (승인 상태를 'removed'로 변경하고 storeId 제거)
+      await database.ref('users/$staffUid').update({
+        'approvalStatus': 'removed',
+        'removedAt': removedAt,
+        'storeId': null,
+      });
 
       showCustomToast(
         context: context,
-        message: '직원이 삭제되었습니다',
+        message: '직원이 성공적으로 삭제되었습니다',
         theme: theme,
         isSuccess: true,
       );
     } catch (e) {
+      print('직원 삭제 중 오류: $e');
       showCustomToast(
         context: context,
-        message: '직원 삭제에 실패했습니다',
+        message: '직원 삭제 중 오류가 발생했습니다',
         theme: theme,
         isSuccess: false,
       );
@@ -551,12 +591,47 @@ class _PendingStaffTab extends StatelessWidget {
       // 1. 승인 시간 추가
       final approvedAt = DateTime.now().millisecondsSinceEpoch;
 
-      // 2. 승인된 직원 목록에 UID만 추가 (객체가 아닌 단순 ID 추가)
-      await database.ref('stores/$storeId/staffs').update({
-        staffUid: true // 단순히 키가 존재함을 표시 (값은 true로 설정)
+      // 2. 현재 직원 목록 가져오기
+      final staffsRef = database.ref('stores/$storeId/staffs');
+      final staffsSnapshot = await staffsRef.get();
+
+      List<String> currentStaffs = [];
+
+      if (staffsSnapshot.exists) {
+        final dynamic staffsData = staffsSnapshot.value;
+
+        // 기존 데이터가 배열 형태인 경우
+        if (staffsData is List) {
+          for (int i = 0; i < staffsData.length; i++) {
+            if (staffsData[i] != null) {
+              currentStaffs.add(staffsData[i].toString());
+            }
+          }
+        }
+        // 기존 데이터가 맵 형태인 경우 (userId: true 형식)
+        else if (staffsData is Map) {
+          currentStaffs = staffsData.keys.map((key) => key.toString()).toList();
+        }
+      }
+
+      // 3. 새 직원이 이미 목록에 있는지 확인
+      if (!currentStaffs.contains(staffUid)) {
+        currentStaffs.add(staffUid);
+      }
+
+      // 4. 배열 형식으로 저장 (index: userId)
+      await staffsRef.set(currentStaffs);
+
+      print('### 디버깅: 직원 목록 업데이트 완료 - ${currentStaffs.length}명');
+      print('### 디버깅: 새로 추가된 직원: $staffUid');
+
+      // 5. 사용자 정보에 승인 상태 업데이트
+      await database.ref('users/$staffUid').update({
+        'approvalStatus': 'approved',
+        'approvedAt': approvedAt,
       });
 
-      // 3. 대기 명단에서 제거
+      // 6. 대기 명단에서 제거
       await database.ref('stores/$storeId/pending_staffs/$staffUid').remove();
 
       showCustomToast(

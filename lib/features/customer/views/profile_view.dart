@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:Thurry/features/auth/views/login_view.dart';
 import 'package:Thurry/features/customer/views/terms_webview.dart';
+import 'package:Thurry/features/manager/views/manager_main_view.dart';
 import 'package:Thurry/theme/foundation/app_theme.dart';
 import 'package:Thurry/theme/res/palette.dart';
 import 'package:app_settings/app_settings.dart';
@@ -35,6 +36,9 @@ class _ProfileViewState extends State<ProfileView> with WidgetsBindingObserver {
   bool _privacyAgreed = true;
   String? _userPhone;
   String? _loginType;
+  String? _userRole;
+  String? _approvalStatus;
+  String? _storeId;
 
   @override
   void initState() {
@@ -83,6 +87,9 @@ class _ProfileViewState extends State<ProfileView> with WidgetsBindingObserver {
             _userPhone = userData['phoneNumber'] ?? '';
             _loginType = userData['loginType'] ?? '';
             _privacyAgreed = userData['marketingAgreed'] ?? false;
+            _userRole = userData['role'] ?? '';
+            _approvalStatus = userData['approvalStatus'] ?? '';
+            _storeId = userData['storeId'] ?? '';
           });
         }
       }
@@ -554,6 +561,128 @@ class _ProfileViewState extends State<ProfileView> with WidgetsBindingObserver {
                             ),
                           ],
                         ),
+                        // 직원 모드 섹션 (role이 staff인 경우에만 표시)
+                        if (_userRole == 'staff') ...[
+                          SettingsSection(
+                            margin: const EdgeInsetsDirectional.all(16),
+                            title: Text('직원 모드', style: theme.typo.body1),
+                            tiles: [
+                              CustomSettingsTile(
+                                child: Container(
+                                  decoration: BoxDecoration(
+                                    border: Border.all(
+                                      color: theme.color.secondary
+                                          .withOpacity(0.3),
+                                      width: 1,
+                                    ),
+                                    borderRadius: BorderRadius.circular(12),
+                                  ),
+                                  child: Column(
+                                    children: [
+                                      SettingsTile.navigation(
+                                        leading: Icon(Icons.work_outline,
+                                            color: theme.color.primary),
+                                        title: Text('매니저 화면으로 전환'),
+                                        trailing: Row(
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: [
+                                            if (_approvalStatus == 'approved')
+                                              Container(
+                                                padding:
+                                                    const EdgeInsets.symmetric(
+                                                  horizontal: 8,
+                                                  vertical: 4,
+                                                ),
+                                                decoration: BoxDecoration(
+                                                  color: theme.color.primary
+                                                      .withOpacity(0.1),
+                                                  borderRadius:
+                                                      BorderRadius.circular(12),
+                                                ),
+                                                child: Text(
+                                                  '승인됨',
+                                                  style:
+                                                      theme.typo.body2.copyWith(
+                                                    color: theme.color.primary,
+                                                    fontWeight: FontWeight.w600,
+                                                    fontSize: 12,
+                                                  ),
+                                                ),
+                                              )
+                                            else if (_approvalStatus ==
+                                                'pending')
+                                              Container(
+                                                padding:
+                                                    const EdgeInsets.symmetric(
+                                                  horizontal: 8,
+                                                  vertical: 4,
+                                                ),
+                                                decoration: BoxDecoration(
+                                                  color: theme.color.secondary
+                                                      .withOpacity(0.1),
+                                                  borderRadius:
+                                                      BorderRadius.circular(12),
+                                                ),
+                                                child: Text(
+                                                  '승인 대기',
+                                                  style:
+                                                      theme.typo.body2.copyWith(
+                                                    color:
+                                                        theme.color.secondary,
+                                                    fontWeight: FontWeight.w600,
+                                                    fontSize: 12,
+                                                  ),
+                                                ),
+                                              )
+                                            else
+                                              Container(
+                                                padding:
+                                                    const EdgeInsets.symmetric(
+                                                  horizontal: 8,
+                                                  vertical: 4,
+                                                ),
+                                                decoration: BoxDecoration(
+                                                  color: theme.color.tertiary
+                                                      .withOpacity(0.1),
+                                                  borderRadius:
+                                                      BorderRadius.circular(12),
+                                                ),
+                                                child: Text(
+                                                  '미승인',
+                                                  style:
+                                                      theme.typo.body2.copyWith(
+                                                    color: theme.color.tertiary,
+                                                    fontWeight: FontWeight.w600,
+                                                    fontSize: 12,
+                                                  ),
+                                                ),
+                                              ),
+                                            const SizedBox(width: 8),
+                                            Icon(
+                                              Icons.chevron_right,
+                                              color:
+                                                  _approvalStatus == 'approved'
+                                                      ? theme.color.subtext
+                                                      : theme.color.subtext
+                                                          .withOpacity(0.3),
+                                              size: 20,
+                                            ),
+                                          ],
+                                        ),
+                                        onPressed: _approvalStatus == 'approved'
+                                            ? (_) =>
+                                                _switchToManagerMode(context)
+                                            : (_) =>
+                                                _showApprovalRequiredDialog(
+                                                    context),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ],
                         SettingsSection(
                           margin: const EdgeInsetsDirectional.all(16),
                           title: Text('앱 버전', style: theme.typo.body1),
@@ -910,6 +1039,145 @@ class _ProfileViewState extends State<ProfileView> with WidgetsBindingObserver {
           ),
         ],
       ),
+    );
+  }
+
+  // 매니저 모드로 전환
+  Future<void> _switchToManagerMode(BuildContext context) async {
+    try {
+      if (_storeId == null || _storeId!.isEmpty) {
+        showCustomToast(
+          context: context,
+          message: '매장 정보를 찾을 수 없습니다.',
+          theme: context.read<ThemeService>().theme,
+          isSuccess: false,
+        );
+        return;
+      }
+
+      // 매니저 화면으로 이동
+      Navigator.pushAndRemoveUntil(
+        context,
+        MaterialPageRoute(
+          builder: (context) => const ManagerMainView(),
+        ),
+        (route) => false, // 모든 이전 라우트 제거
+      );
+    } catch (e) {
+      print('매니저 모드 전환 중 오류: $e');
+      showCustomToast(
+        context: context,
+        message: '매니저 모드 전환에 실패했습니다.',
+        theme: context.read<ThemeService>().theme,
+        isSuccess: false,
+      );
+    }
+  }
+
+  // 승인 필요 안내 다이얼로그
+  Future<void> _showApprovalRequiredDialog(BuildContext context) async {
+    final theme = context.read<ThemeService>().theme;
+
+    await showDialog(
+      context: context,
+      builder: (BuildContext context) {
+        return AlertDialog(
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(16),
+          ),
+          title: Row(
+            children: [
+              Icon(
+                Icons.info_outline,
+                color: theme.color.secondary,
+                size: 28,
+              ),
+              const SizedBox(width: 12),
+              Text(
+                '승인 필요',
+                style: theme.typo.headline2,
+              ),
+            ],
+          ),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                '매니저 화면에 접근하려면 매장 관리자의 승인이 필요합니다.',
+                style: theme.typo.body1,
+              ),
+              const SizedBox(height: 16),
+              Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: theme.color.background,
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      '현재 상태:',
+                      style: theme.typo.body2.copyWith(
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Row(
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 4,
+                          ),
+                          decoration: BoxDecoration(
+                            color: _approvalStatus == 'pending'
+                                ? theme.color.secondary.withOpacity(0.1)
+                                : theme.color.tertiary.withOpacity(0.1),
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          child: Text(
+                            _approvalStatus == 'pending' ? '승인 대기' : '미승인',
+                            style: theme.typo.body2.copyWith(
+                              color: _approvalStatus == 'pending'
+                                  ? theme.color.secondary
+                                  : theme.color.tertiary,
+                              fontWeight: FontWeight.w600,
+                              fontSize: 12,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 12),
+              Text(
+                '매장 관리자에게 직원 승인을 요청해주세요.',
+                style: theme.typo.body2.copyWith(
+                  color: theme.color.subtext,
+                ),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              style: TextButton.styleFrom(
+                foregroundColor: theme.color.primary,
+              ),
+              child: Text(
+                '확인',
+                style: theme.typo.body1.copyWith(
+                  color: theme.color.primary,
+                ),
+              ),
+            ),
+          ],
+        );
+      },
     );
   }
 }

@@ -6,7 +6,6 @@ import 'package:Thurry/theme/foundation/app_theme.dart';
 import 'package:Thurry/widgets/store_card.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import 'package:pull_to_refresh/pull_to_refresh.dart';
 import '../../../services/theme_service.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import '../services/cart_service.dart';
@@ -20,12 +19,11 @@ class StoreListView extends StatefulWidget {
 }
 
 class StoreListViewState extends State<StoreListView> {
-  bool _showSearch = false;
   bool _isLoading = true;
   bool _isRefreshing = false;
-  final _searchFocusNode = FocusNode();
-  final Set<String> _loadedStores = {};
-  final RefreshController _refreshController = RefreshController();
+  bool _showSearch = false;
+  final Set<String> _loadedStores = <String>{};
+  final FocusNode _searchFocusNode = FocusNode();
 
   @override
   void initState() {
@@ -74,10 +72,6 @@ class StoreListViewState extends State<StoreListView> {
     } finally {
       if (mounted) {
         setState(() => _isLoading = false);
-      }
-      if (_isRefreshing) {
-        _refreshController.refreshCompleted();
-        setState(() => _isRefreshing = false);
       }
     }
   }
@@ -138,7 +132,6 @@ class StoreListViewState extends State<StoreListView> {
   @override
   void dispose() {
     _searchFocusNode.dispose();
-    _refreshController.dispose();
     super.dispose();
   }
 
@@ -352,37 +345,50 @@ class StoreListViewState extends State<StoreListView> {
             const SizedBox(width: 8),
           ],
         ),
-        body: Center(
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Text(
-                '검색 결과가 없습니다.',
-                style: theme.typo.headline2,
-              ),
-              const SizedBox(height: 16),
-              ElevatedButton(
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: theme.color.primary,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
-                  ),
+        body: RefreshIndicator(
+          onRefresh: onRefresh,
+          color: theme.color.primary,
+          backgroundColor: theme.color.surface,
+          strokeWidth: 2.5,
+          displacement: 60.0,
+          child: SingleChildScrollView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            child: Container(
+              height: MediaQuery.of(context).size.height - 200,
+              child: Center(
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Text(
+                      '검색 결과가 없습니다.',
+                      style: theme.typo.headline2,
+                    ),
+                    const SizedBox(height: 16),
+                    ElevatedButton(
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: theme.color.primary,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                      ),
+                      onPressed: () {
+                        setState(() {
+                          _showSearch = false;
+                        });
+                        storeService.searchStores('');
+                        _searchFocusNode.unfocus();
+                      },
+                      child: Text(
+                        '다시 처음으로 돌아가기',
+                        style: theme.typo.body1.copyWith(
+                          color: theme.color.onPrimary,
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
-                onPressed: () {
-                  setState(() {
-                    _showSearch = false;
-                  });
-                  storeService.searchStores('');
-                  _searchFocusNode.unfocus();
-                },
-                child: Text(
-                  '다시 처음으로 돌아가기',
-                  style: theme.typo.body1.copyWith(
-                    color: theme.color.onPrimary,
-                  ),
-                ),
               ),
-            ],
+            ),
           ),
         ),
       );
@@ -504,18 +510,16 @@ class StoreListViewState extends State<StoreListView> {
           const SizedBox(width: 8),
         ],
       ),
-      body: SmartRefresher(
-        enablePullDown: true,
-        controller: _refreshController,
+      body: RefreshIndicator(
         onRefresh: onRefresh,
-        header: const WaterDropMaterialHeader(
-          backgroundColor: Colors.white,
-          color: Color(0xFF4A8AFF),
-          distance: 60.0,
-        ),
+        color: theme.color.primary,
+        backgroundColor: theme.color.surface,
+        strokeWidth: 2.5,
+        displacement: 60.0,
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 8),
           child: ListView.separated(
+            physics: const AlwaysScrollableScrollPhysics(),
             itemCount: sortedStores.length,
             separatorBuilder: (context, index) => Divider(
               color: theme.color.secondary.withOpacity(0.3),
@@ -570,7 +574,7 @@ class StoreListViewState extends State<StoreListView> {
     try {
       final storeService = context.read<StoreService>();
 
-      // 1. 기본 매장 정보 로드
+      // 1. 기본 매장 정보 새로고침
       await storeService.loadStores();
 
       // 2. 재고 있는 매장 우선 로드
@@ -595,18 +599,14 @@ class StoreListViewState extends State<StoreListView> {
       // 4. 나머지 매장은 백그라운드로 로드
       _loadRemainingStores(storesWithoutStock);
 
-      // 최소 1초의 로딩 시간 보장 (UX 향상)
-      await Future.delayed(const Duration(milliseconds: 1000));
+      // 최소 800ms의 로딩 시간 보장 (UX 향상)
+      await Future.delayed(const Duration(milliseconds: 800));
 
       if (mounted) {
         setState(() {}); // UI 갱신
-        _refreshController.refreshCompleted();
       }
     } catch (e) {
       print('새로고침 실패: $e');
-      if (mounted) {
-        _refreshController.refreshFailed();
-      }
     } finally {
       if (mounted) {
         setState(() => _isRefreshing = false);

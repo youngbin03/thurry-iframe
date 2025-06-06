@@ -19,6 +19,7 @@ import 'package:Thurry/widgets/custom_toast.dart';
 import 'package:settings_ui/settings_ui.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:app_settings/app_settings.dart';
+import 'package:Thurry/features/customer/views/customer_main_view.dart';
 
 class ManagerSettingView extends StatefulWidget {
   final String storeId;
@@ -41,6 +42,7 @@ class _ManagerSettingViewState extends State<ManagerSettingView>
   String? _accountNumber;
   String? _phoneNumber;
   String? _loginType;
+  String? _userRole;
   bool _isLoading = true;
   bool _notificationsEnabled = false;
   bool _privacyAgreed = true;
@@ -206,6 +208,7 @@ class _ManagerSettingViewState extends State<ManagerSettingView>
           _accountNumber = data['accountNumber'] ?? '계좌번호';
           _phoneNumber = data['phoneNumber'] ?? '전화번호';
           _loginType = data['loginType'] ?? '로그인 타입';
+          _userRole = data['role'] ?? 'manager';
         });
       }
     } catch (e) {
@@ -451,115 +454,118 @@ class _ManagerSettingViewState extends State<ManagerSettingView>
                           ],
                         ),
 
-                        // 사업자 정보 섹션
-                        SettingsSection(
-                          margin: const EdgeInsetsDirectional.all(16),
-                          title: Row(
-                            children: [
-                              Text('사업자 정보', style: theme.typo.body1),
-                              SizedBox(width: 8),
-                              GestureDetector(
-                                onTap: () =>
-                                    _showEditAllBusinessInfoDialog(context),
-                                child: Icon(
-                                  Icons.edit_outlined,
-                                  color: theme.color.primary,
-                                  size: 16,
+                        // 사업자 정보 섹션 (직원일 때는 숨김)
+                        if (_userRole != 'staff') ...[
+                          SettingsSection(
+                            margin: const EdgeInsetsDirectional.all(16),
+                            title: Row(
+                              children: [
+                                Text('사업자 정보', style: theme.typo.body1),
+                                SizedBox(width: 8),
+                                GestureDetector(
+                                  onTap: () =>
+                                      _showEditAllBusinessInfoDialog(context),
+                                  child: Icon(
+                                    Icons.edit_outlined,
+                                    color: theme.color.primary,
+                                    size: 16,
+                                  ),
+                                ),
+                              ],
+                            ),
+                            tiles: [
+                              CustomSettingsTile(
+                                child: Container(
+                                  decoration: BoxDecoration(
+                                    border: Border.all(
+                                      color: theme.color.secondary
+                                          .withOpacity(0.3),
+                                      width: 1,
+                                    ),
+                                    borderRadius: BorderRadius.circular(12),
+                                  ),
+                                  child: Column(
+                                    children: [
+                                      SettingsTile(
+                                        leading: Icon(Icons.business,
+                                            color: theme.color.primary),
+                                        title: Text('사업자 등록번호'),
+                                        trailing: Text(_businessNumber ?? '',
+                                            style: theme.typo.body2),
+                                      ),
+                                      Divider(
+                                          height: 1,
+                                          color: theme.color.background),
+                                      SettingsTile(
+                                        leading: Icon(Icons.account_balance,
+                                            color: theme.color.primary),
+                                        title: Text('은행명'),
+                                        trailing: Text(_bankName ?? '',
+                                            style: theme.typo.body2),
+                                      ),
+                                      Divider(
+                                          height: 1,
+                                          color: theme.color.background),
+                                      SettingsTile(
+                                        leading: Icon(Icons.credit_card,
+                                            color: theme.color.primary),
+                                        title: Text('계좌번호'),
+                                        trailing: Text(_accountNumber ?? '',
+                                            style: theme.typo.body2),
+                                      ),
+                                      Divider(
+                                          height: 1,
+                                          color: theme.color.background),
+                                      SettingsTile.navigation(
+                                        leading: Icon(Icons.people_outline,
+                                            color: theme.color.primary),
+                                        title: Text('직원 관리'),
+                                        trailing: FutureBuilder<int>(
+                                          future: _getStaffCount(),
+                                          builder: (context, snapshot) {
+                                            return Row(
+                                              mainAxisSize: MainAxisSize.min,
+                                              children: [
+                                                Text(
+                                                  snapshot.connectionState ==
+                                                          ConnectionState
+                                                              .waiting
+                                                      ? '로딩 중...'
+                                                      : snapshot.hasError
+                                                          ? '오류'
+                                                          : '${snapshot.data ?? 0}명',
+                                                  style: theme.typo.body2,
+                                                ),
+                                                const SizedBox(width: 4),
+                                                Icon(Icons.chevron_right,
+                                                    color: theme.color.subtext,
+                                                    size: 20),
+                                              ],
+                                            );
+                                          },
+                                        ),
+                                        onPressed: (_) {
+                                          Navigator.push(
+                                            context,
+                                            MaterialPageRoute(
+                                              builder: (context) =>
+                                                  StaffManagementView(
+                                                storeId: widget.storeId,
+                                              ),
+                                            ),
+                                          ).then((_) {
+                                            // 직원 관리 페이지에서 돌아오면 직원 수 갱신
+                                            setState(() {});
+                                          });
+                                        },
+                                      ),
+                                    ],
+                                  ),
                                 ),
                               ),
                             ],
                           ),
-                          tiles: [
-                            CustomSettingsTile(
-                              child: Container(
-                                decoration: BoxDecoration(
-                                  border: Border.all(
-                                    color:
-                                        theme.color.secondary.withOpacity(0.3),
-                                    width: 1,
-                                  ),
-                                  borderRadius: BorderRadius.circular(12),
-                                ),
-                                child: Column(
-                                  children: [
-                                    SettingsTile(
-                                      leading: Icon(Icons.business,
-                                          color: theme.color.primary),
-                                      title: Text('사업자 등록번호'),
-                                      trailing: Text(_businessNumber ?? '',
-                                          style: theme.typo.body2),
-                                    ),
-                                    Divider(
-                                        height: 1,
-                                        color: theme.color.background),
-                                    SettingsTile(
-                                      leading: Icon(Icons.account_balance,
-                                          color: theme.color.primary),
-                                      title: Text('은행명'),
-                                      trailing: Text(_bankName ?? '',
-                                          style: theme.typo.body2),
-                                    ),
-                                    Divider(
-                                        height: 1,
-                                        color: theme.color.background),
-                                    SettingsTile(
-                                      leading: Icon(Icons.credit_card,
-                                          color: theme.color.primary),
-                                      title: Text('계좌번호'),
-                                      trailing: Text(_accountNumber ?? '',
-                                          style: theme.typo.body2),
-                                    ),
-                                    Divider(
-                                        height: 1,
-                                        color: theme.color.background),
-                                    SettingsTile.navigation(
-                                      leading: Icon(Icons.people_outline,
-                                          color: theme.color.primary),
-                                      title: Text('직원 관리'),
-                                      trailing: FutureBuilder<int>(
-                                        future: _getStaffCount(),
-                                        builder: (context, snapshot) {
-                                          return Row(
-                                            mainAxisSize: MainAxisSize.min,
-                                            children: [
-                                              Text(
-                                                snapshot.connectionState ==
-                                                        ConnectionState.waiting
-                                                    ? '로딩 중...'
-                                                    : snapshot.hasError
-                                                        ? '오류'
-                                                        : '${snapshot.data ?? 0}명',
-                                                style: theme.typo.body2,
-                                              ),
-                                              const SizedBox(width: 4),
-                                              Icon(Icons.chevron_right,
-                                                  color: theme.color.subtext,
-                                                  size: 20),
-                                            ],
-                                          );
-                                        },
-                                      ),
-                                      onPressed: (_) {
-                                        Navigator.push(
-                                          context,
-                                          MaterialPageRoute(
-                                            builder: (context) =>
-                                                StaffManagementView(
-                                              storeId: widget.storeId,
-                                            ),
-                                          ),
-                                        ).then((_) {
-                                          // 직원 관리 페이지에서 돌아오면 직원 수 갱신
-                                          setState(() {});
-                                        });
-                                      },
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
+                        ],
 
                         // 연락처 정보 섹션
                         SettingsSection(
@@ -798,6 +804,16 @@ class _ManagerSettingViewState extends State<ManagerSettingView>
                                           color: theme.color.primary),
                                       title: Text('로그아웃'),
                                       onPressed: (_) => _logout(context),
+                                    ),
+                                    Divider(
+                                        height: 1,
+                                        color: theme.color.background),
+                                    SettingsTile.navigation(
+                                      leading: Icon(Icons.person_outline,
+                                          color: theme.color.primary),
+                                      title: Text('고객 모드로 전환'),
+                                      onPressed: (_) =>
+                                          _switchToCustomerMode(context),
                                     ),
                                     Divider(
                                         height: 1,
@@ -1324,6 +1340,58 @@ class _ManagerSettingViewState extends State<ManagerSettingView>
     } catch (e) {
       print('직원 수 조회 중 오류 발생: $e');
       return 0;
+    }
+  }
+
+  Future<void> _switchToCustomerMode(BuildContext context) async {
+    try {
+      final result = await showDialog<bool>(
+        context: context,
+        builder: (context) {
+          final theme = context.watch<ThemeService>().theme;
+          return AlertDialog(
+            title: Text('고객 모드로 전환', style: theme.typo.headline2),
+            content: Text(
+              '고객 모드로 전환하시겠습니까?\n언제든지 다시 매니저 모드로 돌아올 수 있습니다.',
+              style: theme.typo.body1,
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(context, false),
+                child: Text('취소', style: theme.typo.body1),
+              ),
+              TextButton(
+                onPressed: () => Navigator.pop(context, true),
+                child: Text(
+                  '전환',
+                  style: theme.typo.body1.copyWith(
+                    color: theme.color.primary,
+                  ),
+                ),
+              ),
+            ],
+          );
+        },
+      );
+
+      if (result == true) {
+        // 고객 메인 화면으로 이동
+        Navigator.pushAndRemoveUntil(
+          context,
+          MaterialPageRoute(
+            builder: (context) => const CustomerMainView(),
+          ),
+          (route) => false, // 모든 이전 라우트 제거
+        );
+      }
+    } catch (e) {
+      print('고객 모드 전환 중 오류: $e');
+      showCustomToast(
+        context: context,
+        message: '고객 모드 전환에 실패했습니다.',
+        theme: context.read<ThemeService>().theme,
+        isSuccess: false,
+      );
     }
   }
 }

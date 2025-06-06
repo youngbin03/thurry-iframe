@@ -166,8 +166,75 @@ class FirebaseAuthService extends ChangeNotifier {
       final snapshot = await backupRef.get();
 
       if (snapshot.exists) {
-        // 기존 데이터 복원
-        await _database.ref('users/$uid').set(snapshot.value);
+        final userRef = _database.ref('users/$uid');
+        final currentSnapshot = await userRef.get();
+
+        if (currentSnapshot.exists) {
+          // 현재 데이터가 있는 경우, 등록 완료 여부 확인
+          final currentData =
+              Map<String, dynamic>.from(currentSnapshot.value as Map);
+
+          // 등록이 완료된 사용자는 복원하지 않음 (데이터 보호)
+          if (currentData['isRegistrationComplete'] == true) {
+            print('### 디버깅: 등록 완료된 사용자 - 데이터 복원 건너뜀 (데이터 보호)');
+            await backupRef.remove(); // 백업 데이터만 삭제
+            return;
+          }
+
+          // 등록이 진행 중인 사용자도 복원하지 않음
+          if (currentData['registrationInProgress'] == true) {
+            print('### 디버깅: 등록 진행 중인 사용자 - 데이터 복원 건너뜀');
+            await backupRef.remove(); // 백업 데이터만 삭제
+            return;
+          }
+
+          // 중요한 필드가 이미 있는 경우도 복원하지 않음
+          if ((currentData['name'] != null && currentData['name'] != '') ||
+              (currentData['phoneNumber'] != null &&
+                  currentData['phoneNumber'] != '') ||
+              (currentData['role'] != null && currentData['role'] != '')) {
+            print('### 디버깅: 중요 데이터 존재 - 데이터 복원 건너뜀');
+            await backupRef.remove(); // 백업 데이터만 삭제
+            return;
+          }
+
+          // 여기까지 왔다면 정말 필요한 경우에만 복원
+          final backupData = Map<String, dynamic>.from(snapshot.value as Map);
+
+          // 백업 데이터도 빈 값이면 복원하지 않음
+          if ((backupData['name'] == null || backupData['name'] == '') &&
+              (backupData['phoneNumber'] == null ||
+                  backupData['phoneNumber'] == '')) {
+            print('### 디버깅: 백업 데이터도 비어있음 - 복원 건너뜀');
+            await backupRef.remove();
+            return;
+          }
+
+          // 중요한 필드들은 현재 데이터를 우선시하고, 빈 값으로는 덮어쓰지 않음
+          final mergedData = Map<String, dynamic>.from(currentData);
+
+          // 백업 데이터에서 유효한 값만 병합
+          if (backupData['name'] != null &&
+              backupData['name'] != '' &&
+              (currentData['name'] == null || currentData['name'] == '')) {
+            mergedData['name'] = backupData['name'];
+          }
+          if (backupData['phoneNumber'] != null &&
+              backupData['phoneNumber'] != '' &&
+              (currentData['phoneNumber'] == null ||
+                  currentData['phoneNumber'] == '')) {
+            mergedData['phoneNumber'] = backupData['phoneNumber'];
+          }
+
+          // 병합된 데이터로 업데이트
+          await userRef.update(mergedData);
+          print('### 디버깅: 사용자 데이터 병합 복원 완료');
+        } else {
+          // 현재 데이터가 없는 경우에만 백업 데이터 복원
+          await userRef.set(snapshot.value);
+          print('### 디버깅: 사용자 데이터 전체 복원 완료');
+        }
+
         // 백업 데이터 삭제
         await backupRef.remove();
       }
