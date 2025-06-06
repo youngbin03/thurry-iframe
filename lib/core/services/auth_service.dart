@@ -1,6 +1,7 @@
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_database/firebase_database.dart';
+import 'package:firebase_app_check/firebase_app_check.dart';
 
 class AuthService {
   final FirebaseAuth _auth = FirebaseAuth.instance;
@@ -9,11 +10,13 @@ class AuthService {
   /// [phoneNumber] 예시: '+821012345678'
   /// [codeSent]: 인증번호 전송 성공 시 콜백
   /// [codeAutoRetrievalTimeout]: 만료 시 콜백
+  /// [verificationFailed]: 인증 실패 시 콜백 (선택사항)
   Future<void> verifyPhoneNumber(
     String phoneNumber,
     Function(String verificationId, int? resendToken) codeSent,
-    Function(String verificationId) codeAutoRetrievalTimeout,
-  ) async {
+    Function(String verificationId) codeAutoRetrievalTimeout, {
+    Function(FirebaseAuthException)? verificationFailed,
+  }) async {
     await _auth.verifyPhoneNumber(
       phoneNumber: phoneNumber,
       // 자동 인증(문자 도착) 성공 시
@@ -23,7 +26,13 @@ class AuthService {
       },
       verificationFailed: (FirebaseAuthException e) {
         // 인증 문자 전송 실패 시
-        // 필요하다면 throw Exception(e.message);
+        print('🔴 SMS 인증 실패: ${e.code} - ${e.message}');
+        if (verificationFailed != null) {
+          verificationFailed(e);
+        } else {
+          // 기본 오류 처리
+          throw Exception('SMS 인증 실패: ${e.message}');
+        }
       },
       codeSent: codeSent, // (String verificationId, int? resendToken)
       codeAutoRetrievalTimeout: codeAutoRetrievalTimeout,
@@ -151,5 +160,13 @@ class AuthService {
     } catch (e) {
       print('### 사용자 데이터 복구 오류: $e');
     }
+  }
+
+  // 개발 환경에서 App Check 디버그 모드 활성화
+  Future<void> initializeAppCheck() async {
+    await FirebaseAppCheck.instance.activate(
+      // 개발 환경에서는 디버그 제공자 사용
+      androidProvider: AndroidProvider.debug,
+    );
   }
 }

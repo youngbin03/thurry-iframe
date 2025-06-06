@@ -53,7 +53,7 @@ android {
         // For more information, see: https://docs.flutter.dev/deployment/android#reviewing-the-gradle-build-configuration.
         minSdkVersion 23
         targetSdk = flutter.targetSdkVersion
-        versionCode = 9
+        versionCode = 11
         versionName = "1.0.0"
         
     }
@@ -70,8 +70,8 @@ android {
     buildTypes {
         release {
             signingConfig signingConfigs.release
-            minifyEnabled false
-            shrinkResources false
+            minifyEnabled true
+            shrinkResources true
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
         }
     }
@@ -82,5 +82,7 @@ flutter {
 }
 
 dependencies {
-    coreLibraryDesugaring 'com.android.tools:desugar_jdk_libs:2.0.4' // ✅ 추가!
+    coreLibraryDesugaring 'com.android.tools:desugar_jdk_libs:2.0.4'
+    // Firebase App Check 라이브러리 추가
+    implementation 'com.google.firebase:firebase-appcheck-playintegrity:18.0.0'
 }

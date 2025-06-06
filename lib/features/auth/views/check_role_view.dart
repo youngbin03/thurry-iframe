@@ -36,16 +36,41 @@ class _CheckRoleViewState extends State<CheckRoleView> {
     User? user = FirebaseAuth.instance.currentUser;
 
     if (user != null) {
+      print('🟢 역할 업데이트 시작: $role (UID: ${user.uid})');
+
       final database = FirebaseDatabase.instance;
       final userRef = database.ref("users/${user.uid}");
 
-      // 현재 사용자 정보를 업데이트합니다.
-      await userRef.update({
-        "role": role,
-      });
-      print("Firebase에 role: $role 업데이트 완료");
+      try {
+        // 현재 사용자 정보를 먼저 확인
+        final snapshot = await userRef.get();
+        Map<String, dynamic> currentData = {};
+
+        if (snapshot.exists) {
+          currentData = Map<String, dynamic>.from(snapshot.value as Map);
+          print('🟢 기존 사용자 데이터: $currentData');
+        }
+
+        // 역할 정보 업데이트
+        currentData['role'] = role;
+        currentData['updatedAt'] = ServerValue.timestamp;
+
+        // 전체 데이터를 다시 저장하여 확실히 업데이트
+        await userRef.set(currentData);
+        print('🟢 역할 업데이트 완료: $currentData');
+
+        // 업데이트 확인
+        final verifySnapshot = await userRef.get();
+        if (verifySnapshot.exists) {
+          final verifyData = verifySnapshot.value as Map<dynamic, dynamic>;
+          print('🟢 업데이트 검증: ${verifyData['role']}');
+        }
+      } catch (e) {
+        print('🔴 역할 업데이트 실패: $e');
+        rethrow;
+      }
     } else {
-      print("로그인된 사용자가 없습니다.");
+      print("🔴 로그인된 사용자가 없습니다.");
     }
   }
 
@@ -53,32 +78,52 @@ class _CheckRoleViewState extends State<CheckRoleView> {
     final user = FirebaseAuth.instance.currentUser;
     if (user == null) {
       // 사용자가 로그인되어 있지 않은 경우 처리
-      print("로그인된 사용자가 없습니다.");
+      print("🔴 로그인된 사용자가 없습니다.");
       return;
     }
 
-    if (selectedRole == 'manager') {
-      _updateUserRole('manager');
-      Navigator.push(
-        context,
-        MaterialPageRoute(
-          builder: (context) => ManagerRegisterView(
-            loginType: widget.loginType,
-            user: user,
+    print('🟢 역할 제출 시작: $selectedRole');
+
+    try {
+      await _updateUserRole(selectedRole!);
+
+      // 역할 업데이트 후 잠시 대기
+      await Future.delayed(const Duration(milliseconds: 300));
+
+      if (selectedRole == 'manager') {
+        print('🟢 매니저 등록 화면으로 이동');
+        Navigator.push(
+          context,
+          MaterialPageRoute(
+            builder: (context) => ManagerRegisterView(
+              loginType: widget.loginType,
+              user: user,
+            ),
           ),
-        ),
-      );
-    } else {
-      _updateUserRole('customer');
-      Navigator.pushReplacement(
-        context,
-        MaterialPageRoute(
-          builder: (context) => CustomerRegisterView(
-            loginType: widget.loginType,
-            user: user,
+        );
+      } else {
+        print('🟢 고객 등록 화면으로 이동');
+        Navigator.pushReplacement(
+          context,
+          MaterialPageRoute(
+            builder: (context) => CustomerRegisterView(
+              loginType: widget.loginType,
+              user: user,
+            ),
           ),
-        ),
-      );
+        );
+      }
+    } catch (e) {
+      print('🔴 역할 제출 중 오류: $e');
+      // 오류 발생 시 사용자에게 알림
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('역할 설정 중 오류가 발생했습니다. 다시 시도해주세요.'),
+            backgroundColor: Colors.red,
+          ),
+        );
+      }
     }
   }
 
