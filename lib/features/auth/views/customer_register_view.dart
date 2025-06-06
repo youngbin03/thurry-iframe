@@ -157,26 +157,6 @@ class _CustomerRegisterViewState extends State<CustomerRegisterView>
     );
   }
 
-  //==================== 오류 메시지 처리 ====================
-  String _getErrorMessage(FirebaseAuthException e) {
-    switch (e.code) {
-      case 'invalid-phone-number':
-        return '잘못된 전화번호 형식입니다.';
-      case 'too-many-requests':
-        return '너무 많은 요청이 발생했습니다. 잠시 후 다시 시도해주세요.';
-      case 'quota-exceeded':
-        return '일일 SMS 할당량이 초과되었습니다.';
-      case 'app-not-authorized':
-        return '앱이 SMS 인증을 사용할 권한이 없습니다.';
-      case 'missing-phone-number':
-        return '전화번호가 누락되었습니다.';
-      case 'captcha-check-failed':
-        return '보안 검증에 실패했습니다. 다시 시도해주세요.';
-      default:
-        return e.message ?? '알 수 없는 오류가 발생했습니다.';
-    }
-  }
-
   //==================== 타이머 관련 ====================
   void _startTimer() {
     _timer?.cancel();
@@ -247,13 +227,6 @@ class _CustomerRegisterViewState extends State<CustomerRegisterView>
           // codeAutoRetrievalTimeout 콜백
           setState(() {
             _verificationId = verificationId;
-            _isRequestingVerification = false;
-          });
-        },
-        verificationFailed: (FirebaseAuthException e) {
-          // verificationFailed 콜백
-          setState(() {
-            _verificationError = 'SMS 인증 실패: ${_getErrorMessage(e)}';
             _isRequestingVerification = false;
           });
         },
