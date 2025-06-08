@@ -4,7 +4,8 @@ class UserService {
   final FirebaseDatabase _database = FirebaseDatabase.instance;
 
   // 사용자 정보 업데이트
-  Future<void> updateUserDetails(String uid, String name, String phone, String email) async {
+  Future<void> updateUserDetails(
+      String uid, String name, String phone, String email) async {
     try {
       final userRef = _database.ref("users/$uid");
 
@@ -23,8 +24,8 @@ class UserService {
   }
 
   // 매장 생성
-  Future<void> createStore(String uid, String shopname, String address, String businessNumber,
-      String? bankName, String accountNumber) async {
+  Future<void> createStore(String uid, String shopname, String address,
+      String businessNumber, String? bankName, String accountNumber) async {
     try {
       final storesRef = _database.ref("stores");
       final newStoreRef = storesRef.push();

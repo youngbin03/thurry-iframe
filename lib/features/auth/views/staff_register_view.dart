@@ -130,237 +130,118 @@ class _StaffRegisterViewState extends State<StaffRegisterView> {
     return phoneNumber.length == 11;
   }
 
-  Future<void> _completeRegistration() async {
+  Future<void> _registerStaff() async {
+    if (!_formKey.currentState!.validate() || _selectedStore == null) {
+      return;
+    }
+
+    setState(() {
+      _isLoading = true;
+    });
+
     try {
-      // 폼 검증
-      if (!_formKey.currentState!.validate()) {
-        print('### 디버깅: 폼 검증 실패');
-        Fluttertoast.showToast(msg: '입력 정보를 확인해주세요.');
-        return;
-      }
-
-      if (_selectedStore == null) {
-        print('### 디버깅: 매장 선택 안됨');
-        Fluttertoast.showToast(msg: '매장을 선택해주세요.');
-        return;
-      }
-
-      setState(() => _isLoading = true);
-
       final currentUser = FirebaseAuth.instance.currentUser;
       if (currentUser == null) {
-        throw Exception('로그인된 사용자가 없습니다.');
+        throw Exception('로그인이 필요합니다.');
       }
 
-      final trimmedName = _nameController.text.trim();
-      final originalPhone = _phoneController.text.trim();
-      final cleanPhone = originalPhone.replaceAll(RegExp(r'[^0-9]'), '');
-
-      print(
-          '### 디버깅: 저장할 이름(trim 후): "$trimmedName", 길이: ${trimmedName.length}');
-      print('### 디버깅: 전화번호 (원본): $originalPhone');
-      print('### 디버깅: 전화번호 (숫자만): $cleanPhone');
-      print('### 디버깅: 최종 전화번호: $cleanPhone');
-
-      // Firebase Auth displayName 업데이트
-      await currentUser.updateDisplayName(trimmedName);
-      print('### 디버깅: Firebase Auth displayName 업데이트 성공: $trimmedName');
+      print('=== 직원 등록 시작 ===');
+      print('사용자 UID: ${currentUser.uid}');
 
       final database = FirebaseDatabase.instance;
       final userRef = database.ref('users/${currentUser.uid}');
 
-      // 기존 사용자 데이터 확인
-      final existingSnapshot = await userRef.get();
-      Map<String, dynamic> existingData = {};
+      // 입력 데이터 정리
+      final name = _nameController.text.trim();
+      final phoneNumber =
+          _phoneController.text.replaceAll(RegExp(r'[^0-9]'), '');
+      final storeId = _selectedStore!['id'] as String;
+      final storeName = _selectedStore!['name'] as String;
 
-      if (existingSnapshot.exists) {
-        existingData = Map<String, dynamic>.from(existingSnapshot.value as Map);
-        print('### 디버깅: 기존 사용자 데이터: $existingData');
+      print('이름: $name');
+      print('전화번호: $phoneNumber');
+      print('매장: $storeName ($storeId)');
 
-        // 기존 역할이 다른 경우 경고 및 덮어쓰기 진행
-        if (existingData['role'] != null && existingData['role'] != 'staff') {
-          print('### 디버깅: 기존 역할(${existingData['role']})에서 직원으로 변경');
-        }
-      }
+      // Firebase Auth displayName 업데이트
+      await currentUser.updateDisplayName(name);
 
-      // 등록 진행 중 플래그 설정 (데이터 복원 방지)
-      await userRef.update({'registrationInProgress': true});
-
-      print('### 디버깅: 핵심 필드 개별 업데이트 시작');
-
-      // 직원 등록을 위한 완전한 데이터 세트 (기존 데이터 완전 덮어쓰기)
-      final completeUserData = {
-        'name': trimmedName,
-        'displayName': trimmedName,
-        'phoneNumber': cleanPhone,
+      // 사용자 데이터 업데이트 (모든 필요한 정보를 한 번에)
+      final userData = {
+        'name': name,
+        'phoneNumber': phoneNumber,
         'role': 'staff',
         'approvalStatus': 'pending',
-        'storeId': _selectedStore!['id'],
+        'storeId': storeId,
         'isRegistrationComplete': true,
         'updatedAt': DateTime.now().millisecondsSinceEpoch,
-        'loginType': existingData['loginType'] ?? 'kakao',
-        'createdAt':
-            existingData['createdAt'] ?? DateTime.now().millisecondsSinceEpoch,
-        // 매니저 관련 필드들은 제거하거나 초기화
-        'businessNumber': '',
-        'accountNumber': '',
-        'bankName': '',
-        // FCM 토큰은 유지
-        if (existingData['fcmTokens'] != null)
-          'fcmTokens': existingData['fcmTokens'],
       };
 
-      print('### 디버깅: 업데이트할 데이터: $completeUserData');
+      print('업데이트할 사용자 데이터: $userData');
+      await userRef.update(userData);
 
-      // 전체 데이터를 한 번에 설정 (덮어쓰기)
-      await userRef.set(completeUserData);
-      print('### 디버깅: 모든 필드 완전 덮어쓰기 완료');
-
-      // 검증 (최대 3회 시도)
-      bool verificationSuccess = false;
-      for (int attempt = 1; attempt <= 3; attempt++) {
-        print('### 디버깅: 검증 시도 $attempt/3');
-
-        await Future.delayed(const Duration(milliseconds: 500));
-
-        final verifySnapshot = await userRef.get();
-        if (verifySnapshot.exists) {
-          final verifyData =
-              Map<String, dynamic>.from(verifySnapshot.value as Map);
-
-          final verifyName = verifyData['name']?.toString() ?? '';
-          final verifyPhone = verifyData['phoneNumber']?.toString() ?? '';
-          final verifyRole = verifyData['role']?.toString() ?? '';
-
-          print('### 디버깅: 검증 $attempt - name: "$verifyName"');
-          print('### 디버깅: 검증 $attempt - phoneNumber: "$verifyPhone"');
-          print('### 디버깅: 검증 $attempt - role: "$verifyRole"');
-
-          if (verifyName == trimmedName &&
-              verifyPhone == cleanPhone &&
-              verifyRole == 'staff') {
-            print('### 디버깅: 검증 성공 - 데이터가 올바르게 저장됨');
-            verificationSuccess = true;
-            break;
-          } else {
-            print('### 디버깅: 검증 실패 - 재시도 필요');
-            if (attempt < 3) {
-              // 재시도
-              await userRef.set(completeUserData);
-            }
-          }
-        }
-      }
-
-      if (!verificationSuccess) {
-        throw Exception('데이터 저장 검증에 실패했습니다.');
-      }
-
-      // 매장의 pending_staffs에 추가
-      final storeRef = database.ref('stores/${_selectedStore!['id']}');
-      final storeSnapshot = await storeRef.get();
-
-      if (!storeSnapshot.exists) {
-        throw Exception('선택한 매장을 찾을 수 없습니다.');
-      }
-
-      print('### 디버깅: 매장 존재 확인 완료: ${_selectedStore!['id']}');
-
+      // pending_staffs에 직원 정보 추가
       final pendingStaffData = {
-        'name': trimmedName,
-        'phoneNumber': cleanPhone,
+        'name': name,
+        'phoneNumber': phoneNumber,
         'email': currentUser.email ?? '',
         'photoURL': currentUser.photoURL ?? '',
         'registeredAt': DateTime.now().millisecondsSinceEpoch,
       };
 
-      print('### 디버깅: pending_staffs에 저장할 데이터: $pendingStaffData');
+      final pendingStaffPath =
+          'stores/$storeId/pending_staffs/${currentUser.uid}';
+      print('pending_staffs 저장 경로: $pendingStaffPath');
+      print('pending_staffs 데이터: $pendingStaffData');
 
-      final pendingStaffsRef =
-          storeRef.child('pending_staffs').child(currentUser.uid);
-      print(
-          '### 디버깅: 저장 경로: stores/${_selectedStore!['id']}/pending_staffs/${currentUser.uid}');
+      await database.ref(pendingStaffPath).set(pendingStaffData);
 
-      await pendingStaffsRef.set(pendingStaffData);
-      print('### 디버깅: pending_staffs 저장 완료');
-
-      // pending_staffs 저장 검증
-      final pendingVerifySnapshot = await pendingStaffsRef.get();
-      if (pendingVerifySnapshot.exists) {
-        print(
-            '### 디버깅: pending_staffs 저장 검증 성공: ${pendingVerifySnapshot.value}');
-      } else {
-        print('### 디버깅: pending_staffs 저장 검증 실패');
+      // 등록 완료 검증
+      final verifySnapshot = await userRef.get();
+      if (verifySnapshot.exists) {
+        final verifyData = verifySnapshot.value as Map<dynamic, dynamic>;
+        print('등록 완료 검증:');
+        print('- name: ${verifyData['name']}');
+        print('- phoneNumber: ${verifyData['phoneNumber']}');
+        print('- role: ${verifyData['role']}');
+        print('- approvalStatus: ${verifyData['approvalStatus']}');
       }
 
-      // 등록 진행 플래그 제거
-      await userRef.child('registrationInProgress').remove();
-      print('### 디버깅: 등록 진행 플래그 제거 완료');
-
-      // 최종 검증 (플래그 제거 후)
-      await Future.delayed(const Duration(milliseconds: 500));
-      final finalSnapshot = await userRef.get();
-      if (finalSnapshot.exists) {
-        final finalData = finalSnapshot.value as Map<dynamic, dynamic>;
-        print('### 디버깅: 최종 검증 - name: "${finalData['name']}"');
-        print('### 디버깅: 최종 검증 - phoneNumber: "${finalData['phoneNumber']}"');
-        print('### 디버깅: 최종 검증 - role: "${finalData['role']}"');
-        print(
-            '### 디버깅: 최종 검증 - approvalStatus: "${finalData['approvalStatus']}"');
-        print(
-            '### 디버깅: 최종 검증 - registrationInProgress: "${finalData['registrationInProgress']}"');
-
-        // 최종 검증에서도 데이터가 손실된 경우 경고
-        if (finalData['name'] != trimmedName ||
-            finalData['phoneNumber'] != cleanPhone) {
-          print('### 경고: 최종 검증에서 데이터 손실 감지!');
-          print('### 경고: 예상 name: "$trimmedName", 실제: "${finalData['name']}"');
-          print(
-              '### 경고: 예상 phone: "$cleanPhone", 실제: "${finalData['phoneNumber']}"');
-
-          // 마지막 복구 시도
-          await userRef.update({
-            'name': trimmedName,
-            'phoneNumber': cleanPhone,
-            'displayName': trimmedName,
-          });
-          print('### 디버깅: 마지막 복구 시도 완료');
-        }
-      }
+      print('=== 직원 등록 완료 ===');
 
       if (mounted) {
-        Fluttertoast.showToast(msg: '직원 등록 신청이 완료되었습니다.\n매니저의 승인을 기다려주세요.');
+        Fluttertoast.showToast(
+          msg: '직원 등록이 완료되었습니다. 매장 승인을 기다려주세요.',
+          toastLength: Toast.LENGTH_LONG,
+          gravity: ToastGravity.BOTTOM,
+          backgroundColor: Colors.black,
+          textColor: Colors.white,
+          fontSize: 16.0,
+        );
 
-        // 고객 메인 화면으로 이동
         Navigator.pushAndRemoveUntil(
           context,
-          MaterialPageRoute(
-            builder: (context) => const CustomerMainView(),
-          ),
+          MaterialPageRoute(builder: (context) => const CustomerMainView()),
           (route) => false,
         );
       }
     } catch (e) {
-      print('직원 등록 중 오류: $e');
-
-      // 오류 발생 시에도 등록 진행 플래그 제거
-      try {
-        final currentUser = FirebaseAuth.instance.currentUser;
-        if (currentUser != null) {
-          await FirebaseDatabase.instance
-              .ref('users/${currentUser.uid}/registrationInProgress')
-              .remove();
-        }
-      } catch (cleanupError) {
-        print('플래그 정리 중 오류: $cleanupError');
-      }
+      print('직원 등록 오류: $e');
 
       if (mounted) {
-        Fluttertoast.showToast(msg: '직원 등록 중 오류가 발생했습니다: ${e.toString()}');
+        Fluttertoast.showToast(
+          msg: '직원 등록 중 오류가 발생했습니다: $e',
+          toastLength: Toast.LENGTH_LONG,
+          gravity: ToastGravity.BOTTOM,
+          backgroundColor: Colors.red,
+          textColor: Colors.white,
+          fontSize: 16.0,
+        );
       }
     } finally {
       if (mounted) {
-        setState(() => _isLoading = false);
+        setState(() {
+          _isLoading = false;
+        });
       }
     }
   }
@@ -549,7 +430,7 @@ class _StaffRegisterViewState extends State<StaffRegisterView> {
             isEnabled: _nameController.text.isNotEmpty &&
                 _phoneController.text.isNotEmpty &&
                 _selectedStore != null,
-            onPressed: _completeRegistration,
+            onPressed: _registerStaff,
           ),
         ),
         if (_isLoading)

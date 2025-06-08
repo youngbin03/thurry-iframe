@@ -148,8 +148,34 @@ class _LoginViewState extends State<LoginView> {
               ),
             );
           }
+        } else if (role == 'staff') {
+          print(
+              "🔍 LoginView: staff 역할 처리 - 승인상태: ${userData['approvalStatus']}");
+          print("🔍 LoginView: staff 역할 처리 - storeId: ${userData['storeId']}");
+
+          // staff 역할인 경우 승인 상태와 storeId 확인
+          String approvalStatus = userData['approvalStatus'] ?? '';
+          String? storeId = userData['storeId'];
+
+          if (approvalStatus == 'approved' &&
+              storeId != null &&
+              storeId.isNotEmpty) {
+            print("🔍 LoginView: 승인된 staff → ManagerMainView로 이동");
+            Navigator.pushAndRemoveUntil(
+              context,
+              MaterialPageRoute(builder: (context) => const ManagerMainView()),
+              (route) => false,
+            );
+          } else {
+            print("🔍 LoginView: 미승인 staff → CustomerMainView로 이동");
+            Navigator.pushAndRemoveUntil(
+              context,
+              MaterialPageRoute(builder: (context) => const CustomerMainView()),
+              (route) => false,
+            );
+          }
         } else {
-          print('🟡 역할 미지정 - CheckRole 화면으로 이동');
+          print("🔍 LoginView: 알 수 없는 역할 ($role) → CheckRoleView로 이동");
           Navigator.pushReplacement(
             context,
             MaterialPageRoute(

@@ -98,7 +98,8 @@ class _ManagerRegisterViewState extends State<ManagerRegisterView> {
 
   @override
   void dispose() {
-    _saveTemporaryData();
+    // 사용자가 이미 직원으로 등록된 경우 임시 데이터 저장하지 않음
+    _checkUserRoleAndSaveTemporaryData();
     _nameController.dispose();
     _phoneController.dispose();
     _emailController.dispose();
@@ -107,6 +108,31 @@ class _ManagerRegisterViewState extends State<ManagerRegisterView> {
     _businessNumberController.dispose();
     _accountNumberController.dispose();
     super.dispose();
+  }
+
+  Future<void> _checkUserRoleAndSaveTemporaryData() async {
+    try {
+      final database = FirebaseDatabase.instance;
+      final userRef = database.ref('users/${widget.user.uid}');
+      final snapshot = await userRef.get();
+
+      if (snapshot.exists) {
+        final userData = snapshot.value as Map<dynamic, dynamic>;
+        final role = userData['role']?.toString() ?? '';
+
+        // 직원으로 등록된 경우 임시 데이터 저장하지 않음
+        if (role == 'staff') {
+          print('사용자가 이미 직원으로 등록됨 - 임시 데이터 저장 건너뜀');
+          return;
+        }
+      }
+
+      // 매니저 등록 중인 경우에만 임시 데이터 저장
+      await _saveTemporaryData();
+    } catch (e) {
+      print('사용자 역할 확인 중 오류: $e');
+      // 오류 발생 시 임시 데이터 저장하지 않음 (안전한 방향으로)
+    }
   }
 
   String? _validatePhoneNumber(String? value) {
@@ -204,7 +230,8 @@ class _ManagerRegisterViewState extends State<ManagerRegisterView> {
         "phoneNumber": cleanPhoneNumber,
         "email": _emailController.text,
         "storeName": _storeNameController.text,
-        "storeAddress": _storeAddressController.text,//구글은 상세 주소가 잘 안받아와져서 일단 지번으로 위치 추적하기로함
+        "storeAddress": _storeAddressController
+            .text, //구글은 상세 주소가 잘 안받아와져서 일단 지번으로 위치 추적하기로함
         "businessNumber": cleanBusinessNumber,
         "bankName": selectedBank,
         "accountNumber": _accountNumberController.text,
@@ -583,29 +610,29 @@ class _ManagerRegisterViewState extends State<ManagerRegisterView> {
                       // 기존의 매장 주소 입력 위젯을 아래와 같이 수정합니다.
                       const SizedBox(height: 24),
                       CustomTextField(
-                      controller: _storeAddressController,
-                              hintText: '매장 주소 검색',
-                              readOnly: true,
-                              onTap: () async {
-                                final result = await Navigator.push(
-                                  context,
-                                  MaterialPageRoute(
-                                    builder: (context) => KakaoAddressSearchScreen(),
-                                  ),
-                                );
-                                if (result != null && result is String) {
-                                  setState(() {
-                                    _storeAddressController.text = result;
-                                  });
-                                }
-                              },
+                        controller: _storeAddressController,
+                        hintText: '매장 주소 검색',
+                        readOnly: true,
+                        onTap: () async {
+                          final result = await Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (context) => KakaoAddressSearchScreen(),
                             ),
-                            const SizedBox(height: 12),
-                            // 추가: 상세주소 입력 필드
-                            CustomTextField(
-                              controller: _storeDetailAddressController,
-                              hintText: '상세주소 입력',
-                            ),
+                          );
+                          if (result != null && result is String) {
+                            setState(() {
+                              _storeAddressController.text = result;
+                            });
+                          }
+                        },
+                      ),
+                      const SizedBox(height: 12),
+                      // 추가: 상세주소 입력 필드
+                      CustomTextField(
+                        controller: _storeDetailAddressController,
+                        hintText: '상세주소 입력',
+                      ),
                       const SizedBox(height: 24),
                       CustomTextField(
                         controller: _businessNumberController,

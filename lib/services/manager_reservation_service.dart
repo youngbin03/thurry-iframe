@@ -198,53 +198,74 @@ class ManagerReservationService extends ChangeNotifier {
 
   Stream<List<Reservation>> getStoreReservationsByStatus(
       String storeId, String status) {
+    print('DEBUG: 예약 조회 시작 - 매장 ID: $storeId, 상태: $status');
+
+    // 특정 예약 ID 직접 조회 (디버깅용)
+    _debugSpecificReservation('-OSEbkWJyOLZAOwQohx3');
+
     return _database
         .child('reservations')
         .orderByChild('storeId')
         .equalTo(storeId)
         .onValue
         .map((event) {
-      if (event.snapshot.value == null) return [];
+      print('DEBUG: Firebase 응답 받음 - exists: ${event.snapshot.exists}');
+
+      if (event.snapshot.value == null) {
+        print('DEBUG: 예약 데이터가 null입니다');
+        return [];
+      }
 
       try {
         final Map<String, dynamic> rawData =
             Map<String, dynamic>.from(event.snapshot.value as Map);
+        print('DEBUG: 전체 예약 수: ${rawData.length}');
+
         final List<Reservation> reservations = [];
 
         rawData.forEach((key, value) {
+          print(
+              'DEBUG: 예약 확인 - ID: $key, 상태: ${value['status']}, 요청 상태: $status');
+
           if (value['status'] == status) {
             try {
+              // null 값 안전 처리
               final Map<String, dynamic> reservationMap = {
                 'id': key,
-                'createdAt': value['createdAt'],
-                'items': List<Map<String, dynamic>>.from(
-                  (value['items'] as List).map((item) => {
-                        'imageUrl': item['imageUrl'],
-                        'price': item['price'],
-                        'productName': item['productName'],
-                        'quantity': item['quantity'],
-                      }),
-                ),
-                'paymentMethod': value['paymentMethod'],
-                'pickupTime': value['pickupTime'],
-                'reservationNum': value['reservationNum'],
-                'status': value['status'],
-                'storeId': value['storeId'],
-                'storeName': value['storeName'],
-                'totalAmount': value['totalAmount'],
-                'userId': value['userId'],
+                'createdAt': value['createdAt'] ?? '',
+                'items': value['items'] != null
+                    ? List<Map<String, dynamic>>.from(
+                        (value['items'] as List).map((item) => {
+                              'imageUrl': item['imageUrl'] ?? '',
+                              'price': item['price'] ?? 0,
+                              'productName': item['productName'] ?? '',
+                              'quantity': item['quantity'] ?? 0,
+                            }),
+                      )
+                    : [],
+                'paymentMethod': value['paymentMethod'] ?? '',
+                'pickupTime': value['pickupTime'] ?? '',
+                'reservationNum': value['reservationNum'] ?? '',
+                'status': value['status'] ?? '',
+                'storeId': value['storeId'] ?? '',
+                'storeName': value['storeName'] ?? '',
+                'totalAmount': value['totalAmount'] ?? 0,
+                'userId': value['userId'] ?? '',
               };
 
               reservations.add(Reservation.fromJson(reservationMap));
+              print('DEBUG: 예약 추가됨 - ${value['reservationNum'] ?? 'Unknown'}');
             } catch (e) {
-              print('개별 예약 변환 에러: $e');
+              print('DEBUG: 개별 예약 변환 에러: $e');
+              print('DEBUG: 문제가 된 데이터: $value');
             }
           }
         });
 
+        print('DEBUG: 필터링된 예약 수: ${reservations.length}');
         return reservations..sort((a, b) => b.createdAt.compareTo(a.createdAt));
       } catch (e) {
-        print('데이터 변환 에러: $e');
+        print('DEBUG: 데이터 변환 에러: $e');
         return [];
       }
     });
@@ -268,30 +289,34 @@ class ManagerReservationService extends ChangeNotifier {
         rawData.forEach((key, value) {
           if (statuses.contains(value['status'])) {
             try {
+              // null 값 안전 처리
               final Map<String, dynamic> reservationMap = {
                 'id': key,
-                'createdAt': value['createdAt'],
-                'items': List<Map<String, dynamic>>.from(
-                  (value['items'] as List).map((item) => {
-                        'imageUrl': item['imageUrl'],
-                        'price': item['price'],
-                        'productName': item['productName'],
-                        'quantity': item['quantity'],
-                      }),
-                ),
-                'paymentMethod': value['paymentMethod'],
-                'pickupTime': value['pickupTime'],
-                'reservationNum': value['reservationNum'],
-                'status': value['status'],
-                'storeId': value['storeId'],
-                'storeName': value['storeName'],
-                'totalAmount': value['totalAmount'],
-                'userId': value['userId'],
+                'createdAt': value['createdAt'] ?? '',
+                'items': value['items'] != null
+                    ? List<Map<String, dynamic>>.from(
+                        (value['items'] as List).map((item) => {
+                              'imageUrl': item['imageUrl'] ?? '',
+                              'price': item['price'] ?? 0,
+                              'productName': item['productName'] ?? '',
+                              'quantity': item['quantity'] ?? 0,
+                            }),
+                      )
+                    : [],
+                'paymentMethod': value['paymentMethod'] ?? '',
+                'pickupTime': value['pickupTime'] ?? '',
+                'reservationNum': value['reservationNum'] ?? '',
+                'status': value['status'] ?? '',
+                'storeId': value['storeId'] ?? '',
+                'storeName': value['storeName'] ?? '',
+                'totalAmount': value['totalAmount'] ?? 0,
+                'userId': value['userId'] ?? '',
               };
 
               reservations.add(Reservation.fromJson(reservationMap));
             } catch (e) {
               print('개별 예약 변환 에러: $e');
+              print('문제가 된 데이터: $value');
             }
           }
         });
@@ -443,5 +468,23 @@ class ManagerReservationService extends ChangeNotifier {
     } catch (e) {
       print('자동 예약 거절 처리 중 오류 발생: $e');
     }
+  }
+
+  void _debugSpecificReservation(String reservationId) {
+    _database.child('reservations').child(reservationId).get().then((snapshot) {
+      if (snapshot.exists) {
+        final data = snapshot.value as Map<dynamic, dynamic>;
+        print('DEBUG: 특정 예약 데이터 조회 성공');
+        print('DEBUG: 예약 ID: $reservationId');
+        print('DEBUG: 매장 ID: ${data['storeId']}');
+        print('DEBUG: 상태: ${data['status']}');
+        print('DEBUG: 예약번호: ${data['reservationNum']}');
+        print('DEBUG: 전체 데이터: $data');
+      } else {
+        print('DEBUG: 예약 ID $reservationId를 찾을 수 없음');
+      }
+    }).catchError((error) {
+      print('DEBUG: 예약 조회 중 에러: $error');
+    });
   }
 }

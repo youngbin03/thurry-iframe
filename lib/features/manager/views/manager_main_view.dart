@@ -35,35 +35,67 @@ class _ManagerMainViewState extends State<ManagerMainView> {
   }
 
   Future<void> _initializeStoreId() async {
+    print('🚀 === ManagerMainView._initializeStoreId 시작 ===');
     final authService = context.read<FirebaseAuthService>();
     final userId = authService.getCurrentUserUid();
 
+    print('🔍 getCurrentUserUid(): $userId');
+
     if (userId != null) {
       try {
+        print('📖 사용자 데이터 조회 시작...');
         final database = FirebaseDatabase.instance;
         final userRef = database.ref("users/$userId");
         final snapshot = await userRef.get();
+
+        print('📊 snapshot.exists: ${snapshot.exists}');
 
         if (snapshot.exists) {
           final userData = snapshot.value as Map<dynamic, dynamic>;
 
           // 직원의 경우 승인 상태를 우선 확인
           final role = userData['role'] as String?;
+          print('=== ManagerMainView 직원 처리 시작 ===');
+          print('사용자 역할: "$role"');
+          print('전체 사용자 데이터: $userData');
+
+          print('🔍 role == "staff" 체크: ${role == 'staff'}');
           if (role == 'staff') {
+            print('✅ 직원 계정 확인됨');
             final approvalStatus = userData['approvalStatus'] as String?;
+            final storeIdFromData = userData['storeId'] as String?;
+
+            print(
+                '승인 상태: "$approvalStatus" (타입: ${approvalStatus.runtimeType})');
+            print(
+                'storeId: "$storeIdFromData" (타입: ${storeIdFromData.runtimeType})');
+            print(
+                '🔍 approvalStatus == "approved" 체크: ${approvalStatus == 'approved'}');
+
             if (approvalStatus == 'approved') {
+              print('✅ 승인된 직원 - storeId 확인 중');
               // 승인된 직원은 storeId만 확인
               final String? id = userData['storeId'] as String?;
+              print('🔍 storeId != null 체크: ${id != null} (id: "$id")');
               if (id != null) {
+                print('✅ storeId 존재함 - ManagerMainView 유지');
                 setState(() {
                   storeId = id;
                   storeName = userData['storeName'] ?? '';
                   _isLoading = false;
                 });
+                print('✅ setState 완료 - 처리 종료');
                 return; // 직원은 여기서 처리 완료
+              } else {
+                print('❌ storeId가 null - CheckRoleView로 이동');
               }
+            } else {
+              print('❌ 미승인 직원 - CheckRoleView로 이동');
+              print('승인 상태가 "approved"가 아님: "$approvalStatus"');
             }
+
             // 미승인 직원이거나 storeId가 없는 경우 체크롤뷰로 이동
+            print('🔄 CheckRoleView로 리다이렉트 실행');
             if (mounted) {
               Navigator.pushReplacement(
                 context,
@@ -77,9 +109,14 @@ class _ManagerMainViewState extends State<ManagerMainView> {
             return;
           }
 
+          print('🔍 role == "manager" 로직 진입');
           // 매니저의 경우 기존 로직 유지
           // 사용자 등록이 완료되지 않은 경우 처리
+          final isRegistrationComplete = userData['isRegistrationComplete'];
+          print(
+              '🔍 isRegistrationComplete != true 체크: ${isRegistrationComplete != true}');
           if (userData['isRegistrationComplete'] != true) {
+            print('❌ 매니저 등록 미완료 - CheckRoleView로 이동');
             if (mounted) {
               Navigator.pushReplacement(
                 context,
@@ -93,15 +130,19 @@ class _ManagerMainViewState extends State<ManagerMainView> {
             return;
           }
 
+          print('✅ 매니저 등록 완료됨 - storeId 확인 중');
           final String? id = userData['storeId'] as String?;
+          print('🔍 매니저 storeId != null 체크: ${id != null} (id: "$id")');
           if (id != null) {
+            print('✅ 매니저 storeId 존재함 - setState 실행');
             setState(() {
               storeId = id;
               storeName = userData['storeName'] ?? '';
               _isLoading = false;
             });
           } else {
-            // 스토어 ID가 없는 경우 적절한 화면으로 리디렉션
+            // 등록이 완료되었지만 storeId가 없는 경우 - 데이터 불일치 상황
+            print('❌ 등록 완료된 사용자이지만 storeId가 없습니다. 매장 등록 화면으로 이동합니다.');
             if (mounted) {
               Navigator.pushReplacement(
                 context,
@@ -117,6 +158,7 @@ class _ManagerMainViewState extends State<ManagerMainView> {
           }
         } else {
           // 사용자 정보가 없는 경우
+          print('❌ 사용자 정보 없음 - LoginView로 이동');
           if (mounted) {
             Navigator.pushReplacement(context,
                 MaterialPageRoute(builder: (context) => const LoginView()));
@@ -124,9 +166,11 @@ class _ManagerMainViewState extends State<ManagerMainView> {
         }
       } catch (e) {
         // 오류 로그 한 번만 기록
-        print('스토어 정보 조회 중 오류 발생: $e');
+        print('❌ 스토어 정보 조회 중 오류 발생: $e');
         setState(() => _isLoading = false);
       }
+    } else {
+      print('❌ userId가 null입니다');
     }
   }
 
