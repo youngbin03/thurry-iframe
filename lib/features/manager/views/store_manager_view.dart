@@ -206,6 +206,74 @@ class _StoreManagerViewState extends State<StoreManagerView> {
     }
   }
 
+  // 새로고침 메서드 추가
+  Future<void> _refreshStoreData() async {
+    try {
+      final user = FirebaseAuth.instance.currentUser;
+      if (user != null) {
+        final storeService = context.read<StoreService>();
+
+        final storeId = await storeService.getStoreIdByUserId(user.uid);
+
+        if (storeId != null) {
+          _storeId = storeId;
+          final snapshot =
+              await FirebaseDatabase.instance.ref('stores/$storeId').get();
+
+          if (snapshot.exists) {
+            final storeData = snapshot.value as Map<dynamic, dynamic>;
+            setState(() {
+              _store = Store.fromJson(storeData);
+              _nameController.text = _store?.name ?? '';
+              _addressController.text = _store?.address ?? '';
+              _openingTimeController.text = _store?.openingTime ?? '';
+              _closingTimeController.text = _store?.closingTime ?? '';
+              _discountRateController.text =
+                  storeData['discountRate']?.toString() ?? '0';
+
+              // imageUrls 필드에서 이미지 URL 가져오기
+              if (storeData['imageUrls'] != null) {
+                storeImages =
+                    List<String>.from(storeData['imageUrls'] as List<dynamic>);
+              } else {
+                storeImages = [];
+              }
+
+              products = _store?.products ?? [];
+
+              // 초기값 저장
+              _initialName = _nameController.text;
+              _initialAddress = _addressController.text;
+              _initialOpeningTime = _openingTimeController.text;
+              _initialClosingTime = _closingTimeController.text;
+              _initialDiscountRate = _discountRateController.text;
+              _initialImages = List<String>.from(storeImages);
+
+              _isInitialized = true; // 초기화 완료 표시
+              _hasChanges = false; // 변경사항 초기화
+            });
+
+            // 새로고침 성공 메시지
+            showCustomToast(
+              context: context,
+              message: '매장 정보가 새로고침되었습니다.',
+              theme: context.read<ThemeService>().theme,
+              isSuccess: true,
+            );
+          }
+        }
+      }
+    } catch (e) {
+      print('매장 데이터 새로고침 실패: $e');
+      showCustomToast(
+        context: context,
+        message: '새로고침에 실패했습니다.',
+        theme: context.read<ThemeService>().theme,
+        isSuccess: false,
+      );
+    }
+  }
+
   Future<void> _pickImage() async {
     final ImagePicker picker = ImagePicker();
     final XFile? image = await picker.pickImage(source: ImageSource.gallery);
@@ -295,22 +363,29 @@ class _StoreManagerViewState extends State<StoreManagerView> {
                     ),
                   ],
                 ),
-                body: Form(
-                  key: _formKey,
-                  child: SingleChildScrollView(
-                    padding: EdgeInsets.only(
-                      top: 12,
-                      bottom: MediaQuery.of(context).padding.bottom + 100,
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        _buildImageManager(theme),
-                        const SizedBox(height: 16),
-                        _buildBasicInfo(theme),
-                        const SizedBox(height: 16),
-                        _buildMenuManager(theme),
-                      ],
+                body: RefreshIndicator(
+                  onRefresh: _refreshStoreData,
+                  color: theme.color.primary,
+                  backgroundColor: theme.color.surface,
+                  child: Form(
+                    key: _formKey,
+                    child: SingleChildScrollView(
+                      physics:
+                          const AlwaysScrollableScrollPhysics(), // 스크롤 가능하도록 설정
+                      padding: EdgeInsets.only(
+                        top: 12,
+                        bottom: MediaQuery.of(context).padding.bottom + 100,
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          _buildImageManager(theme),
+                          const SizedBox(height: 16),
+                          _buildBasicInfo(theme),
+                          const SizedBox(height: 16),
+                          _buildMenuManager(theme),
+                        ],
+                      ),
                     ),
                   ),
                 ),
