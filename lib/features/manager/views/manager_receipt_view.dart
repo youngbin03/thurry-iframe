@@ -65,7 +65,7 @@ class _ManagerReceiptViewState extends State<ManagerReceiptView>
       print('DEBUG: 현재 사용자 ID를 찾을 수 없음');
       return;
     }
-    //print('DEBUG: 현재 사용자 ID: $userId');
+    print('DEBUG: 현재 사용자 ID: $userId');
 
     try {
       final storesRef = FirebaseDatabase.instance.ref().child('stores');
@@ -76,21 +76,50 @@ class _ManagerReceiptViewState extends State<ManagerReceiptView>
         return;
       }
 
-      // stores의 모든 매장을 순회하며 staffs 배열에 현재 사용자 ID가 있는지 확인
+      // stores의 모든 매장을 순회하며 ownerId 또는 staffs에 현재 사용자 ID가 있는지 확인
       final stores = storesSnapshot.value as Map;
       String? foundStoreId;
       String? closingTime;
 
-      stores.forEach((key, value) {
-        if (value is Map && value['staffs'] is List) {
-          final staffs = List<String>.from(value['staffs']);
-          //print('DEBUG: 매장 ${value['name']} staffs 확인: $staffs');
+      stores.forEach((storeKey, value) {
+        if (value is Map) {
+          print('DEBUG: 매장 확인 - Key: $storeKey, Name: ${value['name']}');
 
-          if (staffs.contains(userId)) {
-            foundStoreId = value['id'] as String;
-            closingTime = value['closingTime'] as String?; // 마감시간 가져오기
-            //print('DEBUG: 매장 발견! ID: $foundStoreId');
+          // ownerId 확인
+          if (value['ownerId'] == userId) {
+            foundStoreId = storeKey; // Firebase 키값 사용
+            closingTime = value['closingTime'] as String?;
+            print('DEBUG: 매장 소유자로 발견! ID: $foundStoreId');
             return;
+          }
+
+          // staffs 확인 (List 또는 Map 형태 모두 처리)
+          final staffsData = value['staffs'];
+          if (staffsData != null) {
+            print(
+                'DEBUG: staffs 데이터 타입: ${staffsData.runtimeType}, 값: $staffsData');
+
+            bool isStaff = false;
+            if (staffsData is List) {
+              final staffs = staffsData
+                  .cast<String?>()
+                  .where((s) => s != null)
+                  .cast<String>()
+                  .toList();
+              print('DEBUG: List 형태 staffs 확인 결과: ${staffs.contains(userId)}');
+              isStaff = staffs.contains(userId);
+            } else if (staffsData is Map) {
+              print(
+                  'DEBUG: Map 형태 staffs 확인 결과: ${staffsData.values.contains(userId)}');
+              isStaff = staffsData.values.contains(userId);
+            }
+
+            if (isStaff) {
+              foundStoreId = storeKey; // Firebase 키값 사용
+              closingTime = value['closingTime'] as String?;
+              print('DEBUG: 직원으로 매장 발견! ID: $foundStoreId');
+              return;
+            }
           }
         }
       });
@@ -100,10 +129,10 @@ class _ManagerReceiptViewState extends State<ManagerReceiptView>
           _currentStoreId = foundStoreId;
           _storeClosingTime = closingTime;
         });
-        //print('DEBUG: 현재 매장 ID 설정됨: $_currentStoreId');
+        print('DEBUG: 현재 매장 ID 설정됨: $_currentStoreId');
         _setupReservationListener();
       } else {
-        //print('DEBUG: 사용자가 속한 매장을 찾을 수 없음');
+        print('DEBUG: 사용자가 속한 매장을 찾을 수 없음');
       }
     } catch (e) {
       print('DEBUG: 매장 조회 중 에러 발생: $e');
@@ -180,6 +209,33 @@ class _ManagerReceiptViewState extends State<ManagerReceiptView>
     final managerReservationService =
         context.watch<ManagerReservationService>();
 
+    // _currentStoreId가 null이면 로딩 표시
+    if (_currentStoreId == null) {
+      return Scaffold(
+        appBar: AppBar(
+          automaticallyImplyLeading: false,
+          title: Text('예약 관리', style: theme.typo.headline1),
+        ),
+        body: Center(
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              CircularProgressIndicator(
+                color: theme.color.primary,
+              ),
+              const SizedBox(height: 16),
+              Text(
+                '매장 정보를 불러오는 중...',
+                style: theme.typo.body1.copyWith(
+                  color: theme.color.subtext,
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
     return Scaffold(
       appBar: AppBar(
         automaticallyImplyLeading: false,
@@ -204,11 +260,11 @@ class _ManagerReceiptViewState extends State<ManagerReceiptView>
         controller: _tabController,
         children: [
           ReservationListTab(
-            storeId: widget.storeId,
+            storeId: _currentStoreId!, // widget.storeId 대신 _currentStoreId 사용
             status: 'pending',
           ),
           ReservationListTab(
-            storeId: widget.storeId,
+            storeId: _currentStoreId!, // widget.storeId 대신 _currentStoreId 사용
             status: 'ready',
           ),
         ],
@@ -406,6 +462,9 @@ class _ReservationListTabState extends State<ReservationListTab>
                         widget.status,
                       ),
                 builder: (context, snapshot) {
+                  print(
+                      'DEBUG: ReservationListTab - storeId: ${widget.storeId}, status: ${widget.status}');
+
                   if (snapshot.connectionState == ConnectionState.waiting) {
                     return const Center(child: CircularProgressIndicator());
                   }

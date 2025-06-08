@@ -1165,11 +1165,12 @@ class _StoreManagerViewState extends State<StoreManagerView> {
                       filled: true,
                       fillColor: theme.color.hintContainer,
                     ),
-                    value: _openingTimeController.text.isNotEmpty
+                    value: _openingTimeController.text.isNotEmpty &&
+                            _openingTimes.contains(_openingTimeController.text)
                         ? _openingTimeController.text
                         : null,
                     hint: Text('시작 시간'),
-                    items: _openingTimes.map((time) {
+                    items: _openingTimes.toSet().toList().map((time) {
                       return DropdownMenuItem<String>(
                         value: time,
                         child: Text(time),
@@ -1219,7 +1220,14 @@ class _StoreManagerViewState extends State<StoreManagerView> {
                       filled: true,
                       fillColor: theme.color.hintContainer,
                     ),
-                    value: _closingTimeController.text.isNotEmpty
+                    value: _closingTimeController.text.isNotEmpty &&
+                            _openingTimeController.text.isNotEmpty &&
+                            _closingTimes
+                                .where((time) =>
+                                    _compareTime(
+                                        _openingTimeController.text, time) <
+                                    0)
+                                .contains(_closingTimeController.text)
                         ? _closingTimeController.text
                         : null,
                     hint: Text('종료 시간'),
@@ -1228,8 +1236,10 @@ class _StoreManagerViewState extends State<StoreManagerView> {
                         : _closingTimes
                             .where((time) =>
                                 _compareTime(
-                                    _openingTimeController.text, time) <=
+                                    _openingTimeController.text, time) <
                                 0)
+                            .toSet() // 중복 제거
+                            .toList()
                             .map((time) {
                             return DropdownMenuItem<String>(
                               value: time,

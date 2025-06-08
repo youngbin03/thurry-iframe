@@ -4,6 +4,7 @@ import 'package:firebase_database/firebase_database.dart';
 
 class AuthService {
   final FirebaseAuth _auth = FirebaseAuth.instance;
+  final FirebaseDatabase _database = FirebaseDatabase.instance;
 
   /// 문자 전송(OTP 요청)
   /// [phoneNumber] 예시: '+821012345678'
@@ -61,8 +62,7 @@ class AuthService {
             }
           } else {
             // Firebase 데이터베이스에서 해당 전화번호 가진 사용자 찾기
-            final database = FirebaseDatabase.instance;
-            final snapshot = await database
+            final snapshot = await _database
                 .ref('users')
                 .orderByChild('phoneNumber')
                 .equalTo(_formatPhoneNumber(smsCode))
@@ -119,37 +119,97 @@ class AuthService {
 
   /// 사용자 데이터에서 name 필드가 비어있는지 확인하고 복구합니다.
   Future<void> repairUserData() async {
+    final user = _auth.currentUser;
+    if (user == null) return;
+
     try {
-      final User? currentUser = _auth.currentUser;
-      if (currentUser == null) return;
-
-      final database = FirebaseDatabase.instance;
-      final userRef = database.ref('users/${currentUser.uid}');
-
+      final userRef = _database.ref('users/${user.uid}');
       final snapshot = await userRef.get();
+
       if (!snapshot.exists) return;
 
       final userData = snapshot.value as Map<dynamic, dynamic>;
-      final String? name = userData['name']?.toString();
-      final String? displayName = userData['displayName']?.toString();
 
-      print('### 데이터 복구 검사: name="$name", displayName="$displayName"');
+      // 등록 진행 중인 경우 복구하지 않음
+      if (userData['registrationInProgress'] == true) {
+        print('### 등록 진행 중이므로 데이터 복구 건너뜀');
+        return;
+      }
 
-      // name이 비어있고 displayName이 있는 경우 복구
-      if ((name == null || name.isEmpty) &&
-          displayName != null &&
-          displayName.isNotEmpty) {
-        print('### name 필드 복구 시작: "$displayName"로 설정');
+      // staff 역할인 경우 데이터 복구하지 않음
+      final userRole = userData['role']?.toString() ?? '';
+      if (userRole == 'staff') {
+        print('### 직원 계정이므로 데이터 복구 건너뜀');
+        return;
+      }
 
-        // name 필드 업데이트
-        await userRef.update({'name': displayName});
+      // approvalStatus가 pending인 경우 복구하지 않음 (직원 등록 중)
+      final approvalStatus = userData['approvalStatus']?.toString() ?? '';
+      if (approvalStatus == 'pending') {
+        print('### 승인 대기 중인 계정이므로 데이터 복구 건너뜀');
+        return;
+      }
 
-        // 검증
-        final verifySnapshot = await userRef.child('name').get();
-        print('### name 필드 복구 결과: "${verifySnapshot.value}"');
+      // storeId가 있고 role이 staff인 경우 복구하지 않음
+      final storeId = userData['storeId']?.toString() ?? '';
+      if (storeId.isNotEmpty && userRole == 'staff') {
+        print('### 매장에 소속된 직원 계정이므로 데이터 복구 건너뜀');
+        return;
+      }
+
+      final currentName = userData['name']?.toString() ?? '';
+      final currentPhoneNumber = userData['phoneNumber']?.toString() ?? '';
+      final displayName = user.displayName ?? '';
+
+      print(
+          '### 데이터 복구 검사: name="$currentName", displayName="$displayName", phoneNumber="$currentPhoneNumber"');
+
+      // 실제로 복구가 필요한지 확인
+      bool needsRepair = false;
+      Map<String, dynamic> repairData = {};
+
+      // name이 비어있고 displayName이 있는 경우에만 복구
+      if (currentName.isEmpty && displayName.isNotEmpty) {
+        print('### name 필드 복구 필요: "$displayName"로 설정');
+        repairData['name'] = displayName;
+        needsRepair = true;
+      }
+
+      // phoneNumber가 비어있는 경우 백업에서 복구 시도
+      if (currentPhoneNumber.isEmpty) {
+        print('### phoneNumber 필드가 비어있음 - 백업 데이터 확인');
+        final backupSnapshot =
+            await _database.ref('userBackups/${user.uid}').get();
+
+        if (backupSnapshot.exists) {
+          final backupData = backupSnapshot.value as Map<dynamic, dynamic>;
+          final backupPhoneNumber = backupData['phoneNumber']?.toString() ?? '';
+
+          if (backupPhoneNumber.isNotEmpty) {
+            print('### 백업에서 phoneNumber 복구: "$backupPhoneNumber"');
+            repairData['phoneNumber'] = backupPhoneNumber;
+            needsRepair = true;
+          }
+        }
+      }
+
+      // 복구가 필요한 경우에만 업데이트
+      if (needsRepair) {
+        print('### 데이터 복구 시작: $repairData');
+        await userRef.update(repairData);
+
+        // 복구 후 검증
+        final verifySnapshot = await userRef.get();
+        if (verifySnapshot.exists) {
+          final verifyData = verifySnapshot.value as Map<dynamic, dynamic>;
+          print('### 복구 후 name: "${verifyData['name']}"');
+          print('### 복구 후 phoneNumber: "${verifyData['phoneNumber']}"');
+        }
+      } else {
+        print('### 데이터 복구 불필요 - 모든 필드가 정상');
       }
     } catch (e) {
-      print('### 사용자 데이터 복구 오류: $e');
+      print('### 데이터 복구 중 오류: $e');
     }
   }
 }
