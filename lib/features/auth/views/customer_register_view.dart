@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 import 'package:Thurry/core/services/auth_service.dart';
 import 'package:Thurry/features/auth/views/check_role_view.dart';
 import 'package:Thurry/features/customer/views/customer_main_view.dart';
@@ -86,8 +87,19 @@ class _CustomerRegisterViewState extends State<CustomerRegisterView>
     _loadExistingData();
     WidgetsBinding.instance.addObserver(this);
     _nameController.addListener(() => setState(() {}));
-    _phoneController.addListener(() => setState(() {}));
+    _phoneController.addListener(() {
+      setState(() {});
+      // Android에서는 전화번호 입력 시 자동으로 인증 완료 처리
+      if (Platform.isAndroid && _phoneController.text.isNotEmpty) {
+        _isVerified = true;
+      }
+    });
     _verificationCodeController.addListener(() => setState(() {}));
+
+    // Android에서는 전화번호 인증을 건너뛰고 바로 약관 동의로 이동
+    if (Platform.isAndroid) {
+      _isVerified = true;
+    }
   }
 
   @override
@@ -449,10 +461,14 @@ class _CustomerRegisterViewState extends State<CustomerRegisterView>
       final database = FirebaseDatabase.instance;
       final userRef = database.ref('users/${user.uid}');
 
+      // 전화번호 정리 (Android에서도 입력받은 전화번호 저장)
+      final phoneNumber =
+          _phoneController.text.replaceAll(RegExp(r'[^0-9]'), '');
+
       // 사용자 정보 업데이트
       await userRef.update({
         'name': _nameController.text, // 이름 추가
-        'phoneNumber': _phoneController.text,
+        'phoneNumber': phoneNumber,
         'isRegistrationComplete': true,
         'role': 'customer',
         'loginType': widget.loginType,
@@ -626,7 +642,7 @@ class _CustomerRegisterViewState extends State<CustomerRegisterView>
                 ),
                 const SizedBox(height: 24),
 
-                // 전화번호 입력
+                // 전화번호 입력 (Android에서도 표시)
                 Row(
                   children: [
                     Expanded(
@@ -643,7 +659,8 @@ class _CustomerRegisterViewState extends State<CustomerRegisterView>
                         validator: _validatePhoneNumber,
                       ),
                     ),
-                    if (_isVerificationCodeSent) ...[
+                    // Android가 아니고 인증번호가 전송된 경우에만 재발송 버튼 표시
+                    if (!Platform.isAndroid && _isVerificationCodeSent) ...[
                       const SizedBox(width: 12),
                       Expanded(
                         flex: 4,
@@ -698,8 +715,8 @@ class _CustomerRegisterViewState extends State<CustomerRegisterView>
                 ),
                 const SizedBox(height: 24),
 
-                // 인증번호 입력
-                if (_isVerificationCodeSent) ...[
+                // Android가 아니고 인증번호가 전송된 경우에만 인증번호 입력 필드 표시
+                if (!Platform.isAndroid && _isVerificationCodeSent) ...[
                   CustomTextField(
                     controller: _verificationCodeController,
                     hintText: '인증번호 6자리 입력',
@@ -815,7 +832,9 @@ class _CustomerRegisterViewState extends State<CustomerRegisterView>
         floatingActionButton: BottomButton(
           text: _isVerified
               ? '가입 완료하기'
-              : (_isVerificationCodeSent ? '인증하기' : '인증번호 요청하기'),
+              : (Platform.isAndroid
+                  ? '가입 완료하기'
+                  : (_isVerificationCodeSent ? '인증하기' : '인증번호 요청하기')),
           onPressed: _isVerified
               ? (serviceAgreementChecked &&
                       personalInfoChecked &&
@@ -825,22 +844,33 @@ class _CustomerRegisterViewState extends State<CustomerRegisterView>
                       await _completeRegistration();
                     }
                   : () {})
-              : (_isVerificationCodeSent
-                  ? () async {
-                      FocusScope.of(context).unfocus();
-                      await _verifyCode();
+              : (Platform.isAndroid
+                  ? () {
+                      // Android에서는 전화번호 입력 시 바로 약관 동의로 이동
+                      if (_isPhoneNumberValid) {
+                        setState(() {
+                          _isVerified = true;
+                        });
+                      }
                     }
-                  : () async {
-                      FocusScope.of(context).unfocus();
-                      await _handleVerificationRequest();
-                    }),
+                  : (_isVerificationCodeSent
+                      ? () async {
+                          FocusScope.of(context).unfocus();
+                          await _verifyCode();
+                        }
+                      : () async {
+                          FocusScope.of(context).unfocus();
+                          await _handleVerificationRequest();
+                        })),
           isEnabled: _isVerified
               ? (serviceAgreementChecked &&
                   personalInfoChecked &&
                   thirdPartyInfoChecked)
-              : (_isVerificationCodeSent
-                  ? _isVerificationCodeValid
-                  : _isPhoneNumberValid),
+              : (Platform.isAndroid
+                  ? _isPhoneNumberValid
+                  : (_isVerificationCodeSent
+                      ? _isVerificationCodeValid
+                      : _isPhoneNumberValid)),
         ),
       ),
     );

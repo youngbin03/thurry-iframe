@@ -17,7 +17,6 @@ import '../../../widgets/custom_text_field.dart';
 import '../../../core/services/firebase_auth_service.dart';
 import 'package:firebase_database/firebase_database.dart';
 import 'package:url_launcher/url_launcher.dart';
-import '../../manager/models/kakao_address_search_screen.dart';
 
 class ManagerRegisterView extends StatefulWidget {
   final String loginType;
@@ -611,21 +610,7 @@ class _ManagerRegisterViewState extends State<ManagerRegisterView> {
                       const SizedBox(height: 24),
                       CustomTextField(
                         controller: _storeAddressController,
-                        hintText: '매장 주소 검색',
-                        readOnly: true,
-                        onTap: () async {
-                          final result = await Navigator.push(
-                            context,
-                            MaterialPageRoute(
-                              builder: (context) => KakaoAddressSearchScreen(),
-                            ),
-                          );
-                          if (result != null && result is String) {
-                            setState(() {
-                              _storeAddressController.text = result;
-                            });
-                          }
-                        },
+                        hintText: '매장 주소 입력',
                       ),
                       const SizedBox(height: 12),
                       // 추가: 상세주소 입력 필드

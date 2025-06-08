@@ -39,8 +39,8 @@ class BottomButton extends StatelessWidget {
         tween: Tween<double>(
           begin: max(24,
               keyboardPadding > 0 ? keyboardPadding - 16 : bottomPadding ?? 12),
-          end: max(24,
-              keyboardPadding > 0 ? keyboardPadding - 16 : bottomPadding ?? 32),
+          end: max(
+              24, keyboardPadding > 0 ? keyboardPadding : bottomPadding ?? 16),
         ),
         builder: (context, value, child) => Container(
           padding: EdgeInsets.only(
