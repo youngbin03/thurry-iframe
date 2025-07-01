@@ -16,6 +16,8 @@ import '../services/cart_service.dart';
 import '../services/store_service.dart';
 import 'package:intl/intl.dart';
 import 'package:firebase_database/firebase_database.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+import '../../auth/views/login_view.dart';
 
 class StoreHomeView extends StatefulWidget {
   final String storeName;
@@ -173,6 +175,206 @@ class _StoreHomeViewState extends State<StoreHomeView> {
       print('새로고침 실패: $e');
       _refreshController.refreshFailed();
     }
+  }
+
+  // 로그인 확인 및 다이얼로그 표시
+  bool _checkLoginAndShowDialog() {
+    final user = FirebaseAuth.instance.currentUser;
+
+    if (user == null) {
+      // 비로그인 사용자인 경우 로그인 다이얼로그 표시
+      _showLoginDialog();
+      return false;
+    }
+
+    return true;
+  }
+
+  // 로그인 다이얼로그 표시
+  void _showLoginDialog() {
+    final theme = context.read<ThemeService>().theme;
+
+    showDialog(
+      context: context,
+      builder: (context) => Dialog(
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(24),
+        ),
+        elevation: 0,
+        backgroundColor: Colors.transparent,
+        child: Container(
+          padding: const EdgeInsets.all(24),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(24),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withOpacity(0.1),
+                blurRadius: 20,
+                offset: const Offset(0, 10),
+              ),
+            ],
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              // 떠리 로고
+              Container(
+                width: 80,
+                height: 80,
+                margin: const EdgeInsets.only(bottom: 20),
+                decoration: BoxDecoration(
+                  color: theme.color.primary.withOpacity(0.1),
+                  borderRadius: BorderRadius.circular(20),
+                ),
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(20),
+                  child: Image.asset(
+                    'assets/images/ThurryLogo2.png',
+                    width: 80,
+                    height: 80,
+                    fit: BoxFit.contain,
+                    errorBuilder: (context, error, stackTrace) {
+                      return Icon(
+                        Icons.shopping_bag_outlined,
+                        size: 40,
+                        color: theme.color.primary,
+                      );
+                    },
+                  ),
+                ),
+              ),
+
+              // 제목
+              Text(
+                '로그인이 필요해요',
+                style: theme.typo.headline2.copyWith(
+                  fontWeight: FontWeight.bold,
+                  color: theme.color.text,
+                ),
+                textAlign: TextAlign.center,
+              ),
+
+              const SizedBox(height: 12),
+
+              // 설명 텍스트
+              Text(
+                '장바구니에 상품을 담으려면\n로그인이 필요합니다',
+                style: theme.typo.body1.copyWith(
+                  color: theme.color.subtext,
+                  height: 1.5,
+                ),
+                textAlign: TextAlign.center,
+              ),
+
+              const SizedBox(height: 32),
+
+              // 버튼들
+              Row(
+                children: [
+                  // 취소 버튼
+                  Expanded(
+                    flex: 1,
+                    child: Container(
+                      height: 50,
+                      decoration: BoxDecoration(
+                        color: theme.color.surface,
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(
+                          color: theme.color.hint.withOpacity(0.3),
+                          width: 1,
+                        ),
+                      ),
+                      child: TextButton(
+                        onPressed: () => Navigator.pop(context),
+                        style: TextButton.styleFrom(
+                          foregroundColor: theme.color.subtext,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                        ),
+                        child: Text(
+                          '취소',
+                          style: theme.typo.body1.copyWith(
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+
+                  const SizedBox(width: 12),
+
+                  // 로그인 버튼
+                  Expanded(
+                    flex: 2,
+                    child: Container(
+                      height: 50,
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                          colors: [
+                            theme.color.primary,
+                            theme.color.primary.withOpacity(0.8),
+                          ],
+                          begin: Alignment.topLeft,
+                          end: Alignment.bottomRight,
+                        ),
+                        borderRadius: BorderRadius.circular(12),
+                        boxShadow: [
+                          BoxShadow(
+                            color: theme.color.primary.withOpacity(0.3),
+                            blurRadius: 8,
+                            offset: const Offset(0, 4),
+                          ),
+                        ],
+                      ),
+                      child: ElevatedButton(
+                        onPressed: () {
+                          Navigator.pop(context); // 다이얼로그 닫기
+                          Navigator.pushAndRemoveUntil(
+                            context,
+                            MaterialPageRoute(
+                                builder: (context) => const LoginView()),
+                            (route) => false,
+                          );
+                        },
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: Colors.transparent,
+                          foregroundColor: Colors.white,
+                          elevation: 0,
+                          shadowColor: Colors.transparent,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                        ),
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Icon(
+                              Icons.login_rounded,
+                              size: 20,
+                              color: Colors.white,
+                            ),
+                            const SizedBox(width: 8),
+                            Text(
+                              '로그인하기',
+                              style: theme.typo.body2.copyWith(
+                                color: Colors.white,
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 
   @override
@@ -402,6 +604,10 @@ class _StoreHomeViewState extends State<StoreHomeView> {
                               height: 28,
                             ),
                             onPressed: () {
+                              // 로그인 상태 확인
+                              if (!_checkLoginAndShowDialog()) {
+                                return;
+                              }
                               Navigator.pushNamed(context, '/cart_view');
                             },
                           ),
@@ -579,7 +785,13 @@ class _StoreHomeViewState extends State<StoreHomeView> {
                   top: 16,
                 ),
                 child: InkWell(
-                  onTap: () => Navigator.pushNamed(context, '/cart_view'),
+                  onTap: () {
+                    // 로그인 상태 확인
+                    if (!_checkLoginAndShowDialog()) {
+                      return;
+                    }
+                    Navigator.pushNamed(context, '/cart_view');
+                  },
                   child: Container(
                     height: 60,
                     decoration: BoxDecoration(
@@ -939,18 +1151,31 @@ class _StoreHomeViewState extends State<StoreHomeView> {
                                 _shakeKeys[menuId]?.currentState?.shake();
                                 return;
                               }
-                              cartService.addOrUpdateProduct(
-                                  product.name, 1, store);
+
+                              try {
+                                cartService.addOrUpdateProduct(
+                                    product.name, 1, store);
+                              } catch (e) {
+                                if (e.toString().contains('로그인이 필요합니다')) {
+                                  _showLoginDialog();
+                                }
+                              }
                             },
                           )
                         : CounterButton(
                             count: existingItem.count,
                             onCountChange: (newCount) {
-                              if (newCount == null) {
-                                cartService.delete([existingItem]);
-                              } else {
-                                cartService.addOrUpdateProduct(
-                                    product.name, newCount, store);
+                              try {
+                                if (newCount == null) {
+                                  cartService.delete([existingItem]);
+                                } else {
+                                  cartService.addOrUpdateProduct(
+                                      product.name, newCount, store);
+                                }
+                              } catch (e) {
+                                if (e.toString().contains('로그인이 필요합니다')) {
+                                  _showLoginDialog();
+                                }
                               }
                             },
                             color: theme.color.primary,

@@ -6,6 +6,7 @@ import '../models/store.dart';
 import '../util/immutable_helper.dart';
 import 'store_service.dart';
 import 'reservation_service.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 
 class CartService with ChangeNotifier {
   List<CartItem> cartItemList = const [];
@@ -16,6 +17,11 @@ class CartService with ChangeNotifier {
 
   void initialize(StoreService storeService) {
     _storeService = storeService;
+  }
+
+  // 로그인 상태 확인
+  bool _isUserLoggedIn() {
+    return FirebaseAuth.instance.currentUser != null;
   }
 
   List<CartItem> get selectedCartItemList {
@@ -48,6 +54,11 @@ class CartService with ChangeNotifier {
   }
 
   void add(CartItem newCartItem) {
+    // 로그인 확인
+    if (!_isUserLoggedIn()) {
+      throw Exception('로그인이 필요합니다');
+    }
+
     final currentStock = getStock(newCartItem.product.name) + newCartItem.count;
     if (currentStock >= newCartItem.count) {
       cartItemList = [...cartItemList, newCartItem].toImmutable();
@@ -56,7 +67,12 @@ class CartService with ChangeNotifier {
   }
 
   void update(int selectedIndex, CartItem newCartItem) {
+    // 로그인 확인 (수량 변경 시에만)
     final oldCartItem = cartItemList[selectedIndex];
+    if (oldCartItem.count != newCartItem.count && !_isUserLoggedIn()) {
+      throw Exception('로그인이 필요합니다');
+    }
+
     final quantityDiff = newCartItem.count - oldCartItem.count;
 
     // isSelected만 변경되는 경우는 재고 체크를 하지 않음
@@ -134,6 +150,11 @@ class CartService with ChangeNotifier {
       );
 
   void addOrUpdateProduct(String productName, int quantity, Store store) {
+    // 로그인 확인
+    if (!_isUserLoggedIn()) {
+      throw Exception('로그인이 필요합니다');
+    }
+
     final product = store.products.firstWhere(
       (p) => p.name == productName,
       orElse: () => Product(
