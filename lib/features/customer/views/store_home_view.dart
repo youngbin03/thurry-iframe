@@ -18,6 +18,7 @@ import 'package:intl/intl.dart';
 import 'package:firebase_database/firebase_database.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import '../../auth/views/login_view.dart';
+import 'package:Thurry/widgets/custom_toast.dart';
 
 class StoreHomeView extends StatefulWidget {
   final String storeName;
@@ -586,6 +587,34 @@ class _StoreHomeViewState extends State<StoreHomeView> {
                     onPressed: () => Navigator.pop(context),
                   ),
                   actions: [
+                    // 알림 버튼 추가
+                    Consumer<StoreService>(
+                      builder: (context, storeService, child) {
+                        final isEnabled =
+                            storeService.isStoreNotificationEnabled(store.id);
+                        return IconButton(
+                          icon: Icon(
+                            isEnabled
+                                ? Icons.notifications
+                                : Icons.notifications_outlined,
+                            size: 28,
+                            color: isEnabled
+                                ? theme.color.primary
+                                : theme.color.onPrimary,
+                          ),
+                          onPressed: () {
+                            storeService.toggleStoreNotification(store.id);
+                            showCustomToast(
+                              context: context,
+                              message: isEnabled
+                                  ? '${store.name} 매장 오픈 알림이 해제되었습니다'
+                                  : '${store.name} 매장 오픈 알림이 설정되었습니다',
+                              theme: theme,
+                            );
+                          },
+                        );
+                      },
+                    ),
                     Stack(
                       children: [
                         CounterBadge(
@@ -927,34 +956,19 @@ class _StoreHomeViewState extends State<StoreHomeView> {
           .child(today)
           .onValue,
       builder: (context, dailySnapshot) {
-        // dailyDiscounts에서 메뉴 정보 직접 가져오기
-        List<Product> availableProducts = [];
+        // 모든 메뉴를 표시하되 수량순으로 정렬
+        List<Product> availableProducts = List<Product>.from(store.products);
 
-        if (dailySnapshot.hasData &&
-            dailySnapshot.data!.snapshot.value != null) {
-          final dailyData =
-              dailySnapshot.data!.snapshot.value as Map<dynamic, dynamic>;
-          dailyData.forEach((key, value) {
-            final menuData = value as Map<dynamic, dynamic>;
-            final menuName = menuData['menuName'] as String;
-            // store.products에서 해당 메뉴 찾기
-            final product = store.products.firstWhere(
-              (p) => p.name == menuName,
-              orElse: () => Product(
-                name: '',
-                price: 0,
-                description: '',
-                imageUrl: '',
-                stock: 0,
-              ),
-            );
-            if (product.name.isNotEmpty) {
-              availableProducts.add(product);
-            }
-          });
-        }
+        // StoreService를 통해 각 메뉴의 수량 확인하고 정렬
+        final storeService = context.read<StoreService>();
+        availableProducts.sort((a, b) {
+          final stockA = storeService.getDailyStock(a.name);
+          final stockB = storeService.getDailyStock(b.name);
+          return stockB.compareTo(stockA); // 내림차순 정렬
+        });
 
-        if (availableProducts.isEmpty) {
+        // 매장에 등록된 메뉴가 없을 때만 EmptyView 표시
+        if (store.products.isEmpty) {
           return Container(
             padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 28),
             width: double.infinity,
@@ -983,46 +997,10 @@ class _StoreHomeViewState extends State<StoreHomeView> {
                 ),
                 const SizedBox(height: 24),
                 Text(
-                  '오늘의 할인 상품이 모두 소진되었어요',
+                  '등록된 메뉴가 없습니다',
                   style: theme.typo.headline4.copyWith(
                     color: theme.color.subtext,
                     fontWeight: FontWeight.w600,
-                  ),
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  '내일 새로운 상품으로 찾아뵙겠습니다!',
-                  style: theme.typo.body1.copyWith(
-                    color: theme.color.primary,
-                  ),
-                ),
-                const SizedBox(height: 24),
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 20,
-                    vertical: 12,
-                  ),
-                  decoration: BoxDecoration(
-                    color: theme.color.primary.withOpacity(0.1),
-                    borderRadius: BorderRadius.circular(30),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(
-                        Icons.notifications_none,
-                        size: 20,
-                        color: theme.color.primary,
-                      ),
-                      const SizedBox(width: 8),
-                      Text(
-                        '매장 오픈 알림 받기',
-                        style: theme.typo.body1.copyWith(
-                          color: theme.color.primary,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                    ],
                   ),
                 ),
               ],
@@ -1114,12 +1092,16 @@ class _StoreHomeViewState extends State<StoreHomeView> {
                         errorBuilder: (context, error, stackTrace) {
                           print('메뉴 이미지 로딩 에러: $error');
                           return Container(
-                            height: 120,
-                            color: theme.color.hintContainer,
+                            color: theme.color.background,
                             child: Center(
-                              child: Icon(
-                                Icons.image_not_supported,
-                                color: theme.color.subtext,
+                              child: SizedBox(
+                                width: MediaQuery.of(context).size.width * 0.2,
+                                height: MediaQuery.of(context).size.width * 0.2,
+                                child: Image.asset(
+                                  'assets/images/ThurryLogo2.png',
+                                  fit: BoxFit.contain,
+                                  color: theme.color.primary.withOpacity(0.7),
+                                ),
                               ),
                             ),
                           );
@@ -1149,6 +1131,12 @@ class _StoreHomeViewState extends State<StoreHomeView> {
                             () {
                               if (currentStock <= 0) {
                                 _shakeKeys[menuId]?.currentState?.shake();
+                                showCustomToast(
+                                  context: context,
+                                  message: '현재 품절된 상품입니다',
+                                  theme: theme,
+                                  isSuccess: false,
+                                );
                                 return;
                               }
 

@@ -43,6 +43,9 @@ class StoreService with ChangeNotifier {
 
   final Set<String> _loadedStoreImages = {}; // 프리로딩된 이미지 추적
 
+  // 매장별 알림 설정 상태 저장 (매장 ID를 키로 사용)
+  final Set<String> _notificationStores = {};
+
   List<Store> get stores => _searchQuery.isEmpty ? _stores : _filteredStores;
 
   // ─────────────────────────────────────────
@@ -385,11 +388,8 @@ class StoreService with ChangeNotifier {
       final store = getStoreByName(storeId);
       if (store == null) return [];
 
-      _availableProductsCache[storeId] = store.products.where((product) {
-        // 재고가 0보다 큰 상품만 반환
-        final stock = getDailyStock(product.name);
-        return stock > 0;
-      }).toList();
+      // 모든 상품 반환 (재고와 관계없이)
+      _availableProductsCache[storeId] = store.products;
     }
     return _availableProductsCache[storeId] ?? [];
   }
@@ -618,6 +618,36 @@ class StoreService with ChangeNotifier {
     }
   }
 
+  // ===== 매장 알림 관련 메서드들 =====
+
+  // 매장 알림 설정 토글
+  void toggleStoreNotification(String storeId) {
+    if (_notificationStores.contains(storeId)) {
+      _notificationStores.remove(storeId);
+    } else {
+      _notificationStores.add(storeId);
+    }
+    notifyListeners();
+  }
+
+  // 매장 알림 설정 상태 확인
+  bool isStoreNotificationEnabled(String storeId) {
+    return _notificationStores.contains(storeId);
+  }
+
+  // 매장 알림 설정 (직접 설정)
+  void setStoreNotification(String storeId, bool enabled) {
+    if (enabled) {
+      _notificationStores.add(storeId);
+    } else {
+      _notificationStores.remove(storeId);
+    }
+    notifyListeners();
+  }
+
+  // 모든 알림 설정된 매장 목록 가져오기
+  Set<String> get notificationStores => Set.from(_notificationStores);
+
   Future<void> loadStoreMenus(String storeId) async {
     final storeRef =
         FirebaseDatabase.instance.ref().child('stores').child(storeId);
@@ -655,14 +685,8 @@ class StoreService with ChangeNotifier {
   // 메뉴의 실시간 할인 정보를 가져오는 메서드
   Stream<List<Product>> getAvailableProductsStream(Store store) {
     return getDailyDiscountStream(store.id).map((discounts) {
-      return store.products.where((product) {
-        final menuDiscount = discounts.values.firstWhere(
-          (discount) => discount['menuName'] == product.name,
-          orElse: () => null,
-        );
-        return menuDiscount != null &&
-            (menuDiscount['quantity'] as int? ?? 0) > 0;
-      }).toList();
+      // 모든 상품 반환 (재고와 관계없이)
+      return store.products;
     });
   }
 }
