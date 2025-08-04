@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:math'; // Haversine 계산에 사용
 import 'package:flutter/material.dart';
 import 'package:firebase_database/firebase_database.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:http/http.dart' as http;
 import '../models/store.dart';
@@ -42,6 +43,9 @@ class StoreService with ChangeNotifier {
   final Map<String, Map<String, dynamic>> _dailyDiscountMap = {};
 
   final Set<String> _loadedStoreImages = {}; // 프리로딩된 이미지 추적
+
+  // 매장별 알림 설정 상태 저장 (매장 ID를 키로 사용)
+  final Set<String> _notificationStores = {};
 
   List<Store> get stores => _searchQuery.isEmpty ? _stores : _filteredStores;
 
@@ -143,6 +147,9 @@ class StoreService with ChangeNotifier {
 
         _stores[i] = store;
       }
+
+      // 알림 설정된 매장 목록 로드
+      await loadNotificationStores();
 
       notifyListeners();
     } catch (e) {
@@ -380,16 +387,24 @@ class StoreService with ChangeNotifier {
     return stock < 0 ? 0 : stock;
   }
 
+  // 실시간 재고 업데이트를 위한 직접 업데이트 메서드
+  void updateDailyStockDirectly(String productName, int quantity) {
+    _dailyStockMap[productName] = quantity;
+    // notifyListeners() 호출하지 않음 - StreamBuilder가 이미 rebuild 중
+  }
+
+  // UI 강제 업데이트를 위한 메서드
+  void forceNotifyListeners() {
+    notifyListeners();
+  }
+
   List<Product> getAvailableProducts(String storeId) {
     if (!_availableProductsCache.containsKey(storeId)) {
       final store = getStoreByName(storeId);
       if (store == null) return [];
 
-      _availableProductsCache[storeId] = store.products.where((product) {
-        // 재고가 0보다 큰 상품만 반환
-        final stock = getDailyStock(product.name);
-        return stock > 0;
-      }).toList();
+      // 모든 상품 반환 (재고와 관계없이)
+      _availableProductsCache[storeId] = store.products;
     }
     return _availableProductsCache[storeId] ?? [];
   }
@@ -517,12 +532,29 @@ class StoreService with ChangeNotifier {
   }
 
   int getStoreTotalStock(String storeId) {
-    if (!_dailyDiscountMap.containsKey(storeId)) return 0;
+    // 해당 매장의 모든 메뉴 수량을 _dailyStockMap에서 계산
+    final store = _stores.firstWhere((s) => s.id == storeId,
+        orElse: () => Store(
+              id: storeId,
+              name: '',
+              address: '',
+              closingTime: '',
+              openingTime: '',
+              remainingItems: 0,
+              walkingTime: '',
+              products: [],
+              discountRate: 0.0,
+              imageUrls: [],
+              latitude: 0.0,
+              longitude: 0.0,
+            ));
 
-    return _dailyDiscountMap[storeId]!.values.fold(
-          0,
-          (sum, menuData) => sum + (menuData['quantity'] as int? ?? 0),
-        );
+    if (store.name.isEmpty) return 0; // 매장을 찾을 수 없으면 0 반환
+
+    return store.products.fold(
+      0,
+      (sum, product) => sum + getDailyStock(product.name),
+    );
   }
 
   // 재고 업데이트
@@ -618,6 +650,73 @@ class StoreService with ChangeNotifier {
     }
   }
 
+  // ===== 매장 알림 관련 메서드들 =====
+
+  // 알림 설정된 매장 목록을 Firebase에서 로드
+  Future<void> loadNotificationStores() async {
+    try {
+      final user = FirebaseAuth.instance.currentUser;
+      if (user == null) return;
+
+      final snapshot =
+          await _database.ref('users/${user.uid}/notificationStores').get();
+      if (snapshot.exists) {
+        final storeIds = List<String>.from(snapshot.value as List? ?? []);
+        _notificationStores.clear();
+        _notificationStores.addAll(storeIds);
+        notifyListeners();
+      }
+    } catch (e) {
+      print('알림 매장 목록 로드 실패: $e');
+    }
+  }
+
+  // Firebase에 알림 설정 저장
+  Future<void> _saveNotificationStoresToFirebase() async {
+    try {
+      final user = FirebaseAuth.instance.currentUser;
+      if (user == null) return;
+
+      await _database
+          .ref('users/${user.uid}/notificationStores')
+          .set(_notificationStores.toList());
+    } catch (e) {
+      print('알림 설정 저장 실패: $e');
+    }
+  }
+
+  // 매장 알림 설정 토글 (Firebase 연동)
+  Future<void> toggleStoreNotification(String storeId) async {
+    if (_notificationStores.contains(storeId)) {
+      _notificationStores.remove(storeId);
+    } else {
+      _notificationStores.add(storeId);
+    }
+
+    await _saveNotificationStoresToFirebase();
+    notifyListeners();
+  }
+
+  // 매장 알림 설정 (직접 설정, Firebase 연동)
+  Future<void> setStoreNotification(String storeId, bool enabled) async {
+    if (enabled) {
+      _notificationStores.add(storeId);
+    } else {
+      _notificationStores.remove(storeId);
+    }
+
+    await _saveNotificationStoresToFirebase();
+    notifyListeners();
+  }
+
+  // 매장 알림 설정 상태 확인
+  bool isStoreNotificationEnabled(String storeId) {
+    return _notificationStores.contains(storeId);
+  }
+
+  // 모든 알림 설정된 매장 목록 가져오기
+  Set<String> get notificationStores => Set.from(_notificationStores);
+
   Future<void> loadStoreMenus(String storeId) async {
     final storeRef =
         FirebaseDatabase.instance.ref().child('stores').child(storeId);
@@ -655,14 +754,8 @@ class StoreService with ChangeNotifier {
   // 메뉴의 실시간 할인 정보를 가져오는 메서드
   Stream<List<Product>> getAvailableProductsStream(Store store) {
     return getDailyDiscountStream(store.id).map((discounts) {
-      return store.products.where((product) {
-        final menuDiscount = discounts.values.firstWhere(
-          (discount) => discount['menuName'] == product.name,
-          orElse: () => null,
-        );
-        return menuDiscount != null &&
-            (menuDiscount['quantity'] as int? ?? 0) > 0;
-      }).toList();
+      // 모든 상품 반환 (재고와 관계없이)
+      return store.products;
     });
   }
 }

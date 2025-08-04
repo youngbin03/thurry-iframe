@@ -17,7 +17,6 @@ import '../../../widgets/custom_text_field.dart';
 import '../../../core/services/firebase_auth_service.dart';
 import 'package:firebase_database/firebase_database.dart';
 import 'package:url_launcher/url_launcher.dart';
-import '../../manager/models/kakao_address_search_screen.dart';
 
 class ManagerRegisterView extends StatefulWidget {
   final String loginType;

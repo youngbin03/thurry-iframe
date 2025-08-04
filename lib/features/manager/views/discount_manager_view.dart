@@ -577,6 +577,15 @@ class DiscountManagerViewState extends State<DiscountManagerView>
                                     onTap: () {
                                       setState(() {
                                         _dailyStocks[product.id] = 1;
+                                        // 처음 추가되는 메뉴인 경우 전체 할인율 적용
+                                        if ((_dailyStocks[product.id] ?? 0) <=
+                                                1 &&
+                                            (_dailyDiscountRates[product.id] ??
+                                                    0.0) ==
+                                                0.0) {
+                                          _dailyDiscountRates[product.id] =
+                                              _globalDiscountRate;
+                                        }
                                         _handleChange();
                                       });
                                     },

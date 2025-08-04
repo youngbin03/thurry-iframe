@@ -82,17 +82,28 @@ class FirebaseAuthService extends ChangeNotifier {
   // 카카오 로그인 및 Firebase 인증
   Future<bool> signInWithKakaoAndFirebase() async {
     try {
+      print('🔵 카카오 로그인 시작');
       kakao_sdk.OAuthToken? token;
 
       if (await kakao_sdk.isKakaoTalkInstalled()) {
         try {
+          print('🔵 카카오톡으로 로그인 시도');
           token = await kakao_sdk.UserApi.instance.loginWithKakaoTalk();
         } catch (error) {
+          print('🔴 카카오톡 로그인 실패, 카카오 계정으로 시도: $error');
           token = await kakao_sdk.UserApi.instance.loginWithKakaoAccount();
         }
       } else {
+        print('🔵 카카오톡 미설치, 카카오 계정으로 로그인');
         token = await kakao_sdk.UserApi.instance.loginWithKakaoAccount();
       }
+
+      print('🔵 카카오 토큰 획득 성공');
+
+      // 카카오 사용자 정보 가져오기
+      final kakaoUser = await kakao_sdk.UserApi.instance.me();
+      final kakaoNickname = kakaoUser.properties?['nickname'] ?? 'Kakao User';
+      print('🔵 카카오 사용자 정보: $kakaoNickname (ID: ${kakaoUser.id})');
 
       // Firebase 인증 처리
       var provider = OAuthProvider("oidc.kakao");
@@ -101,35 +112,54 @@ class FirebaseAuthService extends ChangeNotifier {
         accessToken: token.accessToken,
       );
 
+      print('🔵 Firebase 인증 시도');
       UserCredential userCredential =
           await FirebaseAuth.instance.signInWithCredential(credential);
 
       if (userCredential.user != null) {
         final user = userCredential.user!;
+        print('🔵 Firebase 인증 성공: ${user.uid}');
+
         final userRef = _database.ref('users/${user.uid}');
         final snapshot = await userRef.get();
 
         if (!snapshot.exists) {
-          // 신규 사용자: 기본 값으로 생성 (registration 상태는 미완료)
-          await userRef.set({
+          print('🔵 신규 사용자 - 기본 데이터 생성');
+          // 신규 사용자: 카카오 정보를 포함한 기본 값으로 생성
+          final userData = {
             'isRegistrationComplete': false,
             'loginType': 'kakao',
             'createdAt': ServerValue.timestamp,
-          });
+            'displayName': kakaoNickname,
+            'kakaoId': kakaoUser.id.toString(),
+            'kakaoNickname': kakaoNickname,
+          };
+
+          await userRef.set(userData);
+          print('🔵 신규 사용자 데이터 저장 완료: $userData');
         } else {
-          // 기존 사용자인 경우 데이터는 그대로 유지하고, 필요시 일부 필드만 업데이트
+          print('🔵 기존 사용자 - 업데이트');
+          final existingData = snapshot.value as Map<dynamic, dynamic>;
+          print('🔵 기존 사용자 데이터: $existingData');
+
+          // 기존 사용자인 경우 카카오 정보 업데이트
           await userRef.update({
             'updatedAt': ServerValue.timestamp,
+            'displayName': kakaoNickname,
+            'kakaoNickname': kakaoNickname,
           });
+          print('🔵 기존 사용자 데이터 업데이트 완료');
         }
 
         await user.reload();
         await updateFcmToken();
+        print('🔵 카카오 로그인 전체 프로세스 완료');
         return true;
       }
+      print('🔴 Firebase 사용자 생성 실패');
       return false;
     } catch (e) {
-      print('카카오 로그인 또는 Firebase 인증 실패: $e');
+      print('🔴 카카오 로그인 또는 Firebase 인증 실패: $e');
       return false;
     }
   }

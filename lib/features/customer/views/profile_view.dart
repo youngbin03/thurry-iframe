@@ -1000,44 +1000,108 @@ class _ProfileViewState extends State<ProfileView> with WidgetsBindingObserver {
   // 게스트 모드 화면
   Widget _buildGuestView(AppTheme theme) {
     return Center(
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Icon(
-            Icons.account_circle_outlined,
-            size: 80,
-            color: theme.color.primary,
-          ),
-          const SizedBox(height: 24),
-          Text(
-            '로그인이 필요합니다',
-            style: theme.typo.headline2,
-          ),
-          const SizedBox(height: 8),
-          Text(
-            '로그인하면 예약 내역 조회, 결제 등\n더 많은 기능을 이용할 수 있습니다.',
-            style: theme.typo.body1.copyWith(color: theme.color.subtext),
-            textAlign: TextAlign.center,
-          ),
-          const SizedBox(height: 32),
-          ElevatedButton(
-            onPressed: _navigateToLogin,
-            style: ElevatedButton.styleFrom(
-              backgroundColor: theme.color.primary,
-              padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 16),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(12),
+      child: Padding(
+        padding: const EdgeInsets.all(24.0),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            // 떠리 로고
+            Container(
+              width: 100,
+              height: 100,
+              margin: const EdgeInsets.only(bottom: 24),
+              decoration: BoxDecoration(
+                color: theme.color.primary.withOpacity(0.1),
+                borderRadius: BorderRadius.circular(25),
+              ),
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(25),
+                child: Image.asset(
+                  'assets/images/ThurryLogo2.png',
+                  width: 100,
+                  height: 100,
+                  fit: BoxFit.contain,
+                  errorBuilder: (context, error, stackTrace) {
+                    return Icon(
+                      Icons.account_circle_outlined,
+                      size: 50,
+                      color: theme.color.primary,
+                    );
+                  },
+                ),
               ),
             ),
-            child: Text(
-              '로그인하기',
-              style: theme.typo.body1.copyWith(
-                color: Colors.white,
+
+            Text(
+              '로그인이 필요해요',
+              style: theme.typo.headline1.copyWith(
                 fontWeight: FontWeight.bold,
               ),
             ),
-          ),
-        ],
+            const SizedBox(height: 12),
+            Text(
+              '프로필을 확인하려면\n로그인이 필요합니다',
+              style: theme.typo.body1.copyWith(
+                color: theme.color.subtext,
+                height: 1.5,
+              ),
+              textAlign: TextAlign.center,
+            ),
+            const SizedBox(height: 40),
+            Container(
+              width: 200,
+              height: 56,
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  colors: [
+                    theme.color.primary,
+                    theme.color.primary.withOpacity(0.8),
+                  ],
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                ),
+                borderRadius: BorderRadius.circular(16),
+                boxShadow: [
+                  BoxShadow(
+                    color: theme.color.primary.withOpacity(0.3),
+                    blurRadius: 12,
+                    offset: const Offset(0, 6),
+                  ),
+                ],
+              ),
+              child: ElevatedButton(
+                onPressed: _navigateToLogin,
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: Colors.transparent,
+                  foregroundColor: Colors.white,
+                  elevation: 0,
+                  shadowColor: Colors.transparent,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(16),
+                  ),
+                ),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Icon(
+                      Icons.login_rounded,
+                      size: 24,
+                      color: Colors.white,
+                    ),
+                    const SizedBox(width: 12),
+                    Text(
+                      '로그인하기',
+                      style: theme.typo.headline4.copyWith(
+                        color: Colors.white,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

@@ -67,7 +67,7 @@ class FirebaseMessagingService {
       onDidReceiveNotificationResponse: _handleNotificationTap,
     );
 
-    // Android 알림 채널 생성
+    // Android 알림 채널 생성 - 예약용
     await _localNotifications
         .resolvePlatformSpecificImplementation<
             AndroidFlutterLocalNotificationsPlugin>()
@@ -79,20 +79,43 @@ class FirebaseMessagingService {
             sound: RawResourceAndroidNotificationSound('notification_sound'),
           ),
         );
+
+    // Android 알림 채널 생성 - 새 메뉴용
+    await _localNotifications
+        .resolvePlatformSpecificImplementation<
+            AndroidFlutterLocalNotificationsPlugin>()
+        ?.createNotificationChannel(
+          const AndroidNotificationChannel(
+            'new_menu_channel',
+            'New Menu Notifications',
+            description: '새로운 메뉴 등록 알림',
+            importance: Importance.high,
+            sound: RawResourceAndroidNotificationSound('notification_sound'),
+          ),
+        );
   }
 
   Future<void> _handleForegroundMessage(RemoteMessage message) async {
     // 포그라운드에서 로컬 알림 표시
     final notification = message.notification;
     if (notification != null) {
+      // 알림 타입에 따라 다른 채널 사용
+      final notificationType = message.data['type'] ?? 'reservation';
+      final channelId = notificationType == 'new_menu'
+          ? 'new_menu_channel'
+          : 'reservation_channel';
+      final channelName = notificationType == 'new_menu'
+          ? 'New Menu Notifications'
+          : 'Reservation Notifications';
+
       await _localNotifications.show(
         notification.hashCode,
         notification.title,
         notification.body,
         NotificationDetails(
           android: AndroidNotificationDetails(
-            'reservation_channel',
-            'Reservation Notifications',
+            channelId,
+            channelName,
             importance: Importance.high,
             priority: Priority.high,
             sound:
@@ -124,24 +147,40 @@ class FirebaseMessagingService {
         case 'reservation_rejected':
           // 적절한 화면으로 이동
           break;
+        case 'new_menu':
+          // 매장 상세 화면으로 이동 (데이터에서 매장 정보 가져와야 함)
+          break;
       }
     }
   }
 
   static void _handleMessageOpenedApp(RemoteMessage message) {
     final type = message.data['type'];
-    final reservationId = message.data['reservationId'];
 
-    if (type != null && reservationId != null) {
+    if (type != null) {
       switch (type) {
         case 'new_reservation':
-          navigatorKey.currentState
-              ?.pushNamed('/manager_receipt_view', arguments: reservationId);
+          final reservationId = message.data['reservationId'];
+          if (reservationId != null) {
+            navigatorKey.currentState
+                ?.pushNamed('/manager_receipt_view', arguments: reservationId);
+          }
           break;
         case 'reservation_accepted':
         case 'reservation_rejected':
-          navigatorKey.currentState?.pushNamed('/reservation_history_view',
-              arguments: reservationId);
+          final reservationId = message.data['reservationId'];
+          if (reservationId != null) {
+            navigatorKey.currentState?.pushNamed('/reservation_history_view',
+                arguments: reservationId);
+          }
+          break;
+        case 'new_menu':
+          final storeName = message.data['storeName'];
+          if (storeName != null) {
+            // 매장 상세 화면으로 이동
+            navigatorKey.currentState
+                ?.pushNamed('/store_home', arguments: storeName);
+          }
           break;
       }
     }

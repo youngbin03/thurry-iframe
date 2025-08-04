@@ -2,6 +2,8 @@
   "name": "functions",
   "description": "Cloud Functions for Firebase",
   "scripts": {
+    "lint": "echo 'Linting skipped for thurry-fcm'",
+    "build": "echo 'Build skipped - using JavaScript directly'",
     "serve": "firebase emulators:start --only functions",
     "shell": "firebase functions:shell",
     "start": "npm run shell",
@@ -17,6 +19,7 @@
     "firebase-functions": "^6.3.2"
   },
   "devDependencies": {
+    "eslint": "^9.32.0",
     "firebase-functions-test": "^3.1.0"
   },
   "private": true

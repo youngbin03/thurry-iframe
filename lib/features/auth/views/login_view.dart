@@ -31,12 +31,15 @@ class _LoginViewState extends State<LoginView> {
     setState(() => _isLoading = true);
 
     try {
+      print('🟡 로그인 시작: $loginType');
       bool success = false;
       if (loginType == 'kakao') {
         success = await authService.signInWithKakaoAndFirebase();
       } else if (loginType == 'apple') {
         success = await authService.signInWithApple() != null;
       }
+
+      print('🟡 로그인 결과: $success');
 
       if (success && mounted) {
         final currentUser = authService.getCurrentUser();
@@ -45,27 +48,48 @@ class _LoginViewState extends State<LoginView> {
           throw Exception("로그인에 실패했습니다. 사용자 정보를 가져올 수 없습니다.");
         }
 
+        print('🟡 현재 사용자 UID: ${currentUser.uid}');
+
         try {
           final token = await FirebaseMessaging.instance.getToken();
           if (token != null) {
             final database = FirebaseDatabase.instance;
             final userRef = database.ref("users/${currentUser.uid}/fcmTokens");
             await userRef.child(token).set(true);
+            print('🟡 FCM 토큰 저장 완료');
           }
         } catch (e) {
-          print("FCM 토큰 저장 오류: $e");
+          print("🔴 FCM 토큰 저장 오류: $e");
         }
+
+        // 잠시 대기 후 사용자 데이터 확인 (Firebase 동기화 시간 고려)
+        await Future.delayed(const Duration(milliseconds: 500));
 
         final database = FirebaseDatabase.instance;
         final userRef = database.ref("users/${currentUser.uid}");
         final snapshot = await userRef.get();
 
+        print('🟡 사용자 데이터 존재 여부: ${snapshot.exists}');
+
         if (!snapshot.exists) {
-          throw Exception("사용자 데이터를 찾을 수 없습니다.");
+          print('🔴 사용자 데이터가 존재하지 않음 - CheckRole로 이동');
+          Navigator.pushReplacement(
+            context,
+            MaterialPageRoute(
+              builder: (context) => CheckRoleView(loginType: loginType),
+            ),
+          );
+          return;
         }
 
-        final userData = snapshot.value as Map<dynamic, dynamic>;
-        final role = userData['role'];
+        final userData = snapshot.value as Map<dynamic, dynamic>? ?? {};
+        final role = userData['role'] as String?;
+        final isRegistrationComplete =
+            userData['isRegistrationComplete'] ?? false;
+
+        print('🟡 사용자 데이터: $userData');
+        print('🟡 사용자 역할: $role');
+        print('🟡 등록 완료 여부: $isRegistrationComplete');
 
         final List<String> requiredFields = [
           'name',
@@ -76,18 +100,28 @@ class _LoginViewState extends State<LoginView> {
         ];
 
         bool isComplete = true;
+        List<String> missingFields = [];
+
         for (final field in requiredFields) {
           if (!userData.containsKey(field) || userData[field] == null) {
             isComplete = false;
-            break;
+            missingFields.add(field);
           }
           if (field == 'isRegistrationComplete' && userData[field] != true) {
             isComplete = false;
-            break;
+            if (!missingFields.contains(field)) {
+              missingFields.add('$field (false)');
+            }
           }
         }
 
+        print('🟡 필수 필드 완성 여부: $isComplete');
+        if (!isComplete) {
+          print('🟡 누락된 필드들: $missingFields');
+        }
+
         if (role == 'manager') {
+          print('🟡 매니저로 메인 화면 이동');
           Navigator.pushAndRemoveUntil(
             context,
             MaterialPageRoute(builder: (context) => const ManagerMainView()),
@@ -95,12 +129,14 @@ class _LoginViewState extends State<LoginView> {
           );
         } else if (role == 'customer') {
           if (isComplete) {
+            print('🟡 고객으로 메인 화면 이동');
             Navigator.pushAndRemoveUntil(
               context,
               MaterialPageRoute(builder: (context) => const CustomerMainView()),
               (route) => false,
             );
           } else {
+            print('🟡 고객 등록 미완료 - 등록 화면으로 이동');
             Navigator.pushReplacement(
               context,
               MaterialPageRoute(
@@ -148,6 +184,7 @@ class _LoginViewState extends State<LoginView> {
           );
         }
       } else if (mounted) {
+        print('🔴 로그인 실패');
         showCustomToast(
           context: context,
           message: '로그인에 실패했습니다. 다시 시도해주세요.',
@@ -156,7 +193,7 @@ class _LoginViewState extends State<LoginView> {
         );
       }
     } catch (e) {
-      print("로그인 처리 중 오류 발생: $e");
+      print("🔴 로그인 처리 중 오류 발생: $e");
       String errorMessage = '로그인에 실패했습니다.';
 
       if (e.toString().contains('canceled')) {
@@ -250,7 +287,35 @@ class _LoginViewState extends State<LoginView> {
                   ),
                   const SizedBox(height: 12),
 
-                  // 애플 로그인 버튼
+                  SizedBox(height: screenHeight * 0.015),
+
+                  // 로그인 없이 계속하기 버튼
+                  // Padding(
+                  //   padding: const EdgeInsets.symmetric(horizontal: 16),
+                  //   child: SizedBox(
+                  //     width: double.infinity,
+                  //     child: OutlinedButton(
+                  //       onPressed: () => _handleGuestMode(),
+                  //       style: OutlinedButton.styleFrom(
+                  //         padding: const EdgeInsets.symmetric(vertical: 14),
+                  //         side: const BorderSide(
+                  //             color: Color(0xFFDDDDDD), width: 1),
+                  //         shape: RoundedRectangleBorder(
+                  //           borderRadius: BorderRadius.circular(14),
+                  //         ),
+                  //       ),
+                  //       child: const Text(
+                  //         '로그인 없이 계속하기',
+                  //         style: TextStyle(
+                  //           color: Color(0xFF666666),
+                  //           fontSize: 16,
+                  //           fontFamily: 'Pretendard',
+                  //           fontWeight: FontWeight.w600,
+                  //         ),
+                  //       ),
+                  //     ),
+                  //   ),
+                  // ),
                   Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 16),
                     child: SizedBox(
