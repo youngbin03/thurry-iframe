@@ -602,8 +602,9 @@ class _StoreHomeViewState extends State<StoreHomeView> {
                                 ? theme.color.primary
                                 : theme.color.onPrimary,
                           ),
-                          onPressed: () {
-                            storeService.toggleStoreNotification(store.id);
+                          onPressed: () async {
+                            await storeService
+                                .toggleStoreNotification(store.id);
                             showCustomToast(
                               context: context,
                               message: isEnabled
@@ -724,22 +725,28 @@ class _StoreHomeViewState extends State<StoreHomeView> {
                           child: Row(
                             mainAxisAlignment: MainAxisAlignment.spaceAround,
                             children: [
-                              Column(
-                                children: [
-                                  Text(
-                                    '남은 수량',
-                                    style: theme.typo.body2.copyWith(
-                                      color: theme.color.primary,
-                                    ),
-                                  ),
-                                  const SizedBox(height: 4),
-                                  Text(
-                                    '${storeService.getStoreTotalStock(store.id)}개',
-                                    style: theme.typo.headline2.copyWith(
-                                      color: theme.color.primary,
-                                    ),
-                                  ),
-                                ],
+                              Consumer<StoreService>(
+                                builder: (context, storeService, child) {
+                                  final totalStock =
+                                      storeService.getStoreTotalStock(store.id);
+                                  return Column(
+                                    children: [
+                                      Text(
+                                        '남은 수량',
+                                        style: theme.typo.body2.copyWith(
+                                          color: theme.color.primary,
+                                        ),
+                                      ),
+                                      const SizedBox(height: 4),
+                                      Text(
+                                        '${totalStock}개',
+                                        style: theme.typo.headline2.copyWith(
+                                          color: theme.color.primary,
+                                        ),
+                                      ),
+                                    ],
+                                  );
+                                },
                               ),
                               Column(
                                 children: [
@@ -956,11 +963,63 @@ class _StoreHomeViewState extends State<StoreHomeView> {
           .child(today)
           .onValue,
       builder: (context, dailySnapshot) {
+        // StreamBuilder에서 직접 데이터 처리
+        final storeService = context.read<StoreService>();
+
+        // 현재 Firebase 데이터로부터 실제 재고 맵 생성
+        final Map<String, int> currentStockMap = {};
+
+        // 1단계: 모든 메뉴를 먼저 0으로 초기화
+        for (final product in store.products) {
+          currentStockMap[product.name] = 0;
+        }
+
+        // 2단계: Firebase 데이터가 있으면 실제 값으로 덮어쓰기
+        if (dailySnapshot.hasData &&
+            dailySnapshot.data!.snapshot.value != null) {
+          final data =
+              dailySnapshot.data!.snapshot.value as Map<dynamic, dynamic>;
+
+          data.forEach((menuId, menuData) {
+            if (menuData is Map) {
+              final menuName = menuData['menuName']?.toString() ?? '';
+              final quantity = menuData['quantity'] ?? 0;
+
+              currentStockMap[menuName] = quantity;
+            }
+          });
+        }
+
+        // 3단계: 모든 재고를 한 번에 업데이트하고 notifyListeners 호출
+        bool hasChanges = false;
+        for (final entry in currentStockMap.entries) {
+          final currentValue = storeService.getDailyStock(entry.key);
+          if (currentValue != entry.value) {
+            hasChanges = true;
+            storeService.updateDailyStockDirectly(entry.key, entry.value);
+
+            // 디버깅: 변경 사항 로그
+            if (entry.value == 0 && currentValue > 0) {
+              print('DEBUG: ${entry.key} 수량 변경: $currentValue → 0');
+            }
+          }
+        }
+
+        // 변경사항이 있으면 Consumer들에게 알림
+        if (hasChanges) {
+          print('DEBUG: 재고 변경 감지됨, 전체 개수 업데이트 필요');
+          // 다음 프레임에서 notifyListeners 호출 (StreamBuilder rebuild 충돌 방지)
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            final totalStock = storeService.getStoreTotalStock(store.id);
+            print('DEBUG: 전체 개수 업데이트 후: $totalStock');
+            storeService.forceNotifyListeners();
+          });
+        }
+
         // 모든 메뉴를 표시하되 수량순으로 정렬
         List<Product> availableProducts = List<Product>.from(store.products);
 
         // StoreService를 통해 각 메뉴의 수량 확인하고 정렬
-        final storeService = context.read<StoreService>();
         availableProducts.sort((a, b) {
           final stockA = storeService.getDailyStock(a.name);
           final stockB = storeService.getDailyStock(b.name);
@@ -1037,7 +1096,7 @@ class _StoreHomeViewState extends State<StoreHomeView> {
 
     return Consumer2<CartService, StoreService>(
       builder: (context, cartService, storeService, child) {
-        final currentStock = cartService.getStock(product.name);
+        final currentStock = storeService.getDailyStock(product.name);
         final existingItem = cartService.getCartItem(product.name);
         final store = storeService.getStoreByName(widget.storeName);
 
@@ -1047,7 +1106,29 @@ class _StoreHomeViewState extends State<StoreHomeView> {
             : product.getDiscountedPrice(
                 storeService.getDiscountRate(store!.id, product));
 
-        return Container(
+        // 카드 추가 액션 함수
+        void addToCart() {
+          if (currentStock <= 0) {
+            _shakeKeys[menuId]?.currentState?.shake();
+            showCustomToast(
+              context: context,
+              message: '현재 품절된 상품입니다',
+              theme: theme,
+              isSuccess: false,
+            );
+            return;
+          }
+
+          try {
+            cartService.addOrUpdateProduct(product.name, 1, store);
+          } catch (e) {
+            if (e.toString().contains('로그인이 필요합니다')) {
+              _showLoginDialog();
+            }
+          }
+        }
+
+        final cardContent = Container(
           decoration: BoxDecoration(
             color: theme.color.surface,
             borderRadius: BorderRadius.circular(12),
@@ -1126,30 +1207,7 @@ class _StoreHomeViewState extends State<StoreHomeView> {
                     bottom: 8,
                     right: 8,
                     child: existingItem.count == 0
-                        ? _buildAddButton(
-                            theme,
-                            () {
-                              if (currentStock <= 0) {
-                                _shakeKeys[menuId]?.currentState?.shake();
-                                showCustomToast(
-                                  context: context,
-                                  message: '현재 품절된 상품입니다',
-                                  theme: theme,
-                                  isSuccess: false,
-                                );
-                                return;
-                              }
-
-                              try {
-                                cartService.addOrUpdateProduct(
-                                    product.name, 1, store);
-                              } catch (e) {
-                                if (e.toString().contains('로그인이 필요합니다')) {
-                                  _showLoginDialog();
-                                }
-                              }
-                            },
-                          )
+                        ? _buildAddButton(theme, addToCart)
                         : CounterButton(
                             count: existingItem.count,
                             onCountChange: (newCount) {
@@ -1214,6 +1272,15 @@ class _StoreHomeViewState extends State<StoreHomeView> {
             ],
           ),
         );
+
+        // 0개일 때는 전체 카드를 터치 가능하게, 1개 이상일 때는 카드만 표시
+        return existingItem.count == 0
+            ? InkWell(
+                onTap: addToCart,
+                borderRadius: BorderRadius.circular(12),
+                child: cardContent,
+              )
+            : cardContent;
       },
     );
   }
