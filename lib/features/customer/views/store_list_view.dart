@@ -10,6 +10,7 @@ import '../../../services/theme_service.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import '../services/cart_service.dart';
 import '../services/store_service.dart';
+import 'package:geolocator/geolocator.dart';
 
 class StoreListView extends StatefulWidget {
   const StoreListView({super.key});
@@ -133,6 +134,231 @@ class StoreListViewState extends State<StoreListView> {
   void dispose() {
     _searchFocusNode.dispose();
     super.dispose();
+  }
+
+  Future<void> _handleLocationPermissionRequest() async {
+    try {
+      // 1. 위치 서비스 확인
+      bool serviceEnabled = await Geolocator.isLocationServiceEnabled();
+      if (!serviceEnabled) {
+        await _showLocationServiceDialog();
+        return;
+      }
+
+      // 2. 위치 권한 확인
+      LocationPermission permission = await Geolocator.checkPermission();
+
+      if (permission == LocationPermission.denied) {
+        // 권한이 거부된 상태 - 권한 요청 시도
+        permission = await Geolocator.requestPermission();
+      }
+
+      if (permission == LocationPermission.whileInUse ||
+          permission == LocationPermission.always) {
+        // 권한 허용됨 - 매장 목록 새로고침
+        await _initializeStores();
+        _showSuccessSnackBar();
+      } else if (permission == LocationPermission.deniedForever) {
+        // 영구 거부된 경우 설정으로 이동
+        await _showSettingsDialog();
+      } else {
+        // 여전히 거부된 경우
+        _showPermissionDeniedSnackBar();
+      }
+    } catch (e) {
+      print('위치 권한 요청 실패: $e');
+      _showPermissionDeniedSnackBar();
+    }
+  }
+
+  Future<void> _showLocationServiceDialog() async {
+    final theme = context.read<ThemeService>().theme;
+
+    return showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(
+          '위치 서비스 필요',
+          style: theme.typo.headline3,
+        ),
+        content: Text(
+          '근처 매장을 찾기 위해서는 위치 서비스를 켜야 합니다.\n설정에서 위치 서비스를 활성화해주세요.',
+          style: theme.typo.body1,
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: Text('취소', style: theme.typo.body2),
+          ),
+          ElevatedButton(
+            onPressed: () async {
+              Navigator.pop(context);
+              await Geolocator.openLocationSettings();
+            },
+            style: ElevatedButton.styleFrom(
+              backgroundColor: theme.color.primary,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(8),
+              ),
+              elevation: 0,
+            ),
+            child: Text(
+              '설정으로 이동',
+              style: theme.typo.body1.copyWith(
+                color: theme.color.onPrimary,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _showSettingsDialog() async {
+    final theme = context.read<ThemeService>().theme;
+
+    return showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(
+          '위치 권한 설정',
+          style: theme.typo.headline3,
+        ),
+        content: Text(
+          '위치 권한이 영구적으로 거부되었습니다.\n설정에서 위치 권한을 허용해주세요.',
+          style: theme.typo.body1,
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: Text('취소', style: theme.typo.body1),
+          ),
+          ElevatedButton(
+            onPressed: () async {
+              Navigator.pop(context);
+              await Geolocator.openAppSettings();
+            },
+            style: ElevatedButton.styleFrom(
+              backgroundColor: theme.color.primary,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(8),
+              ),
+              elevation: 0,
+            ),
+            child: Text(
+              '설정으로 이동',
+              style: theme.typo.body1.copyWith(
+                color: theme.color.onPrimary,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _showPermissionDeniedSnackBar() {
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text('위치 권한이 필요합니다'),
+        duration: Duration(seconds: 2),
+      ),
+    );
+  }
+
+  void _showSuccessSnackBar() {
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text('위치 권한이 허용되었습니다'),
+        duration: Duration(seconds: 2),
+        backgroundColor: Colors.green,
+      ),
+    );
+  }
+
+  Widget _buildLocationPermissionBanner(
+      AppTheme theme, StoreService storeService) {
+    // 위치권한이 있으면 배너 표시하지 않음
+    if (storeService.hasLocationPermission) return const SizedBox.shrink();
+
+    return Container(
+      margin: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(
+          color: theme.color.primary.withOpacity(0.2),
+          width: 1,
+        ),
+      ),
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: () async {
+            await _handleLocationPermissionRequest();
+          },
+          borderRadius: BorderRadius.circular(12),
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Row(
+              children: [
+                Container(
+                  width: 48,
+                  height: 48,
+                  decoration: BoxDecoration(
+                    color: theme.color.primary.withOpacity(0.15),
+                    shape: BoxShape.circle,
+                  ),
+                  child: Icon(
+                    Icons.location_on_outlined,
+                    color: theme.color.primary,
+                    size: 24,
+                  ),
+                ),
+                const SizedBox(width: 16),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        '위치 권한을 허용해주세요',
+                        style: theme.typo.subtitle1.copyWith(
+                          color: theme.color.text,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        '근처 매장을 확인하기위해 필요해요.',
+                        style: theme.typo.body2.copyWith(
+                          color: theme.color.subtext,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 6,
+                  ),
+                  decoration: BoxDecoration(
+                    color: theme.color.primary,
+                    borderRadius: BorderRadius.circular(16),
+                  ),
+                  child: Text(
+                    '허용하기',
+                    style: theme.typo.body2.copyWith(
+                      color: theme.color.onPrimary,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
   }
 
   Widget _buildStoreCard(Store store, AppTheme theme) {
@@ -351,44 +577,54 @@ class StoreListViewState extends State<StoreListView> {
           backgroundColor: theme.color.surface,
           strokeWidth: 2.5,
           displacement: 60.0,
-          child: SingleChildScrollView(
-            physics: const AlwaysScrollableScrollPhysics(),
-            child: Container(
-              height: MediaQuery.of(context).size.height - 200,
-              child: Center(
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Text(
-                      '검색 결과가 없습니다.',
-                      style: theme.typo.headline2,
-                    ),
-                    const SizedBox(height: 16),
-                    ElevatedButton(
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: theme.color.primary,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(12),
-                        ),
+          child: Column(
+            children: [
+              // 위치권한 배너
+              _buildLocationPermissionBanner(theme, storeService),
+
+              // 검색 결과 없음 메시지
+              Expanded(
+                child: SingleChildScrollView(
+                  physics: const AlwaysScrollableScrollPhysics(),
+                  child: Container(
+                    height: MediaQuery.of(context).size.height - 200,
+                    child: Center(
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Text(
+                            '검색 결과가 없습니다.',
+                            style: theme.typo.headline2,
+                          ),
+                          const SizedBox(height: 16),
+                          ElevatedButton(
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: theme.color.primary,
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                            ),
+                            onPressed: () {
+                              setState(() {
+                                _showSearch = false;
+                              });
+                              storeService.searchStores('');
+                              _searchFocusNode.unfocus();
+                            },
+                            child: Text(
+                              '다시 처음으로 돌아가기',
+                              style: theme.typo.body1.copyWith(
+                                color: theme.color.onPrimary,
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
-                      onPressed: () {
-                        setState(() {
-                          _showSearch = false;
-                        });
-                        storeService.searchStores('');
-                        _searchFocusNode.unfocus();
-                      },
-                      child: Text(
-                        '다시 처음으로 돌아가기',
-                        style: theme.typo.body1.copyWith(
-                          color: theme.color.onPrimary,
-                        ),
-                      ),
                     ),
-                  ],
+                  ),
                 ),
               ),
-            ),
+            ],
           ),
         ),
       );
@@ -516,50 +752,60 @@ class StoreListViewState extends State<StoreListView> {
         backgroundColor: theme.color.surface,
         strokeWidth: 2.5,
         displacement: 60.0,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 8),
-          child: ListView.separated(
-            physics: const AlwaysScrollableScrollPhysics(),
-            itemCount: sortedStores.length,
-            separatorBuilder: (context, index) => Divider(
-              color: theme.color.secondary.withOpacity(0.3),
-              height: 1,
-              thickness: 1,
+        child: Column(
+          children: [
+            // 위치권한 배너
+            _buildLocationPermissionBanner(theme, storeService),
+
+            // 매장 목록
+            Expanded(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 8),
+                child: ListView.separated(
+                  physics: const AlwaysScrollableScrollPhysics(),
+                  itemCount: sortedStores.length,
+                  separatorBuilder: (context, index) => Divider(
+                    color: theme.color.secondary.withOpacity(0.3),
+                    height: 1,
+                    thickness: 1,
+                  ),
+                  itemBuilder: (context, index) {
+                    final store = sortedStores[index];
+
+                    // 아직 로드되지 않은 매장의 데이터만 로드
+                    if (!_loadedStores.contains(store.id)) {
+                      _loadedStores.add(store.id); // 먼저 추가하여 중복 호출 방지
+                      storeService.loadStoreDailyStock(store.id);
+                      _precacheStoreImages(store);
+                    }
+
+                    final remainingItems = store.products.fold(
+                      0,
+                      (sum, product) => sum + product.stock,
+                    );
+
+                    return StoreCard(
+                      theme: theme,
+                      store: store,
+                      remainingItems: remainingItems,
+                      onTap: () async {
+                        final storeService = context.read<StoreService>();
+                        await storeService.loadStoreDailyStock(store.id);
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (context) => StoreHomeView(
+                              storeName: store.name,
+                            ),
+                          ),
+                        );
+                      },
+                    );
+                  },
+                ),
+              ),
             ),
-            itemBuilder: (context, index) {
-              final store = sortedStores[index];
-
-              // 아직 로드되지 않은 매장의 데이터만 로드
-              if (!_loadedStores.contains(store.id)) {
-                _loadedStores.add(store.id); // 먼저 추가하여 중복 호출 방지
-                storeService.loadStoreDailyStock(store.id);
-                _precacheStoreImages(store);
-              }
-
-              final remainingItems = store.products.fold(
-                0,
-                (sum, product) => sum + product.stock,
-              );
-
-              return StoreCard(
-                theme: theme,
-                store: store,
-                remainingItems: remainingItems,
-                onTap: () async {
-                  final storeService = context.read<StoreService>();
-                  await storeService.loadStoreDailyStock(store.id);
-                  Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                      builder: (context) => StoreHomeView(
-                        storeName: store.name,
-                      ),
-                    ),
-                  );
-                },
-              );
-            },
-          ),
+          ],
         ),
       ),
     );

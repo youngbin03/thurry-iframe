@@ -512,17 +512,67 @@ class _ReservationListTabState extends State<ReservationListTab>
                         final date = sortedDates[index];
                         final dateReservations = groupedReservations[date]!;
 
+                        // 해당 날짜의 총 판매금액 계산
+                        final dailyTotal = dateReservations
+                            .where((r) => r.status == 'completed')
+                            .fold<int>(
+                                0,
+                                (sum, reservation) =>
+                                    sum + reservation.totalAmount);
+
                         return Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Padding(
                               padding: const EdgeInsets.symmetric(vertical: 8),
-                              child: Text(
-                                date,
-                                style: theme.typo.headline4.copyWith(
-                                  color: theme.color.primary,
-                                  fontWeight: FontWeight.bold,
-                                ),
+                              child: Row(
+                                mainAxisAlignment:
+                                    MainAxisAlignment.spaceBetween,
+                                crossAxisAlignment: CrossAxisAlignment.center,
+                                children: [
+                                  Text(
+                                    date,
+                                    style: theme.typo.headline4.copyWith(
+                                      color: theme.color.primary,
+                                      fontWeight: FontWeight.bold,
+                                    ),
+                                  ),
+                                  if (dailyTotal > 0)
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 12,
+                                        vertical: 6,
+                                      ),
+                                      decoration: BoxDecoration(
+                                        color: theme.color.primary
+                                            .withOpacity(0.1),
+                                        borderRadius: BorderRadius.circular(16),
+                                        border: Border.all(
+                                          color: theme.color.primary
+                                              .withOpacity(0.3),
+                                          width: 1,
+                                        ),
+                                      ),
+                                      child: Row(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          Icon(
+                                            Icons.monetization_on_outlined,
+                                            size: 16,
+                                            color: theme.color.primary,
+                                          ),
+                                          const SizedBox(width: 4),
+                                          Text(
+                                            '총 ${NumberFormat('#,###').format(dailyTotal)}원',
+                                            style: theme.typo.body2.copyWith(
+                                              color: theme.color.primary,
+                                              fontWeight: FontWeight.bold,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                ],
                               ),
                             ),
                             ...dateReservations.map((reservation) =>

@@ -47,7 +47,34 @@ class StoreService with ChangeNotifier {
   // 매장별 알림 설정 상태 저장 (매장 ID를 키로 사용)
   final Set<String> _notificationStores = {};
 
+  // 위치 권한 상태
+  bool _hasLocationPermission = false;
+
   List<Store> get stores => _searchQuery.isEmpty ? _stores : _filteredStores;
+  bool get hasLocationPermission => _hasLocationPermission;
+
+  // ─────────────────────────────────────────
+  // 위치 권한 확인
+  // ─────────────────────────────────────────
+  Future<bool> checkLocationPermission() async {
+    try {
+      bool serviceEnabled = await Geolocator.isLocationServiceEnabled();
+      if (!serviceEnabled) {
+        _hasLocationPermission = false;
+        return false;
+      }
+
+      LocationPermission permission = await Geolocator.checkPermission();
+
+      _hasLocationPermission = (permission == LocationPermission.whileInUse ||
+          permission == LocationPermission.always);
+
+      return _hasLocationPermission;
+    } catch (e) {
+      _hasLocationPermission = false;
+      return false;
+    }
+  }
 
   // ─────────────────────────────────────────
   // (1) Firebase + Geocoding + Haversine 로드
@@ -98,54 +125,72 @@ class StoreService with ChangeNotifier {
         return;
       }
 
-      // (1) 사용자 현재 위치 얻기
-      final position = await _getCurrentPosition();
-      final userLat = position.latitude;
-      final userLng = position.longitude;
-      //print('사용자 현재 좌표: $userLat, $userLng');
+      // 위치 권한 확인
+      final hasPermission = await checkLocationPermission();
 
-      // (2) 각 매장에 대해 주소 -> lat,lng (Geocoding),
-      //     그 후 하버사인 거리 계산 & walkingTime 계산
-      for (int i = 0; i < _stores.length; i++) {
-        var store = _stores[i];
+      if (hasPermission) {
+        // (1) 사용자 현재 위치 얻기
+        try {
+          final position = await _getCurrentPosition();
+          final userLat = position.latitude;
+          final userLng = position.longitude;
+          //print('사용자 현재 좌표: $userLat, $userLng');
 
-        // 만약 위도/경도 값이 0.0이면 Geocoding 시도
-        if ((store.latitude == 0.0 && store.longitude == 0.0) &&
-            store.address.isNotEmpty) {
-          try {
-            final geo = await _getLatLngFromAddress(store.address);
-            final lat = geo['lat'] ?? 0.0;
-            final lng = geo['lng'] ?? 0.0;
-            store = store.copyWith(latitude: lat, longitude: lng);
-          } catch (e) {
-            debugPrint('Geocoding 실패 for ${store.name}: $e');
+          // (2) 각 매장에 대해 주소 -> lat,lng (Geocoding),
+          //     그 후 하버사인 거리 계산 & walkingTime 계산
+          for (int i = 0; i < _stores.length; i++) {
+            var store = _stores[i];
+
+            // 만약 위도/경도 값이 0.0이면 Geocoding 시도
+            if ((store.latitude == 0.0 && store.longitude == 0.0) &&
+                store.address.isNotEmpty) {
+              try {
+                final geo = await _getLatLngFromAddress(store.address);
+                final lat = geo['lat'] ?? 0.0;
+                final lng = geo['lng'] ?? 0.0;
+                store = store.copyWith(latitude: lat, longitude: lng);
+              } catch (e) {
+                debugPrint('Geocoding 실패 for ${store.name}: $e');
+              }
+            }
+
+            // 유효한 위도/경도 값이 있으면 거리 계산
+            if (store.latitude != 0.0 && store.longitude != 0.0) {
+              try {
+                final distanceInMeters = _calculateHaversineDistanceInMeters(
+                  lat1: userLat,
+                  lon1: userLng,
+                  lat2: store.latitude,
+                  lon2: store.longitude,
+                );
+                final walkingTime = _calculateWalkingTime(distanceInMeters);
+                // distanceFromUser도 함께 업데이트
+                store = store.copyWith(
+                  walkingTime: walkingTime,
+                  distanceFromUser: distanceInMeters,
+                );
+                debugPrint(
+                    'Store: ${store.name}, Lat: ${store.latitude}, Long: ${store.longitude}, Distance: ${store.distanceFromUser} m');
+              } catch (e) {
+                store = store.copyWith(walkingTime: '정보없음');
+                debugPrint('Distance 계산 실패 for ${store.name}: $e');
+              }
+            }
+
+            _stores[i] = store;
+          }
+        } catch (e) {
+          debugPrint('위치 정보 처리 실패: $e');
+          // 위치 정보 처리 실패해도 매장 목록은 표시
+          for (int i = 0; i < _stores.length; i++) {
+            _stores[i] = _stores[i].copyWith(walkingTime: '위치권한 필요');
           }
         }
-
-        // 유효한 위도/경도 값이 있으면 거리 계산
-        if (store.latitude != 0.0 && store.longitude != 0.0) {
-          try {
-            final distanceInMeters = _calculateHaversineDistanceInMeters(
-              lat1: userLat,
-              lon1: userLng,
-              lat2: store.latitude,
-              lon2: store.longitude,
-            );
-            final walkingTime = _calculateWalkingTime(distanceInMeters);
-            // distanceFromUser도 함께 업데이트
-            store = store.copyWith(
-              walkingTime: walkingTime,
-              distanceFromUser: distanceInMeters,
-            );
-            debugPrint(
-                'Store: ${store.name}, Lat: ${store.latitude}, Long: ${store.longitude}, Distance: ${store.distanceFromUser} m');
-          } catch (e) {
-            store = store.copyWith(walkingTime: '정보없음');
-            debugPrint('Distance 계산 실패 for ${store.name}: $e');
-          }
+      } else {
+        // 위치 권한이 없는 경우 거리/시간 정보 없이 표시
+        for (int i = 0; i < _stores.length; i++) {
+          _stores[i] = _stores[i].copyWith(walkingTime: '위치권한 필요');
         }
-
-        _stores[i] = store;
       }
 
       // 알림 설정된 매장 목록 로드
