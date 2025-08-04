@@ -92,8 +92,11 @@ void main() async {
         .authStateChanges()
         .listen((firebase_auth.User? user) async {
       if (user != null) {
-        final userRef = FirebaseDatabase.instance.ref('users/${user.uid}');
-        final snapshot = await userRef.get();
+        // 로그인된 사용자가 있으면 데이터 복구 시도
+        final authService = AuthService();
+        await authService.repairUserData();
+      }
+    });
 
     // 9. 토큰 갱신 시 DB에 반영
     FirebaseMessaging.instance.onTokenRefresh.listen((newToken) async {
@@ -260,11 +263,7 @@ class AppInitializer extends StatelessWidget {
   const AppInitializer({Key? key}) : super(key: key);
 
   Future<Widget> _getInitialScreen() async {
-    print('🚀 === AppInitializer._getInitialScreen 시작 ===');
     final firebaseUser = FirebaseAuth.instance.currentUser;
-
-    print('🔍 FirebaseAuth.currentUser 확인: ${firebaseUser?.uid}');
-
     if (firebaseUser == null) {
       print('### 로그인된 사용자 없음 - LoginView로 이동');
       return const LoginView();
@@ -325,43 +324,17 @@ class AppInitializer extends StatelessWidget {
           'email'
         ];
 
-      // 직원인 경우 승인 상태에 따라 다르게 처리
-      print('🔍 role == "staff" 체크: ${role == 'staff'}');
-      if (role == 'staff') {
-        print('=== 직원 계정 처리 시작 ===');
-        final approvalStatus = userData['approvalStatus'] as String?;
-        final storeId = userData['storeId'] as String?;
-        final isRegistrationComplete =
-            userData['isRegistrationComplete'] as bool?;
-
-        print('승인 상태: "$approvalStatus" (타입: ${approvalStatus.runtimeType})');
-        print('매장 ID: "$storeId"');
-        print('등록 완료 여부: $isRegistrationComplete');
-        print('승인 상태 비교 결과: ${approvalStatus == 'approved'}');
-
-        print(
-            '🔍 approvalStatus == "approved" 체크: ${approvalStatus == 'approved'}');
-        if (approvalStatus == 'approved') {
-          print('✅ 승인된 직원 - ManagerMainView로 이동');
-          return const ManagerMainView();
-        } else {
-          print('❌ 미승인 직원 - CustomerMainView로 이동');
-          print('승인 상태가 "approved"가 아님: "$approvalStatus"');
-          return const CustomerMainView();
+        bool isUserDataComplete = true;
+        for (final field in userRequiredFields) {
+          if (!userData.containsKey(field) || userData[field] == null) {
+            isUserDataComplete = false;
+            break;
+          }
         }
-      }
 
-      // 매니저인 경우에만 매니저 관련 로직 실행
-      print('🔍 role == "manager" 체크: ${role == 'manager'}');
-      if (role == 'manager') {
-        print('=== 매니저 역할 처리 시작 ===');
-
-        // 매니저 등록이 완료되지 않은 경우
-        final isRegistrationComplete = userData['isRegistrationComplete'];
-        print(
-            '🔍 isRegistrationComplete != true 체크: ${isRegistrationComplete != true}');
-        if (userData['isRegistrationComplete'] != true) {
-          print('❌ 매니저 등록 미완료 - ManagerRegisterView로 이동');
+        // 사용자 데이터가 불완전하면 ManagerRegisterView로 이동
+        if (!isUserDataComplete) {
+          print('사용자 데이터가 불완전합니다.');
           return ManagerRegisterView(
             loginType: userData['loginType'] ?? 'kakao',
             user: firebaseUser,
@@ -393,13 +366,10 @@ class AppInitializer extends StatelessWidget {
         // 2. 매장 데이터 검사
         final storeId = userData['storeId'];
         if (storeId != null) {
-          print('📖 매장 데이터 조회 시작...');
           final storeSnapshot =
               await FirebaseDatabase.instance.ref('stores/$storeId').get();
 
-          print('🔍 storeSnapshot.exists 체크: ${storeSnapshot.exists}');
           if (storeSnapshot.exists) {
-            print('✅ 매장 데이터 존재함');
             final storeData =
                 Map<String, dynamic>.from(storeSnapshot.value as Map);
 
@@ -414,25 +384,16 @@ class AppInitializer extends StatelessWidget {
               'updatedAt'
             ];
 
-            print('🔍 매장 필수 필드 검사 시작...');
             bool isStoreDataComplete = true;
             for (final field in storeRequiredFields) {
-              final fieldExists =
-                  storeData.containsKey(field) && storeData[field] != null;
-              print('🔍 필드 "$field" 존재: $fieldExists');
-              if (!fieldExists) {
+              if (!storeData.containsKey(field) || storeData[field] == null) {
                 isStoreDataComplete = false;
                 break;
               }
             }
 
-            print('🔍 isStoreDataComplete 체크: $isStoreDataComplete');
-            // 매장 데이터가 완전하면 매니저 메인으로 이동
-            if (isStoreDataComplete) {
-              print('✅ 매니저 등록 완료 - ManagerMainView로 이동');
-              return const ManagerMainView();
-            } else {
-              print('❌ 매장 데이터 불완전 - StoreRegisterView로 이동');
+            // 매장 데이터가 불완전하면 StoreRegisterView로 이동
+            if (!isStoreDataComplete) {
               return StoreRegisterView(
                 user: firebaseUser,
                 storeName: userData['storeName'] ?? '',
@@ -588,17 +549,6 @@ class AppInitializer extends StatelessWidget {
         print('### 역할 미지정 (role="$role") - CheckRoleView로 이동');
         return CheckRoleView(loginType: userData['loginType'] ?? 'kakao');
       }
-
-      // 고객인 경우
-      print('🔍 role == "customer" 체크: ${role == 'customer'}');
-      if (role == 'customer') {
-        print('✅ 고객 사용자 - CustomerMainView로 이동');
-        return const CustomerMainView();
-      }
-
-      // 역할이 지정되지 않은 경우
-      print('❌ 역할 미지정 - CheckRoleView로 이동 (role: "$role")');
-      return CheckRoleView(loginType: userData['loginType'] ?? 'kakao');
     }
 
     print('### 사용자 데이터 없음 - LoginView로 이동');
@@ -607,17 +557,13 @@ class AppInitializer extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    print('📱 === AppInitializer.build 호출됨 ===');
     return FutureBuilder<Widget>(
       future: _getInitialScreen(),
       builder: (context, snapshot) {
-        print('🔄 FutureBuilder 상태: ${snapshot.connectionState}');
         if (snapshot.connectionState == ConnectionState.waiting) {
-          print('⏳ 로딩 중...');
           return const Scaffold(
               body: Center(child: CircularProgressIndicator()));
         }
-        print('✅ 화면 결정 완료: ${snapshot.data}');
         return snapshot.data ?? const LoginView();
       },
     );

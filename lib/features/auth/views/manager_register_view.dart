@@ -1,6 +1,7 @@
 import 'package:Thurry/core/services/auth_service.dart';
 import 'package:Thurry/features/auth/views/check_role_view.dart';
 import 'package:Thurry/features/auth/views/staff_register_view.dart';
+import 'package:Thurry/features/manager/models/kakao_address_search_screen.dart';
 import 'package:Thurry/features/manager/views/store_register_view.dart';
 import 'package:Thurry/theme/foundation/app_theme.dart';
 import 'package:Thurry/widgets/bank_selection_sheet.dart';
