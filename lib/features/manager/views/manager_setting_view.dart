@@ -371,6 +371,41 @@ class _ManagerSettingViewState extends State<ManagerSettingView>
     }
   }
 
+  Future<void> _openKakaoChannel() async {
+    const String kakaoChannelUrl = 'http://pf.kakao.com/_XFxoVn';
+
+    try {
+      final Uri uri = Uri.parse(kakaoChannelUrl);
+
+      if (await canLaunchUrl(uri)) {
+        await launchUrl(
+          uri,
+          mode: LaunchMode.externalApplication, // 외부 앱에서 열기
+        );
+      } else {
+        // URL 실행 실패 시 사용자에게 알림
+        if (mounted) {
+          showCustomToast(
+            context: context,
+            message: '카카오톡 앱이 설치되어 있지 않습니다.',
+            theme: context.watch<ThemeService>().theme,
+            isSuccess: false,
+          );
+        }
+      }
+    } catch (e) {
+      print('카카오 채널 열기 실패: $e');
+      if (mounted) {
+        showCustomToast(
+          context: context,
+          message: '문의하기 연결에 실패했습니다.',
+          theme: context.watch<ThemeService>().theme,
+          isSuccess: false,
+        );
+      }
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = context.watch<ThemeService>().theme;
@@ -753,7 +788,7 @@ class _ManagerSettingViewState extends State<ManagerSettingView>
                                       leading: Icon(Icons.mail_outline,
                                           color: theme.color.primary),
                                       title: Text('문의하기'),
-                                      onPressed: (_) => _sendEmail(),
+                                      onPressed: (_) => _openKakaoChannel(),
                                     ),
                                     Divider(
                                         height: 1,

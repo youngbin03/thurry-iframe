@@ -13,6 +13,9 @@ class Reservation {
   final DateTime pickupTime;
   final String reservationNum;
   final String? paymentKey;
+  final String? autoRefundReason; // 자동 환불 사유
+  final List<String>? unavailableMenus; // 품절된 메뉴 목록
+  final DateTime? autoRefundedAt; // 자동 환불 시간
 
   const Reservation({
     this.id = '',
@@ -27,6 +30,9 @@ class Reservation {
     required this.pickupTime,
     required this.reservationNum,
     this.paymentKey, // 추가
+    this.autoRefundReason,
+    this.unavailableMenus,
+    this.autoRefundedAt,
   });
 
   factory Reservation.fromJson(Map<String, dynamic> json) {
@@ -44,6 +50,12 @@ class Reservation {
       createdAt: DateTime.parse(json['createdAt'] as String),
       pickupTime: DateTime.parse(json['pickupTime'] as String),
       reservationNum: json['reservationNum'] as String,
+      paymentKey: json['paymentKey'] as String?,
+      autoRefundReason: json['autoRefundReason'] as String?,
+      unavailableMenus: (json['unavailableMenus'] as List?)?.cast<String>(),
+      autoRefundedAt: json['autoRefundedAt'] != null
+          ? DateTime.parse(json['autoRefundedAt'] as String)
+          : null,
     );
   }
 

@@ -20,6 +20,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import '../../auth/views/login_view.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_naver_map/flutter_naver_map.dart';
+import '../../../services/reservation_menu_monitor_service.dart';
 
 class CustomerReciptView extends StatefulWidget {
   final List<CartItem> items;
@@ -39,6 +40,8 @@ class _CustomerReciptViewState extends State<CustomerReciptView> {
   late TransformationController _transformationController;
   StreamSubscription? _reservationSubscription;
   final FirebaseAuthService _authService = FirebaseAuthService();
+  final ReservationMenuMonitorService _menuMonitorService =
+      ReservationMenuMonitorService();
 
   // 게스트 여부 확인
   bool get _isGuestMode => FirebaseAuth.instance.currentUser == null;
@@ -113,6 +116,7 @@ class _CustomerReciptViewState extends State<CustomerReciptView> {
   void dispose() {
     _transformationController.dispose();
     _reservationSubscription?.cancel();
+    _menuMonitorService.stopAllMonitoring(); // 모니터링 서비스 정리
     super.dispose();
   }
 
@@ -306,6 +310,14 @@ class _CustomerReciptViewState extends State<CustomerReciptView> {
           itemBuilder: (context, index) {
             final reservation = sortedReservations[index];
             final store = storeService.getStoreByName(reservation.storeName);
+
+            // pending 상태의 예약에 대해 메뉴 모니터링 시작
+            if (reservation.status == 'pending' &&
+                !_menuMonitorService.isMonitoring(reservation.id)) {
+              WidgetsBinding.instance.addPostFrameCallback((_) {
+                _menuMonitorService.startMonitoring(reservation);
+              });
+            }
 
             return Card(
               margin: EdgeInsets.only(bottom: horizontalPadding),
@@ -739,6 +751,8 @@ class _CustomerReciptViewState extends State<CustomerReciptView> {
         return theme.color.onHintContainer;
       case 'rejected':
         return theme.color.tertiary;
+      case 'auto_refunded':
+        return Colors.orange; // 자동 환불 - 주황색
       default:
         return theme.color.hint;
     }
@@ -756,6 +770,8 @@ class _CustomerReciptViewState extends State<CustomerReciptView> {
         return '취소됨';
       case 'rejected':
         return '거절됨';
+      case 'auto_refunded':
+        return '자동환불';
       default:
         return status;
     }

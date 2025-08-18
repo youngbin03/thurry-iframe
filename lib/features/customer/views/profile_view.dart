@@ -825,6 +825,38 @@ class _ProfileViewState extends State<ProfileView> with WidgetsBindingObserver {
                             ),
                           ],
                         ),
+
+                        // 매니저/스태프 역할일 때 사장님뷰로 돌아가기 버튼 표시
+                        if (_userRole == 'manager' || _userRole == 'staff')
+                          SettingsSection(
+                            margin: const EdgeInsetsDirectional.all(16),
+                            title: Text('관리자', style: theme.typo.body1),
+                            tiles: [
+                              CustomSettingsTile(
+                                child: Container(
+                                  decoration: BoxDecoration(
+                                    border: Border.all(
+                                      color: theme.color.secondary
+                                          .withOpacity(0.3),
+                                      width: 1,
+                                    ),
+                                    borderRadius: BorderRadius.circular(12),
+                                  ),
+                                  child: SettingsTile.navigation(
+                                    leading: Icon(
+                                      Icons.admin_panel_settings,
+                                      color: theme.color.primary,
+                                    ),
+                                    title: const Text('사장님뷰로 돌아가기'),
+                                    description: const Text('관리자 화면으로 이동'),
+                                    onPressed: (context) =>
+                                        _navigateToManagerView(),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+
                         SettingsSection(
                           margin: const EdgeInsetsDirectional.all(16),
                           title: Text('계정', style: theme.typo.body1),
@@ -1263,5 +1295,28 @@ class _ProfileViewState extends State<ProfileView> with WidgetsBindingObserver {
         );
       },
     );
+  }
+
+  // 사장님뷰로 이동
+  void _navigateToManagerView() {
+    try {
+      Navigator.pushAndRemoveUntil(
+        context,
+        MaterialPageRoute(
+          builder: (context) => const ManagerMainView(),
+        ),
+        (route) => false, // 모든 이전 화면 제거
+      );
+    } catch (e) {
+      print('사장님뷰 이동 실패: $e');
+      if (mounted) {
+        showCustomToast(
+          context: context,
+          message: '사장님뷰로 이동하는데 실패했습니다.',
+          theme: context.read<ThemeService>().theme,
+          isSuccess: false,
+        );
+      }
+    }
   }
 }
