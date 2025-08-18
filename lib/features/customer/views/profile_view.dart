@@ -41,6 +41,9 @@ class _ProfileViewState extends State<ProfileView> with WidgetsBindingObserver {
   String? _userRole;
   String? _approvalStatus;
   String? _storeId;
+  int _savedAmount = 0;
+  int _donatedAmount = 0;
+  int _rescuedBreadCount = 0;
 
   @override
   void initState() {
@@ -49,6 +52,7 @@ class _ProfileViewState extends State<ProfileView> with WidgetsBindingObserver {
     _checkCurrentNotificationStatus(); // 초기 알림 상태 확인
     _loadUserData();
     _fetchAppVersion();
+    _calculateSavingsAndDonations(); // 절약 및 기부 금액 계산
   }
 
   @override
@@ -143,6 +147,52 @@ class _ProfileViewState extends State<ProfileView> with WidgetsBindingObserver {
         theme: theme,
         isSuccess: true,
       );
+    }
+  }
+
+  // 절약 및 기부 금액 계산
+  Future<void> _calculateSavingsAndDonations() async {
+    try {
+      final user = FirebaseAuth.instance.currentUser;
+      if (user != null) {
+        final database = FirebaseDatabase.instance;
+        final reservationsRef = database.ref('reservations');
+
+        // 사용자의 완료된 예약 내역 조회
+        final query = reservationsRef.orderByChild('userId').equalTo(user.uid);
+
+        final snapshot = await query.get();
+
+        if (snapshot.exists) {
+          int totalAmount = 0;
+          final reservationsData = snapshot.value as Map<dynamic, dynamic>;
+
+          int breadCount = 0;
+          reservationsData.forEach((key, value) {
+            if (value is Map && value['status'] == 'completed') {
+              final amount = value['totalAmount'] as int? ?? 0;
+              totalAmount += amount;
+              breadCount++; // 완료된 주문 1건 = 구출한 빵 1개
+            }
+          });
+
+          // 30% 절약 금액 계산 (70% 가격으로 구매했다고 가정)
+          final savedAmount = (totalAmount * 0.3 / 0.7).round();
+
+          setState(() {
+            _savedAmount = savedAmount;
+            _donatedAmount = 0; // 기부 금액은 현재 0원으로 설정
+            _rescuedBreadCount = breadCount;
+          });
+        }
+      }
+    } catch (e) {
+      print('절약/기부 금액 계산 중 오류: $e');
+      setState(() {
+        _savedAmount = 0;
+        _donatedAmount = 0;
+        _rescuedBreadCount = 0;
+      });
     }
   }
 
@@ -510,7 +560,8 @@ class _ProfileViewState extends State<ProfileView> with WidgetsBindingObserver {
                       ),
                       sections: [
                         SettingsSection(
-                          margin: const EdgeInsetsDirectional.all(16),
+                          margin: const EdgeInsetsDirectional.fromSTEB(
+                              16, 16, 16, 0),
                           tiles: [
                             CustomSettingsTile(
                               child: Container(
@@ -584,7 +635,7 @@ class _ProfileViewState extends State<ProfileView> with WidgetsBindingObserver {
                                                     onTap: () => _copyUserId(
                                                         context, theme),
                                                     child: Text(
-                                                      'ID: ${_userId!}',
+                                                      'ID: ${_userId!.length > 8 ? _userId!.substring(0, 8) : _userId!}',
                                                       style: theme.typo.body2
                                                           .copyWith(
                                                         color: theme.color.hint,
@@ -613,6 +664,16 @@ class _ProfileViewState extends State<ProfileView> with WidgetsBindingObserver {
                             ),
                           ],
                         ),
+
+                        // 절약/기부 금액 카드
+                        SettingsSection(
+                          tiles: [
+                            CustomSettingsTile(
+                              child: _buildSavingsAndDonationCard(theme),
+                            ),
+                          ],
+                        ),
+
                         SettingsSection(
                           margin: const EdgeInsetsDirectional.all(16),
                           tiles: [
@@ -1157,6 +1218,177 @@ class _ProfileViewState extends State<ProfileView> with WidgetsBindingObserver {
     if (phone.length != 11) return phone;
 
     return '${phone.substring(0, 3)}-${phone.substring(3, 7)}-${phone.substring(7)}';
+  }
+
+  // 금액 포맷팅 함수
+  String _formatAmount(int amount) {
+    if (amount >= 10000) {
+      final man = amount ~/ 10000;
+      final remainder = amount % 10000;
+      if (remainder == 0) {
+        return '${man}만원';
+      } else {
+        return '${man}만 ${remainder.toString().replaceAllMapped(RegExp(r'(\d)(?=(\d{3})+(?!\d))'), (match) => '${match[1]},')}원';
+      }
+    } else {
+      return '${amount.toString().replaceAllMapped(RegExp(r'(\d)(?=(\d{3})+(?!\d))'), (match) => '${match[1]},')}원';
+    }
+  }
+
+  // 절약/기부 금액 카드 위젯
+  Widget _buildSavingsAndDonationCard(AppTheme theme) {
+    return Container(
+      decoration: BoxDecoration(
+        color: theme.color.surface,
+        borderRadius: BorderRadius.circular(16),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 0, vertical: 4),
+        child: Row(
+          children: [
+            // 절약 섹션
+            Expanded(
+              child: Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
+                decoration: BoxDecoration(
+                  color: theme.color.primary.withOpacity(0.1),
+                  borderRadius: BorderRadius.only(
+                    topLeft: Radius.circular(12),
+                    bottomLeft: Radius.circular(12),
+                  ),
+                ),
+                child: Column(
+                  children: [
+                    Image.asset(
+                      'assets/icons/money-box.png',
+                      width: 52,
+                      height: 52,
+                      fit: BoxFit.contain,
+                      errorBuilder: (context, error, stackTrace) {
+                        return Icon(
+                          Icons.savings,
+                          size: 24,
+                          color: theme.color.primary,
+                        );
+                      },
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      _formatAmount(_savedAmount),
+                      style: theme.typo.headline3.copyWith(
+                        color: theme.color.primary,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    Text(
+                      '절약했어요!',
+                      style: theme.typo.body1.copyWith(
+                        color: theme.color.subtext,
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+
+            // 구출한 빵 섹션
+            Expanded(
+              child: Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
+                decoration: BoxDecoration(
+                  color: theme.color.primary.withOpacity(0.1),
+                ),
+                child: Column(
+                  children: [
+                    Image.asset(
+                      'assets/icons/bread.png',
+                      width: 52,
+                      height: 50,
+                      fit: BoxFit.contain,
+                      errorBuilder: (context, error, stackTrace) {
+                        return Icon(
+                          Icons.bakery_dining,
+                          size: 24,
+                          color: Colors.orange,
+                        );
+                      },
+                    ),
+                    const SizedBox(height: 10),
+                    Text(
+                      '${_rescuedBreadCount}개',
+                      style: theme.typo.headline3.copyWith(
+                        color: Colors.orange,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    Text(
+                      '구했어요!',
+                      style: theme.typo.body1.copyWith(
+                        color: theme.color.subtext,
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+
+            // 기부 섹션
+            Expanded(
+              child: Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
+                decoration: BoxDecoration(
+                  color: theme.color.primary.withOpacity(0.1),
+                  borderRadius: BorderRadius.only(
+                    topRight: Radius.circular(12),
+                    bottomRight: Radius.circular(12),
+                  ),
+                ),
+                child: Column(
+                  children: [
+                    Image.asset(
+                      'assets/icons/donation.png',
+                      width: 52,
+                      height: 52,
+                      fit: BoxFit.contain,
+                      errorBuilder: (context, error, stackTrace) {
+                        return Icon(
+                          Icons.favorite,
+                          size: 24,
+                          color: Colors.pink,
+                        );
+                      },
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      _formatAmount(_donatedAmount),
+                      style: theme.typo.headline3.copyWith(
+                        color: Colors.yellow[900],
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    Text(
+                      '나눔했어요!',
+                      style: theme.typo.body1.copyWith(
+                        color: theme.color.subtext,
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 
   // 게스트 모드 화면

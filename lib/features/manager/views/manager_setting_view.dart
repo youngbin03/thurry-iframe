@@ -548,7 +548,7 @@ class _ManagerSettingViewState extends State<ManagerSettingView>
                                                     onTap: () => _copyManagerId(
                                                         context, theme),
                                                     child: Text(
-                                                      'ID: ${_managerId!}',
+                                                      'ID: ${_managerId!.length > 8 ? _managerId!.substring(0, 8) : _managerId!}',
                                                       style: theme.typo.body2
                                                           .copyWith(
                                                         color: theme.color.hint,
