@@ -48,9 +48,9 @@ class _ManagerRegisterViewState extends State<ManagerRegisterView> {
 
   String? selectedBank;
   bool allAgreementsChecked = false;
-  bool serviceAgreementChecked = false;
-  bool personalInfoChecked = false;
-  bool thirdPartyInfoChecked = false;
+  bool serviceAgreementChecked = true; // 필수 항목 미리 체크
+  bool personalInfoChecked = true; // 필수 항목 미리 체크
+  bool thirdPartyInfoChecked = true; // 필수 항목 미리 체크
   bool optionalMarketingChecked = false;
   bool _isLoading = false;
 
@@ -191,6 +191,14 @@ class _ManagerRegisterViewState extends State<ManagerRegisterView> {
       thirdPartyInfoChecked = allAgreementsChecked;
       optionalMarketingChecked = allAgreementsChecked;
     });
+  }
+
+  void _updateAllAgreementsStatus() {
+    // 모든 항목이 체크되어 있으면 전체 동의 체크
+    allAgreementsChecked = serviceAgreementChecked &&
+        personalInfoChecked &&
+        thirdPartyInfoChecked &&
+        optionalMarketingChecked;
   }
 
   Future<void> _handleRegistration() async {
@@ -664,7 +672,7 @@ class _ManagerRegisterViewState extends State<ManagerRegisterView> {
                       // 약관 동의 섹션 개선
                       Container(
                         decoration: BoxDecoration(
-                          color: color.background,
+                          color: color.inactiveContainer.withOpacity(0.5),
                           borderRadius: BorderRadius.circular(12),
                         ),
                         child: Column(
@@ -691,8 +699,7 @@ class _ManagerRegisterViewState extends State<ManagerRegisterView> {
                               ),
                             ),
                             Divider(
-                                color: color.secondary.withOpacity(0.5),
-                                height: 1),
+                                color: color.hint.withOpacity(0.5), height: 1),
 
                             // 필수 약관들
                             Padding(
@@ -710,6 +717,7 @@ class _ManagerRegisterViewState extends State<ManagerRegisterView> {
                                             value ?? false;
                                         if (!value!)
                                           allAgreementsChecked = false;
+                                        _updateAllAgreementsStatus();
                                       });
                                     },
                                     isRequired: true,
@@ -724,6 +732,7 @@ class _ManagerRegisterViewState extends State<ManagerRegisterView> {
                                         personalInfoChecked = value ?? false;
                                         if (!value!)
                                           allAgreementsChecked = false;
+                                        _updateAllAgreementsStatus();
                                       });
                                     },
                                     isRequired: true,
@@ -738,6 +747,7 @@ class _ManagerRegisterViewState extends State<ManagerRegisterView> {
                                         thirdPartyInfoChecked = value ?? false;
                                         if (!value!)
                                           allAgreementsChecked = false;
+                                        _updateAllAgreementsStatus();
                                       });
                                     },
                                     isRequired: true,
@@ -753,6 +763,7 @@ class _ManagerRegisterViewState extends State<ManagerRegisterView> {
                                             value ?? false;
                                         if (!value!)
                                           allAgreementsChecked = false;
+                                        _updateAllAgreementsStatus();
                                       });
                                     },
                                     isRequired: false,
@@ -763,6 +774,9 @@ class _ManagerRegisterViewState extends State<ManagerRegisterView> {
                           ],
                         ),
                       ),
+
+                      // 하단 여백 추가 - 플로팅 버튼이 콘텐츠를 가리지 않도록
+                      const SizedBox(height: 120),
                     ],
                   ),
                 ),

@@ -214,12 +214,27 @@ class _LoginViewState extends State<LoginView> {
         errorMessage = '로그인 중 오류가 발생했습니다. 다시 시도해주세요.';
       }
 
-      showCustomToast(
-        context: context,
-        message: errorMessage,
-        theme: Theme.of(context).extension<AppTheme>()!,
-        isSuccess: false,
-      );
+      // 안전한 테마 가져오기
+      final appTheme = Theme.of(context).extension<AppTheme>();
+      if (appTheme != null) {
+        showCustomToast(
+          context: context,
+          message: errorMessage,
+          theme: appTheme,
+          isSuccess: false,
+        );
+      } else {
+        // AppTheme이 없는 경우 기본 스낵바 사용
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(errorMessage),
+              backgroundColor: Colors.red,
+              duration: const Duration(seconds: 3),
+            ),
+          );
+        }
+      }
     } finally {
       if (mounted) setState(() => _isLoading = false);
     }
@@ -295,9 +310,7 @@ class _LoginViewState extends State<LoginView> {
                       ),
                     ),
                   ),
-                  const SizedBox(height: 12),
-
-                  SizedBox(height: screenHeight * 0.015),
+                  const SizedBox(height: 16),
 
                   // 로그인 없이 계속하기 버튼
                   // Padding(

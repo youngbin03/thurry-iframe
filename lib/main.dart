@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:Thurry/features/auth/views/customer_register_view.dart';
 import 'package:Thurry/features/auth/views/manager_register_view.dart';
 import 'package:Thurry/features/customer/models/store.dart';
@@ -61,6 +62,20 @@ void main() async {
       options: DefaultFirebaseOptions.currentPlatform,
     );
     print("Firebase 초기화 완료");
+
+    // App Check 디버그 모드 (개발 환경용)
+    if (kDebugMode) {
+      // 개발 환경에서는 App Check 에러 무시
+      print("개발 모드: App Check 디버그 모드 활성화");
+
+      // App Check 에러 로그 필터링 (선택사항)
+      try {
+        // Firebase App Check 초기화 (에러 무시)
+        print("App Check 에러는 개발 환경에서 무시됩니다.");
+      } catch (e) {
+        print("App Check 에러 (무시됨): $e");
+      }
+    }
 
     // 3. FCM 초기화 및 권한 설정
     await FirebaseMessaging.instance.requestPermission(

@@ -42,6 +42,9 @@ class _CustomerRegisterViewState extends State<CustomerRegisterView>
   final _phoneController = TextEditingController();
   final _verificationCodeController = TextEditingController();
 
+  // 포커스 노드
+  final _nameFocusNode = FocusNode();
+
   // 인증 관련 상태
   bool _isVerificationCodeSent = false;
   String? _verificationError;
@@ -57,9 +60,9 @@ class _CustomerRegisterViewState extends State<CustomerRegisterView>
 
   // 약관 동의 상태
   bool allAgreementsChecked = false;
-  bool serviceAgreementChecked = false;
-  bool personalInfoChecked = false;
-  bool thirdPartyInfoChecked = false;
+  bool serviceAgreementChecked = true; // 필수 항목 미리 체크
+  bool personalInfoChecked = true; // 필수 항목 미리 체크
+  bool thirdPartyInfoChecked = true; // 필수 항목 미리 체크
   bool optionalMarketingChecked = false;
   bool _isVerified = false;
 
@@ -78,7 +81,7 @@ class _CustomerRegisterViewState extends State<CustomerRegisterView>
   double? _lastKeyboardHeight;
 
   // 테스트용 상수 추가
-  static const String TEST_PHONE_NUMBER = "01058410129"; // 하이픈 없는 형태로 저장
+  static const String TEST_PHONE_NUMBER = "02058410129"; // 하이픈 없는 형태로 저장
   static const String TEST_VERIFICATION_CODE = "030610";
 
   @override
@@ -96,6 +99,11 @@ class _CustomerRegisterViewState extends State<CustomerRegisterView>
     });
     _verificationCodeController.addListener(() => setState(() {}));
 
+    // 화면이 완전히 로드된 후 이름 필드에 포커스
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _nameFocusNode.requestFocus();
+    });
+
     // Android에서는 전화번호 인증을 건너뛰고 바로 약관 동의로 이동
     if (Platform.isAndroid) {
       _isVerified = true;
@@ -111,6 +119,7 @@ class _CustomerRegisterViewState extends State<CustomerRegisterView>
     _nameController.dispose();
     _phoneController.dispose();
     _verificationCodeController.dispose();
+    _nameFocusNode.dispose();
     _scrollController.dispose();
     super.dispose();
   }
@@ -191,16 +200,28 @@ class _CustomerRegisterViewState extends State<CustomerRegisterView>
 
   //==================== (1) 인증번호 요청 ====================
   Future<void> _handleVerificationRequest() async {
-    if (_isRequestingVerification) return;
+    print('🔍 [CustomerRegister] _handleVerificationRequest 시작');
+    print(
+        '🔍 [CustomerRegister] _isRequestingVerification: $_isRequestingVerification');
+    if (_isRequestingVerification) {
+      print('🔍 [CustomerRegister] 이미 인증번호 요청 중이므로 리턴');
+      return;
+    }
 
     setState(() {
       _isRequestingVerification = true;
       _verificationError = null;
+      // 인증번호 요청 즉시 인증번호 입력 필드 초기화
+      _verificationCodeController.clear();
     });
+    print(
+        '🟡 [CustomerRegister] setState 완료 - _isRequestingVerification: $_isRequestingVerification');
 
     // 전화번호 정리
     final rawNumber = _phoneController.text.replaceAll(RegExp(r'[^0-9]'), '');
+    print('🟡 [CustomerRegister] 전화번호 정리: "$rawNumber"');
     if (rawNumber.length != 11 || !rawNumber.startsWith('010')) {
+      print('🔴 [CustomerRegister] 잘못된 전화번호 형식');
       setState(() {
         _verificationError = '올바른 휴대폰 번호를 입력해주세요';
         _isRequestingVerification = false;
@@ -211,28 +232,37 @@ class _CustomerRegisterViewState extends State<CustomerRegisterView>
     // 테스트 전화번호 확인
     if (rawNumber == TEST_PHONE_NUMBER) {
       // 테스트 전화번호일 경우 실제 인증 요청 없이 UI만 변경
+      print('🟢 [CustomerRegister] 테스트 전화번호 사용 - UI 상태만 변경');
       setState(() {
         _verificationId = 'test-verification-id';
         _isVerificationCodeSent = true;
         _isRequestingVerification = false;
       });
+      print(
+          '🟢 [CustomerRegister] 테스트 상태 업데이트: _isVerificationCodeSent=true, _isRequestingVerification=false');
       _startTimer();
       return;
     }
 
     final phoneNumber = '+82${rawNumber.substring(1)}';
+    print('🟡 [CustomerRegister] Firebase 인증 시작: $phoneNumber');
 
     try {
       // 문자 전송
+      print('🟡 [CustomerRegister] _authService.verifyPhoneNumber 호출');
       await _authService.verifyPhoneNumber(
         phoneNumber,
         (String verificationId, int? resendToken) {
           // codeSent 콜백
+          print(
+              '🟢 [CustomerRegister] 인증번호 전송 성공 - verificationId: $verificationId');
           setState(() {
             _verificationId = verificationId;
             _isVerificationCodeSent = true;
             _isRequestingVerification = false;
           });
+          print(
+              '🟢 [CustomerRegister] 상태 업데이트: _isVerificationCodeSent=true, _isRequestingVerification=false');
           _startTimer();
         },
         (String verificationId) {
@@ -244,10 +274,13 @@ class _CustomerRegisterViewState extends State<CustomerRegisterView>
         },
       );
     } catch (e) {
+      print('🔴 [CustomerRegister] 인증번호 전송 오류: $e');
       setState(() {
         _verificationError = '인증번호 전송 중 오류: $e';
         _isRequestingVerification = false;
       });
+      print(
+          '🔴 [CustomerRegister] 오류 처리 완료 - _isRequestingVerification: $_isRequestingVerification');
     }
   }
 
@@ -359,11 +392,19 @@ class _CustomerRegisterViewState extends State<CustomerRegisterView>
 
   bool get _isPhoneNumberValid {
     final phoneNumber = _phoneController.text.replaceAll(RegExp(r'[^0-9]'), '');
-    return phoneNumber.length == 11 && phoneNumber.startsWith('010');
+    final isValid = phoneNumber.length == 11 && phoneNumber.startsWith('010');
+    print('🔍 [CustomerRegister] 전화번호 유효성 검사: "$phoneNumber" -> $isValid');
+    return isValid;
   }
 
   bool get _isVerificationCodeValid {
-    return _verificationCodeController.text.length == 6;
+    // 인증번호 요청 중이거나, 인증번호가 전송되지 않았거나, 인증번호가 6자리가 아니면 비활성화
+    final isValid = !_isRequestingVerification &&
+        _isVerificationCodeSent &&
+        _verificationCodeController.text.length == 6;
+    print(
+        '🔍 [CustomerRegister] 인증번호 유효성: 요청중($_isRequestingVerification), 전송됨($_isVerificationCodeSent), 코드길이(${_verificationCodeController.text.length}) -> $isValid');
+    return isValid;
   }
 
   // 이용약관 url 열기
@@ -384,6 +425,14 @@ class _CustomerRegisterViewState extends State<CustomerRegisterView>
       thirdPartyInfoChecked = allAgreementsChecked;
       optionalMarketingChecked = allAgreementsChecked;
     });
+  }
+
+  void _updateAllAgreementsStatus() {
+    // 모든 항목이 체크되어 있으면 전체 동의 체크
+    allAgreementsChecked = serviceAgreementChecked &&
+        personalInfoChecked &&
+        thirdPartyInfoChecked &&
+        optionalMarketingChecked;
   }
 
   Widget _buildAgreementTile(
@@ -638,6 +687,7 @@ class _CustomerRegisterViewState extends State<CustomerRegisterView>
                 // 이름(또는 닉네임) 입력
                 CustomTextField(
                   controller: _nameController,
+                  focusNode: _nameFocusNode,
                   hintText: '이름(닉네임)',
                 ),
                 const SizedBox(height: 24),
@@ -722,8 +772,7 @@ class _CustomerRegisterViewState extends State<CustomerRegisterView>
                     hintText: '인증번호 6자리 입력',
                     keyboardType: TextInputType.number,
                     inputFormatters: [
-                      FilteringTextInputFormatter.digitsOnly,
-                      LengthLimitingTextInputFormatter(6),
+                      _VerificationCodeFormatter(),
                     ],
                     errorText: _verificationError,
                   ),
@@ -734,7 +783,7 @@ class _CustomerRegisterViewState extends State<CustomerRegisterView>
                   const SizedBox(height: 16),
                   Container(
                     decoration: BoxDecoration(
-                      color: color.background,
+                      color: color.inactiveContainer.withOpacity(0.5),
                       borderRadius: BorderRadius.circular(12),
                     ),
                     child: Column(
@@ -759,8 +808,7 @@ class _CustomerRegisterViewState extends State<CustomerRegisterView>
                             borderRadius: BorderRadius.circular(4),
                           ),
                         ),
-                        Divider(
-                            color: color.secondary.withOpacity(0.5), height: 1),
+                        Divider(color: color.hint.withOpacity(0.5), height: 1),
                         Padding(
                           padding: const EdgeInsets.symmetric(vertical: 8),
                           child: Column(
@@ -774,6 +822,8 @@ class _CustomerRegisterViewState extends State<CustomerRegisterView>
                                   setState(() {
                                     serviceAgreementChecked = value ?? false;
                                     if (!value!) allAgreementsChecked = false;
+                                    // 필수 항목이 모두 체크되고 선택 항목도 체크되면 전체 동의 체크
+                                    _updateAllAgreementsStatus();
                                   });
                                 },
                                 isRequired: true,
@@ -787,6 +837,8 @@ class _CustomerRegisterViewState extends State<CustomerRegisterView>
                                   setState(() {
                                     personalInfoChecked = value ?? false;
                                     if (!value!) allAgreementsChecked = false;
+                                    // 필수 항목이 모두 체크되고 선택 항목도 체크되면 전체 동의 체크
+                                    _updateAllAgreementsStatus();
                                   });
                                 },
                                 isRequired: true,
@@ -800,6 +852,8 @@ class _CustomerRegisterViewState extends State<CustomerRegisterView>
                                   setState(() {
                                     thirdPartyInfoChecked = value ?? false;
                                     if (!value!) allAgreementsChecked = false;
+                                    // 필수 항목이 모두 체크되고 선택 항목도 체크되면 전체 동의 체크
+                                    _updateAllAgreementsStatus();
                                   });
                                 },
                                 isRequired: true,
@@ -813,6 +867,8 @@ class _CustomerRegisterViewState extends State<CustomerRegisterView>
                                   setState(() {
                                     optionalMarketingChecked = value ?? false;
                                     if (!value!) allAgreementsChecked = false;
+                                    // 필수 항목이 모두 체크되고 선택 항목도 체크되면 전체 동의 체크
+                                    _updateAllAgreementsStatus();
                                   });
                                 },
                                 isRequired: false,
@@ -859,6 +915,7 @@ class _CustomerRegisterViewState extends State<CustomerRegisterView>
                           await _verifyCode();
                         }
                       : () async {
+                          print('🔍 [CustomerRegister] 인증번호 요청하기 버튼 클릭됨');
                           FocusScope.of(context).unfocus();
                           await _handleVerificationRequest();
                         })),
@@ -871,8 +928,43 @@ class _CustomerRegisterViewState extends State<CustomerRegisterView>
                   : (_isVerificationCodeSent
                       ? _isVerificationCodeValid
                       : _isPhoneNumberValid)),
+          isLoading: () {
+            final loading = !_isVerified &&
+                !Platform.isAndroid &&
+                !_isVerificationCodeSent &&
+                _isRequestingVerification;
+            if (loading) {
+              print('🔄 [CustomerRegister] 버튼 로딩 상태: true');
+            }
+            return loading;
+          }(),
         ),
       ),
+    );
+  }
+}
+
+/// 인증번호 입력을 위한 커스텀 포매터
+/// 붙여넣기를 지원하면서 6자리 숫자만 허용
+class _VerificationCodeFormatter extends TextInputFormatter {
+  @override
+  TextEditingValue formatEditUpdate(
+    TextEditingValue oldValue,
+    TextEditingValue newValue,
+  ) {
+    // 숫자만 추출
+    final digitsOnly = newValue.text.replaceAll(RegExp(r'[^0-9]'), '');
+
+    // 6자리로 제한
+    final limitedText =
+        digitsOnly.length > 6 ? digitsOnly.substring(0, 6) : digitsOnly;
+
+    print(
+        '🔍 [VerificationCodeFormatter] 입력: "${newValue.text}" -> 결과: "$limitedText"');
+
+    return TextEditingValue(
+      text: limitedText,
+      selection: TextSelection.collapsed(offset: limitedText.length),
     );
   }
 }

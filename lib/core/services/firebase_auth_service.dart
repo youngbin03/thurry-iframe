@@ -102,7 +102,7 @@ class FirebaseAuthService extends ChangeNotifier {
 
       // 카카오 사용자 정보 가져오기
       final kakaoUser = await kakao_sdk.UserApi.instance.me();
-      final kakaoNickname = kakaoUser.properties?['nickname'] ?? 'Kakao User';
+      final kakaoNickname = kakaoUser.properties?['nickname'] ?? '카카오 사용자';
       print('🔵 카카오 사용자 정보: $kakaoNickname (ID: ${kakaoUser.id})');
 
       // Firebase 인증 처리

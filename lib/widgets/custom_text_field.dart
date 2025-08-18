@@ -13,6 +13,7 @@ class CustomTextField extends StatelessWidget {
   final String? errorText;
   final bool readOnly;
   final VoidCallback? onTap;
+  final FocusNode? focusNode;
 
   const CustomTextField({
     super.key,
@@ -26,6 +27,7 @@ class CustomTextField extends StatelessWidget {
     this.errorText,
     this.readOnly = false,
     this.onTap,
+    this.focusNode,
   });
 
   @override
@@ -48,11 +50,12 @@ class CustomTextField extends StatelessWidget {
           ),
         TextFormField(
           controller: controller,
+          focusNode: focusNode,
           keyboardType: keyboardType,
           inputFormatters: inputFormatters,
           maxLines: maxLines,
           readOnly: readOnly, // 읽기 전용 여부 적용
-          onTap: onTap,       // 탭 이벤트 콜백 적용
+          onTap: onTap, // 탭 이벤트 콜백 적용
           decoration: InputDecoration(
             hintText: hintText,
             hintStyle: typo.headline4.copyWith(
@@ -98,7 +101,8 @@ class CustomTextField extends StatelessWidget {
             color: color.text,
             fontWeight: typo.semiBold,
           ),
-          validator: validator ?? (value) => value?.isEmpty ?? true ? hintText : null,
+          validator:
+              validator ?? (value) => value?.isEmpty ?? true ? hintText : null,
           autovalidateMode: AutovalidateMode.onUserInteraction,
         ),
         Builder(

@@ -7,6 +7,7 @@ class BottomButton extends StatelessWidget {
   final String text;
   final VoidCallback onPressed;
   final bool isEnabled;
+  final bool isLoading;
   final double? bottomPadding;
 
   const BottomButton({
@@ -14,6 +15,7 @@ class BottomButton extends StatelessWidget {
     required this.text,
     required this.onPressed,
     this.isEnabled = true,
+    this.isLoading = false,
     this.bottomPadding,
   });
 
@@ -52,7 +54,7 @@ class BottomButton extends StatelessWidget {
             width: double.infinity,
             height: 60,
             child: ElevatedButton(
-              onPressed: isEnabled ? onPressed : null,
+              onPressed: (isEnabled && !isLoading) ? onPressed : null,
               style: ElevatedButton.styleFrom(
                 backgroundColor: color.primary,
                 foregroundColor: color.onPrimary,
@@ -63,12 +65,23 @@ class BottomButton extends StatelessWidget {
                   borderRadius: BorderRadius.circular(12),
                 ),
               ),
-              child: Text(
-                text,
-                style: typo.headline3.copyWith(
-                  color: isEnabled ? color.onPrimary : color.subtext,
-                ),
-              ),
+              child: isLoading
+                  ? SizedBox(
+                      width: 24,
+                      height: 24,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        valueColor: AlwaysStoppedAnimation<Color>(
+                          isEnabled ? color.onPrimary : color.subtext,
+                        ),
+                      ),
+                    )
+                  : Text(
+                      text,
+                      style: typo.headline3.copyWith(
+                        color: isEnabled ? color.onPrimary : color.subtext,
+                      ),
+                    ),
             ),
           ),
         ),
