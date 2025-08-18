@@ -72,25 +72,35 @@ class Store {
   }
 
   factory Store.fromJson(Map<dynamic, dynamic> json) {
-    //print('Store fromJson 시작 - raw data: $json');
+    print(
+        '🔍 [Store] fromJson 시작 - 매장명: ${json['name']}, 전체 데이터 키: ${json.keys.toList()}');
 
     // products 파싱
     List<Product> products = [];
     List<String> menuImages = [];
 
     if (json['menus'] != null) {
-      //print('menus 데이터 존재: ${json['menus']}');
-      final menusData = json['menus'] as Map<dynamic, dynamic>;
-      products = menusData.entries.map((e) {
-        //print('메뉴 파싱: ${e.key} - ${e.value}');
-        final menuData = Map<String, dynamic>.from(e.value as Map);
-        final product = Product.fromJson(menuData);
-        if (product.imageUrl.isNotEmpty) {
-          //print('이미지 URL 추가: ${product.imageUrl}');
-          menuImages.add(product.imageUrl);
-        }
-        return product;
-      }).toList();
+      print('🔍 [Store] menus 데이터 존재: ${json['menus'].runtimeType}');
+      try {
+        final menusData = json['menus'] as Map<dynamic, dynamic>;
+        print('🔍 [Store] 메뉴 개수: ${menusData.length}');
+        products = menusData.entries.map((e) {
+          print('🔍 [Store] 메뉴 파싱: ${e.key} - ${e.value.runtimeType}');
+          final menuData = Map<String, dynamic>.from(e.value as Map);
+          final product = Product.fromJson(menuData);
+          print('🟢 [Store] 메뉴 파싱 성공: ${product.name}');
+          if (product.imageUrl.isNotEmpty) {
+            menuImages.add(product.imageUrl);
+          }
+          return product;
+        }).toList();
+        print('🟢 [Store] 총 메뉴 파싱 완료: ${products.length}개');
+      } catch (e) {
+        print('🔴 [Store] 메뉴 파싱 실패: $e');
+        products = [];
+      }
+    } else {
+      print('🔍 [Store] menus 데이터 없음');
     }
 
     // staffs 파싱 새로운 방식
@@ -152,6 +162,8 @@ class Store {
         latitude: lat,
         longitude: lng);
 
+    print(
+        '🟢 [Store] fromJson 완료 - 매장: ${store.name}, 메뉴 수: ${store.products.length}, 재고: ${store.remainingItems}');
     return store;
   }
 }

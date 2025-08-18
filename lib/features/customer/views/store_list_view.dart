@@ -33,23 +33,38 @@ class StoreListViewState extends State<StoreListView> {
   }
 
   Future<void> _initializeStores({bool isInitialLoad = false}) async {
+    print(
+        '🔍 [StoreListView] _initializeStores 시작 (isInitialLoad: $isInitialLoad)');
+
     if (isInitialLoad) {
       setState(() => _isLoading = true);
     }
 
     try {
       final storeService = context.read<StoreService>();
+      print('🔍 [StoreListView] StoreService 가져옴');
 
       // 1. 기본 매장 정보 로드
+      print('🔍 [StoreListView] 기본 매장 정보 로드 시작');
       await storeService.loadStores();
+      print(
+          '🔍 [StoreListView] 기본 매장 정보 로드 완료. 매장 수: ${storeService.stores.length}');
+
+      if (storeService.stores.isEmpty) {
+        print('🔴 [StoreListView] 로드된 매장이 없습니다!');
+        return;
+      }
 
       // 2. 재고 있는 매장 우선 로드
+      print('🔍 [StoreListView] 재고 확인 시작');
       final storesWithStock = <Store>[];
       final storesWithoutStock = <Store>[];
 
       for (final store in storeService.stores) {
+        print('🔍 [StoreListView] 매장 재고 확인: ${store.name} (ID: ${store.id})');
         if (!_loadedStores.contains(store.id)) {
           final hasStock = await storeService.checkStoreHasStock(store.id);
+          print('🔍 [StoreListView] ${store.name} 재고 상태: $hasStock');
           if (hasStock) {
             storesWithStock.add(store);
           } else {
@@ -58,37 +73,52 @@ class StoreListViewState extends State<StoreListView> {
         }
       }
 
+      print(
+          '🔍 [StoreListView] 재고 있는 매장: ${storesWithStock.length}개, 재고 없는 매장: ${storesWithoutStock.length}개');
+
       // 3. 재고 있는 매장 먼저 상세 정보 로드
+      print('🔍 [StoreListView] 재고 있는 매장 상세 정보 로드 시작');
       await Future.wait(
         storesWithStock.map((store) => _loadStoreDetails(store)),
       );
+      print('🔍 [StoreListView] 재고 있는 매장 상세 정보 로드 완료');
 
       // 4. 나머지 매장은 백그라운드로 로드
       if (!_isRefreshing) {
+        print('🔍 [StoreListView] 나머지 매장 백그라운드 로드 시작');
         // 새로고침 중이 아닐 때만 백그라운드 로드
         _loadRemainingStores(storesWithoutStock);
       }
+
+      print('🟢 [StoreListView] _initializeStores 완료');
     } catch (e) {
-      print('매장 정보 로드 에러: $e');
+      print('🔴 [StoreListView] 매장 정보 로드 에러: $e');
+      print('🔴 [StoreListView] 에러 스택 트레이스: ${StackTrace.current}');
     } finally {
       if (mounted) {
+        print('🔍 [StoreListView] 로딩 상태 해제');
         setState(() => _isLoading = false);
       }
     }
   }
 
   Future<void> _loadStoreDetails(Store store) async {
+    print('🔍 [StoreListView] _loadStoreDetails 시작: ${store.name}');
     if (!mounted) return;
 
     final storeService = context.read<StoreService>();
     if (!_loadedStores.contains(store.id)) {
+      print('🔍 [StoreListView] ${store.name} 상세 정보 로드 중...');
       _loadedStores.add(store.id);
       await storeService.loadStoreDailyStock(store.id);
+      print('🟢 [StoreListView] ${store.name} 일일 재고 로드 완료');
 
       // 이미지 프리캐싱은 별도 스트림으로 처리
       _precacheStoreImages(store).catchError((e) {
-        print('이미지 프리캐싱 에러: $e');
+        print('🔴 [StoreListView] ${store.name} 이미지 프리캐싱 에러: $e');
       });
+    } else {
+      print('🔍 [StoreListView] ${store.name}은 이미 로드됨');
     }
   }
 
@@ -298,12 +328,12 @@ class StoreListViewState extends State<StoreListView> {
           },
           borderRadius: BorderRadius.circular(12),
           child: Padding(
-            padding: const EdgeInsets.all(16),
+            padding: const EdgeInsets.all(8),
             child: Row(
               children: [
                 Container(
-                  width: 48,
-                  height: 48,
+                  width: 40,
+                  height: 40,
                   decoration: BoxDecoration(
                     color: theme.color.primary.withOpacity(0.15),
                     shape: BoxShape.circle,
@@ -311,7 +341,7 @@ class StoreListViewState extends State<StoreListView> {
                   child: Icon(
                     Icons.location_on_outlined,
                     color: theme.color.primary,
-                    size: 24,
+                    size: 20,
                   ),
                 ),
                 const SizedBox(width: 16),
@@ -321,7 +351,7 @@ class StoreListViewState extends State<StoreListView> {
                     children: [
                       Text(
                         '위치 권한을 허용해주세요',
-                        style: theme.typo.subtitle1.copyWith(
+                        style: theme.typo.subtitle2.copyWith(
                           color: theme.color.text,
                           fontWeight: FontWeight.bold,
                         ),
@@ -438,6 +468,11 @@ class StoreListViewState extends State<StoreListView> {
     }
 
     // 매장을 재고 수량과 도보 시간에 따라 정렬
+    print(
+        '🔍 [StoreListView] build - storeService.stores 개수: ${storeService.stores.length}');
+    print(
+        '🔍 [StoreListView] build - storeService.stores 목록: ${storeService.stores.map((s) => s.name).toList()}');
+
     final sortedStores = [...storeService.stores]..sort((a, b) {
         final distanceA = a.distanceFromUser ?? double.infinity;
         final distanceB = b.distanceFromUser ?? double.infinity;
@@ -453,6 +488,10 @@ class StoreListViewState extends State<StoreListView> {
         final stockB = storeService.getStoreTotalStock(b.id);
         return stockB.compareTo(stockA);
       });
+
+    print('🔍 [StoreListView] build - sortedStores 개수: ${sortedStores.length}');
+    print(
+        '🔍 [StoreListView] build - sortedStores 목록: ${sortedStores.map((s) => s.name).toList()}');
 
     // 검색 활성화 상태에서 검색 결과가 없으면 no result UI 표시
     if (_showSearch && sortedStores.isEmpty) {
@@ -770,6 +809,8 @@ class StoreListViewState extends State<StoreListView> {
                     thickness: 1,
                   ),
                   itemBuilder: (context, index) {
+                    print(
+                        '🔍 [StoreListView] ListView.itemBuilder 호출됨 - index: $index/${sortedStores.length}');
                     final store = sortedStores[index];
 
                     // 아직 로드되지 않은 매장의 데이터만 로드

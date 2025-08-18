@@ -398,8 +398,8 @@ class DiscountManagerViewState extends State<DiscountManagerView>
                   borderRadius: BorderRadius.circular(8),
                   child: Image.network(
                     product.imageUrl,
-                    width: 70,
-                    height: 70,
+                    width: 62,
+                    height: 62,
                     fit: BoxFit.cover,
                     errorBuilder: (context, error, stackTrace) => Container(
                       width: 70,
@@ -416,7 +416,7 @@ class DiscountManagerViewState extends State<DiscountManagerView>
                     ),
                   ),
                 ),
-                const SizedBox(width: 12),
+                const SizedBox(width: 8),
 
                 // 메뉴 정보 및 설정
                 Expanded(

@@ -61,6 +61,11 @@
             android:name="flutterEmbedding"
             android:value="2" 
             android:usesCleartextTraffic="true"/>
+            
+        <!-- Google Maps API Key -->
+        <meta-data
+            android:name="com.google.android.geo.API_KEY"
+            android:value="AIzaSyC6aTDiOqmKXzT7wI62uq1LnQ5A7TXmm3c"/>
 
     </application>
     <!-- Required to query activities that can process text, see:

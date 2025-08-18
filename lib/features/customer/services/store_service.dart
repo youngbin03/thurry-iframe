@@ -29,7 +29,7 @@ class StoreService with ChangeNotifier {
   final Map<String, List<String>> _imageUrlCache = {};
 
   // Google Geocoding API 키 (테스트용)
-  static const String _apiKey = 'AIzaSyCq3BqYSsHiDfAVLeubeJ9qSJ4GmOCL72Y';
+  static const String _apiKey = 'AIzaSyC6aTDiOqmKXzT7wI62uq1LnQ5A7TXmm3c';
 
   // 외부에서 스토어 목록 접근 시,
   // 검색어(_searchQuery)가 없으면 _stores, 있으면 _filteredStores 리턴
@@ -81,44 +81,69 @@ class StoreService with ChangeNotifier {
   // ─────────────────────────────────────────
   Future<void> loadStores() async {
     try {
-      //print('loadStores 시작');
+      print('🔍 [StoreService] loadStores 시작');
+      print('🔍 [StoreService] Firebase 데이터베이스 인스턴스: ${_database.app.name}');
+      print('🔍 [StoreService] Firebase 연결 URL: ${_database.databaseURL}');
+
       final snapshot = await _database.ref('stores').get();
+      print('🔍 [StoreService] Firebase snapshot exists: ${snapshot.exists}');
+      print('🔍 [StoreService] Firebase snapshot key: ${snapshot.key}');
+
       if (!snapshot.exists) {
-        //print('스토어 데이터 없음');
+        print('🔴 [StoreService] 스토어 데이터가 Firebase에 없음');
+        _stores = [];
+        notifyListeners();
         return;
       }
 
+      print('🔍 [StoreService] Firebase 원본 데이터: ${snapshot.value}');
       final data = snapshot.value as Map<dynamic, dynamic>;
+      print('🔍 [StoreService] Firebase에서 가져온 매장 키 목록: ${data.keys.toList()}');
+
       _stores = data.entries
           .map((e) {
-            // 우선 key, value를 찍어봅시다.
-            //print('entry.key = ${e.key}, entry.value = ${e.value}');
+            print(
+                '🔍 [StoreService] 처리 중인 매장 - key: ${e.key}, value type: ${e.value.runtimeType}');
 
             // 1) null 체크
             if (e.value == null) {
-              //print('entry.value가 null이어서 스킵합니다. (key: ${e.key})');
+              print(
+                  '🔴 [StoreService] entry.value가 null이어서 스킵합니다. (key: ${e.key})');
               return null;
             }
 
             // 2) Map 형태인지 체크 (아닐 경우 스킵)
             if (e.value is! Map) {
-              //print('entry.value가 Map이 아닙니다: ${e.value}');
+              print('🔴 [StoreService] entry.value가 Map이 아닙니다: ${e.value}');
               return null;
             }
 
-            // 3) 정상 Map이면 Store.fromJson으로 파싱
-            final storeData = Map<String, dynamic>.from(e.value as Map);
-            final store = Store.fromJson(storeData);
+            try {
+              // 3) 정상 Map이면 Store.fromJson으로 파싱
+              final storeData = Map<String, dynamic>.from(e.value as Map);
+              print(
+                  '🔍 [StoreService] 매장 데이터 파싱 시도: ${storeData.keys.toList()}');
+              final store = Store.fromJson(storeData);
+              print(
+                  '🟢 [StoreService] 매장 파싱 성공: ${store.name} (ID: ${store.id})');
 
-            // 이미지 URL 캐시에 저장
-            _imageUrlCache[store.name] = store.imageUrls;
+              // 이미지 URL 캐시에 저장
+              _imageUrlCache[store.name] = store.imageUrls;
 
-            return store;
+              return store;
+            } catch (parseError) {
+              print('🔴 [StoreService] 매장 파싱 실패 (key: ${e.key}): $parseError');
+              return null;
+            }
           })
           .whereType<Store>()
           .toList();
 
-      //print('파싱 완료된 스토어 수: ${_stores.length}');
+      print('🟢 [StoreService] 파싱 완료된 스토어 수: ${_stores.length}');
+      if (_stores.isNotEmpty) {
+        print(
+            '🔍 [StoreService] 파싱된 매장 목록: ${_stores.map((s) => s.name).toList()}');
+      }
 
       if (_stores.isEmpty) {
         notifyListeners();
@@ -196,6 +221,8 @@ class StoreService with ChangeNotifier {
       // 알림 설정된 매장 목록 로드
       await loadNotificationStores();
 
+      print(
+          '🟢 [StoreService] notifyListeners 호출 - 최종 매장 수: ${_stores.length}');
       notifyListeners();
     } catch (e) {
       //print('스토어 목록 로딩 실패: $e');

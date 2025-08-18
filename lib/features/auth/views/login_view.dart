@@ -37,6 +37,16 @@ class _LoginViewState extends State<LoginView> {
         success = await authService.signInWithKakaoAndFirebase();
       } else if (loginType == 'apple') {
         success = await authService.signInWithApple() != null;
+      } else if (loginType == 'guest') {
+        // 게스트 로그인의 경우 바로 CustomerMainView로 이동
+        if (mounted) {
+          Navigator.pushAndRemoveUntil(
+            context,
+            MaterialPageRoute(builder: (context) => const CustomerMainView()),
+            (route) => false,
+          );
+        }
+        return; // 게스트 로그인은 여기서 처리 종료
       }
 
       print('🟡 로그인 결과: $success');
@@ -295,7 +305,7 @@ class _LoginViewState extends State<LoginView> {
                   //   child: SizedBox(
                   //     width: double.infinity,
                   //     child: OutlinedButton(
-                  //       onPressed: () => _handleGuestMode(),
+                  //       onPressed: () => _handleLogin('guest'),
                   //       style: OutlinedButton.styleFrom(
                   //         padding: const EdgeInsets.symmetric(vertical: 14),
                   //         side: const BorderSide(

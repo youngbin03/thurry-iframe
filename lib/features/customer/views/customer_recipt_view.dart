@@ -210,13 +210,6 @@ class _CustomerReciptViewState extends State<CustomerReciptView> {
                   end: Alignment.bottomRight,
                 ),
                 borderRadius: BorderRadius.circular(16),
-                boxShadow: [
-                  BoxShadow(
-                    color: theme.color.primary.withOpacity(0.3),
-                    blurRadius: 12,
-                    offset: const Offset(0, 6),
-                  ),
-                ],
               ),
               child: ElevatedButton(
                 onPressed: _navigateToLogin,
