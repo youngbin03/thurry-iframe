@@ -139,7 +139,7 @@ class _PaymentProgressDialogState extends State<PaymentProgressDialog>
                   // 이미지 및 로딩 애니메이션
                   _buildImageSection(theme),
 
-                  SizedBox(height: isSmallScreen ? 24 : 32),
+                  SizedBox(height: isSmallScreen ? 8 : 10),
 
                   // 상태 텍스트
                   Text(
@@ -180,6 +180,7 @@ class _PaymentProgressDialogState extends State<PaymentProgressDialog>
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(12),
                           ),
+                          elevation: 0,
                         ),
                         child: Text(
                           '확인',
@@ -202,8 +203,8 @@ class _PaymentProgressDialogState extends State<PaymentProgressDialog>
 
   Widget _buildImageSection(AppTheme theme) {
     return SizedBox(
-      width: 120,
-      height: 120,
+      width: 140,
+      height: 140,
       child: Stack(
         alignment: Alignment.center,
         children: [
@@ -213,7 +214,7 @@ class _PaymentProgressDialogState extends State<PaymentProgressDialog>
               animation: _waveAnimation,
               builder: (context, child) {
                 return CustomPaint(
-                  size: const Size(120, 120),
+                  size: const Size(140, 140),
                   painter: WaveLoadingPainter(
                     animationValue: _waveAnimation.value,
                     color: theme.color.primary,
@@ -224,8 +225,8 @@ class _PaymentProgressDialogState extends State<PaymentProgressDialog>
 
           // 메인 이미지
           Container(
-            width: 80,
-            height: 80,
+            width: 120,
+            height: 120,
             decoration: BoxDecoration(
               shape: BoxShape.circle,
               color: theme.color.surface,
@@ -242,7 +243,7 @@ class _PaymentProgressDialogState extends State<PaymentProgressDialog>
                     ),
                     child: Icon(
                       _getStateIcon(),
-                      size: 40,
+                      size: 50,
                       color: _getStateColor(theme),
                     ),
                   );
