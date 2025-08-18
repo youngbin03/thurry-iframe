@@ -164,5 +164,8 @@
 		<true/>
 		<key>UIViewControllerBasedStatusBarAppearance</key>
 		<false/>
+		<!-- 네이버 지도 SDK 클라이언트 ID -->
+		<key>NMFNcpKeyId</key>
+		<string>5c2hkb6kjs</string>
 	</dict>
 </plist>

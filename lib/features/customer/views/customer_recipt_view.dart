@@ -18,6 +18,8 @@ import 'package:firebase_database/firebase_database.dart';
 import 'package:Thurry/widgets/notification.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import '../../auth/views/login_view.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_naver_map/flutter_naver_map.dart';
 
 class CustomerReciptView extends StatefulWidget {
   final List<CartItem> items;
@@ -368,30 +370,59 @@ class _CustomerReciptViewState extends State<CustomerReciptView> {
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              reservation.storeName,
-                              style: theme.typo.headline2,
-                            ),
-                            const SizedBox(height: 4),
-                            Text(
-                              store?.address ?? '주소 정보 없음',
-                              style: theme.typo.body2.copyWith(
-                                color: theme.color.subtext,
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                reservation.storeName,
+                                style: theme.typo.headline2,
                               ),
-                            ),
-                          ],
+                              const SizedBox(height: 4),
+                              Text(
+                                store?.address ?? '주소 정보 없음',
+                                style: theme.typo.body2.copyWith(
+                                  color: theme.color.subtext,
+                                ),
+                              ),
+                            ],
+                          ),
                         ),
+                        const SizedBox(width: 16),
+                        // 전화하기, 지도보기 버튼
                         Row(
                           children: [
-                            const SizedBox(width: 16),
+                            // 전화하기 버튼
+                            _buildActionButton(
+                              icon: Icons.phone,
+                              label: '전화하기',
+                              onTap: () => _makePhoneCall(store),
+                              theme: theme,
+                            ),
+                            const SizedBox(width: 8),
+                            // 지도보기 버튼
+                            _buildActionButton(
+                              icon: Icons.map,
+                              label: '지도보기',
+                              onTap: () => _openNaverMap(store),
+                              theme: theme,
+                            ),
                           ],
                         ),
                       ],
                     ),
                     const SizedBox(height: 12),
+
+                    // 매장 지도 위젯
+                    if (store != null &&
+                        store.latitude != null &&
+                        store.longitude != null)
+                      _buildStoreMapWidget(store, theme),
+
+                    if (store != null &&
+                        store.latitude != null &&
+                        store.longitude != null)
+                      const SizedBox(height: 12),
 
                     // 전화하기, 지도보기, 영업시간 Wrap
                     Column(
@@ -738,25 +769,236 @@ class _CustomerReciptViewState extends State<CustomerReciptView> {
   }) {
     return InkWell(
       onTap: onTap,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Container(
-            padding: const EdgeInsets.all(8),
-            decoration: BoxDecoration(
-              color: theme.color.primary.withOpacity(0.1),
-              shape: BoxShape.circle,
+      borderRadius: BorderRadius.circular(12),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              padding: const EdgeInsets.all(10),
+              decoration: BoxDecoration(
+                color: theme.color.primary.withOpacity(0.1), // 연한 주황 배경
+                shape: BoxShape.circle,
+              ),
+              child: Icon(
+                icon,
+                color: const Color(0xFFFF8C00), // 주황색 아이콘
+                size: 22,
+              ),
             ),
-            child: Icon(icon, color: theme.color.primary, size: 20),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            label,
-            style: theme.typo.body2.copyWith(
-              color: theme.color.subtext,
+            const SizedBox(height: 6),
+            Text(
+              label,
+              style: theme.typo.body2.copyWith(
+                color: theme.color.subtext,
+                fontSize: 11,
+                fontWeight: FontWeight.w500,
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
+      ),
+    );
+  }
+
+  // 전화하기 기능
+  Future<void> _makePhoneCall(dynamic store) async {
+    final themeService = context.read<ThemeService>();
+    final theme = themeService.theme;
+
+    try {
+      // phoneNumber가 null이거나 비어있는 경우 처리
+      if (store?.phoneNumber == null || store?.phoneNumber?.isEmpty == true) {
+        showCustomToast(
+          context: context,
+          message: '매장 전화번호가 등록되지 않았습니다.',
+          theme: theme,
+          isSuccess: false,
+        );
+        return;
+      }
+
+      final phoneNumber = store.phoneNumber as String;
+      final Uri phoneUri = Uri(scheme: 'tel', path: phoneNumber);
+
+      if (await launcher.canLaunchUrl(phoneUri)) {
+        await launcher.launchUrl(phoneUri);
+      } else {
+        // 전화 앱을 열 수 없는 경우 클립보드에 복사
+        await Clipboard.setData(ClipboardData(text: phoneNumber));
+        if (mounted) {
+          showCustomToast(
+            context: context,
+            message: '전화번호가 클립보드에 복사되었습니다: $phoneNumber',
+            theme: theme,
+            isSuccess: true,
+          );
+        }
+      }
+    } catch (e) {
+      print('전화 걸기 실패: $e');
+      if (mounted) {
+        showCustomToast(
+          context: context,
+          message: '전화 연결에 실패했습니다.',
+          theme: theme,
+          isSuccess: false,
+        );
+      }
+    }
+  }
+
+  // 네이버 지도로 이동
+  Future<void> _openNaverMap(dynamic store) async {
+    final themeService = context.read<ThemeService>();
+    final theme = themeService.theme;
+
+    try {
+      if (store?.address == null || store?.address?.isEmpty == true) {
+        showCustomToast(
+          context: context,
+          message: '매장 주소 정보가 없습니다.',
+          theme: theme,
+          isSuccess: false,
+        );
+        return;
+      }
+
+      final address = store.address as String;
+
+      // 네이버 지도 앱 URL 스킴 (주소 검색)
+      final naverMapUrl = 'nmap://search?query=${Uri.encodeComponent(address)}';
+      final naverMapUri = Uri.parse(naverMapUrl);
+
+      // 네이버 지도 웹 URL (fallback)
+      final webMapUrl =
+          'https://map.naver.com/v5/search/${Uri.encodeComponent(address)}';
+      final webMapUri = Uri.parse(webMapUrl);
+
+      // 네이버 지도 앱이 설치되어 있는지 확인하고 실행
+      if (await launcher.canLaunchUrl(naverMapUri)) {
+        await launcher.launchUrl(naverMapUri);
+      } else {
+        // 네이버 지도 앱이 없으면 웹 브라우저로 열기
+        if (await launcher.canLaunchUrl(webMapUri)) {
+          await launcher.launchUrl(
+            webMapUri,
+            mode: launcher.LaunchMode.externalApplication,
+          );
+        } else {
+          // 브라우저도 열 수 없으면 주소를 클립보드에 복사
+          await Clipboard.setData(ClipboardData(text: address));
+          if (mounted) {
+            showCustomToast(
+              context: context,
+              message: '주소가 클립보드에 복사되었습니다: $address',
+              theme: theme,
+              isSuccess: true,
+            );
+          }
+        }
+      }
+    } catch (e) {
+      print('지도 열기 실패: $e');
+      if (mounted) {
+        showCustomToast(
+          context: context,
+          message: '지도 연결에 실패했습니다.',
+          theme: theme,
+          isSuccess: false,
+        );
+      }
+    }
+  }
+
+  // 매장 지도 위젯 빌드
+  Widget _buildStoreMapWidget(dynamic store, AppTheme theme) {
+    return GestureDetector(
+      onTap: () => _openNaverMap(store),
+      child: Container(
+        height: 120, // 낮은 높이
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(12), // 둥근 사각형
+          color: theme.color.hintContainer,
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: Stack(
+          children: [
+            // 네이버 지도
+            NaverMap(
+              options: NaverMapViewOptions(
+                initialCameraPosition: NCameraPosition(
+                  target: NLatLng(store.latitude!, store.longitude!),
+                  zoom: 16.0,
+                ),
+                mapType: NMapType.basic,
+                activeLayerGroups: const [NLayerGroup.building],
+                rotationGesturesEnable: false,
+                scrollGesturesEnable: false,
+                tiltGesturesEnable: false,
+                zoomGesturesEnable: false,
+                locationButtonEnable: false,
+                consumeSymbolTapEvents: false,
+              ),
+              onMapReady: (NaverMapController controller) {
+                try {
+                  final marker = NMarker(
+                    id: 'store_marker',
+                    position: NLatLng(store.latitude!, store.longitude!),
+                    caption: NOverlayCaption(
+                      text: store.name,
+                      color: const Color(0xFFFF8C00), // 주황색 배경
+                      textSize: 10.0,
+                      haloColor: Colors.white, // 흰색 텍스트 효과
+                    ),
+                    size: const NSize(35, 35),
+                    anchor: const NPoint(0.5, 0.9),
+                  );
+
+                  // 커스텀 마커 이미지 설정 시도
+                  try {
+                    final overlayImage =
+                        NOverlayImage.fromAssetImage('assets/images/maker.png');
+                    marker.setIcon(overlayImage);
+                    print('🟢 [CustomerReciptView] 커스텀 마커 이미지 로딩 성공');
+                  } catch (e) {
+                    print(
+                        '🔴 [CustomerReciptView] 커스텀 마커 이미지 로딩 실패, 기본 마커 사용: $e');
+                    // 커스텀 이미지 실패 시 기본 마커에 주황색 틴트 적용
+                    try {
+                      marker.setIconTintColor(const Color(0xFFFF8C00));
+                    } catch (e2) {
+                      print('🔴 [CustomerReciptView] 마커 틴트 적용 실패: $e2');
+                    }
+                  }
+
+                  controller.addOverlay(marker);
+                } catch (e) {
+                  print('🔴 [CustomerReciptView] 지도 마커 추가 실패: $e');
+                }
+              },
+            ),
+
+            // 클릭 가능 표시 (우측 상단 아이콘)
+            Positioned(
+              top: 8,
+              right: 8,
+              child: Container(
+                padding: const EdgeInsets.all(6),
+                decoration: BoxDecoration(
+                  color: Colors.black.withOpacity(0.6),
+                  borderRadius: BorderRadius.circular(6),
+                ),
+                child: const Icon(
+                  Icons.open_in_new,
+                  color: Colors.white,
+                  size: 16,
+                ),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

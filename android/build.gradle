@@ -12,6 +12,10 @@ allprojects {
     repositories {
         google()
         mavenCentral()
+        // 네이버 지도 SDK Maven 저장소
+        maven {
+            url 'https://repository.map.naver.com/archive/maven'
+        }
     }
 }
 

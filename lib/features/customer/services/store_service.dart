@@ -28,8 +28,18 @@ class StoreService with ChangeNotifier {
   // 이미지 URL 캐시
   final Map<String, List<String>> _imageUrlCache = {};
 
+  // 향상된 이미지 로딩 상태 추적
+  final Set<String> _loadingImages = {};
+  final Map<String, bool> _imageLoadStatus = {};
+  final Map<String, Set<String>> _storeImageCache =
+      {}; // storeId -> Set<imageUrl>
+  final Map<String, bool> _storeImageLoadComplete = {}; // storeId -> 완료 여부
+
   // Google Geocoding API 키 (테스트용)
   static const String _apiKey = 'AIzaSyC6aTDiOqmKXzT7wI62uq1LnQ5A7TXmm3c';
+
+  // 위치 정보 캐시 (주소 -> 좌표)
+  final Map<String, Map<String, double>> _locationCache = {};
 
   // 외부에서 스토어 목록 접근 시,
   // 검색어(_searchQuery)가 없으면 _stores, 있으면 _filteredStores 리턴
@@ -123,9 +133,36 @@ class StoreService with ChangeNotifier {
               final storeData = Map<String, dynamic>.from(e.value as Map);
               print(
                   '🔍 [StoreService] 매장 데이터 파싱 시도: ${storeData.keys.toList()}');
+
+              // 위치 데이터 상세 로그
+              print('🔍 [StoreService] 매장명: ${storeData['name']}');
+              print('🔍 [StoreService] 주소: ${storeData['address']}');
+              print(
+                  '🔍 [StoreService] latitude 필드 존재: ${storeData.containsKey('latitude')}');
+              print(
+                  '🔍 [StoreService] longitude 필드 존재: ${storeData.containsKey('longitude')}');
+              if (storeData.containsKey('latitude')) {
+                print(
+                    '🔍 [StoreService] latitude 값: ${storeData['latitude']} (타입: ${storeData['latitude'].runtimeType})');
+              }
+              if (storeData.containsKey('longitude')) {
+                print(
+                    '🔍 [StoreService] longitude 값: ${storeData['longitude']} (타입: ${storeData['longitude'].runtimeType})');
+              }
+
+              // 전체 데이터 구조 확인 (처음 3개 매장만)
+              if (_stores.length < 3) {
+                print('🔍 [StoreService] 전체 매장 데이터 구조:');
+                storeData.forEach((key, value) {
+                  print('  $key: $value (${value.runtimeType})');
+                });
+              }
+
               final store = Store.fromJson(storeData);
               print(
                   '🟢 [StoreService] 매장 파싱 성공: ${store.name} (ID: ${store.id})');
+              print(
+                  '🟢 [StoreService] 파싱된 위치: lat=${store.latitude}, lng=${store.longitude}');
 
               // 이미지 URL 캐시에 저장
               _imageUrlCache[store.name] = store.imageUrls;
@@ -149,6 +186,26 @@ class StoreService with ChangeNotifier {
         notifyListeners();
         return;
       }
+
+      // 위치 정보가 없는 매장들에 대해 Geocoding으로 위치 정보 보완
+      final List<Store> enhancedStores = [];
+      for (final store in _stores) {
+        if (store.latitude == null ||
+            store.longitude == null ||
+            store.latitude == 0.0 ||
+            store.longitude == 0.0) {
+          print('🔍 [StoreService] 위치 정보 보완 시도: ${store.name}');
+          final enhancedStore = await _enhanceStoreWithLocation(store);
+          enhancedStores.add(enhancedStore);
+        } else {
+          enhancedStores.add(store);
+        }
+      }
+      _stores = enhancedStores;
+
+      // 향상된 이미지 프리로딩 시스템 시작
+      print('🔍 [StoreService] 매장 이미지 프리로딩 시작');
+      _startAdvancedImagePreloading();
 
       // 위치 권한 확인
       final hasPermission = await checkLocationPermission();
@@ -180,13 +237,16 @@ class StoreService with ChangeNotifier {
             }
 
             // 유효한 위도/경도 값이 있으면 거리 계산
-            if (store.latitude != 0.0 && store.longitude != 0.0) {
+            if (store.latitude != null &&
+                store.longitude != null &&
+                store.latitude != 0.0 &&
+                store.longitude != 0.0) {
               try {
                 final distanceInMeters = _calculateHaversineDistanceInMeters(
                   lat1: userLat,
                   lon1: userLng,
-                  lat2: store.latitude,
-                  lon2: store.longitude,
+                  lat2: store.latitude!,
+                  lon2: store.longitude!,
                 );
                 final walkingTime = _calculateWalkingTime(distanceInMeters);
                 // distanceFromUser도 함께 업데이트
@@ -829,5 +889,255 @@ class StoreService with ChangeNotifier {
       // 모든 상품 반환 (재고와 관계없이)
       return store.products;
     });
+  }
+
+  /// 주소를 기반으로 위치 정보를 가져오는 메서드
+  Future<Map<String, double>?> getLocationFromAddress(String address) async {
+    if (address.isEmpty) return null;
+
+    // 캐시에서 먼저 확인
+    if (_locationCache.containsKey(address)) {
+      print('🟢 [StoreService] 캐시에서 위치 정보 사용: $address');
+      return _locationCache[address];
+    }
+
+    try {
+      final encodedAddress = Uri.encodeComponent(address);
+      final url =
+          'https://maps.googleapis.com/maps/api/geocode/json?address=$encodedAddress&key=$_apiKey';
+
+      print('🔍 [StoreService] Geocoding API 호출: $address');
+      final response = await http.get(Uri.parse(url));
+
+      if (response.statusCode == 200) {
+        final data = json.decode(response.body);
+
+        if (data['status'] == 'OK' && data['results'].isNotEmpty) {
+          final location = data['results'][0]['geometry']['location'];
+          final lat = location['lat'].toDouble();
+          final lng = location['lng'].toDouble();
+
+          final result = <String, double>{'lat': lat, 'lng': lng};
+
+          // 캐시에 저장
+          _locationCache[address] = result;
+
+          print(
+              '🟢 [StoreService] Geocoding 성공: $address -> lat: $lat, lng: $lng');
+          return result;
+        } else {
+          print('🔴 [StoreService] Geocoding API 오류: ${data['status']}');
+          return null;
+        }
+      } else {
+        print('🔴 [StoreService] Geocoding API 요청 실패: ${response.statusCode}');
+        return null;
+      }
+    } catch (e) {
+      print('🔴 [StoreService] Geocoding 예외 발생: $e');
+      return null;
+    }
+  }
+
+  /// 매장 위치 정보를 보완하는 메서드
+  Future<Store> _enhanceStoreWithLocation(Store store) async {
+    // 이미 위치 정보가 있으면 그대로 반환
+    if (store.latitude != null &&
+        store.longitude != null &&
+        store.latitude != 0.0 &&
+        store.longitude != 0.0) {
+      return store;
+    }
+
+    // 주소를 기반으로 위치 정보 가져오기
+    final location = await getLocationFromAddress(store.address);
+    if (location != null) {
+      return store.copyWith(
+        latitude: location['lat'],
+        longitude: location['lng'],
+      );
+    }
+
+    return store;
+  }
+
+  // ===== 향상된 이미지 캐싱 시스템 =====
+
+  /// 향상된 이미지 프리로딩 시스템 시작
+  void _startAdvancedImagePreloading() {
+    // 우선순위 기반으로 매장 이미지 프리로딩
+    _preloadStoreImagesByPriority();
+  }
+
+  /// 우선순위 기반 매장 이미지 프리로딩
+  Future<void> _preloadStoreImagesByPriority() async {
+    if (_stores.isEmpty) return;
+
+    print('🔍 [StoreService] 총 ${_stores.length}개 매장의 이미지 프리로딩 시작');
+
+    // 1단계: 상위 5개 매장의 첫 번째 이미지 즉시 로딩
+    final priorityStores = _stores.take(5).toList();
+    await _preloadPrimaryImages(priorityStores);
+
+    // 2단계: 백그라운드에서 모든 매장 이미지 순차 로딩
+    _preloadAllStoreImagesInBackground();
+  }
+
+  /// 우선순위 매장들의 첫 번째 이미지만 즉시 로딩
+  Future<void> _preloadPrimaryImages(List<Store> stores) async {
+    final futures = <Future>[];
+
+    for (final store in stores) {
+      if (store.imageUrls.isNotEmpty) {
+        final primaryImage = store.imageUrls.first;
+        if (!_isImageCached(primaryImage)) {
+          final future = _preloadSingleImage(primaryImage, store.id).then((_) {
+            print('🟢 [StoreService] 우선순위 이미지 로딩 완료: ${store.name}');
+          }).catchError((e) {
+            print('🔴 [StoreService] 우선순위 이미지 로딩 실패: ${store.name} - $e');
+          });
+          futures.add(future);
+        }
+      }
+    }
+
+    if (futures.isNotEmpty) {
+      await Future.wait(futures);
+      print('🟢 [StoreService] 우선순위 이미지 로딩 완료 (${futures.length}개)');
+    }
+  }
+
+  /// 백그라운드에서 모든 매장 이미지 순차 로딩
+  void _preloadAllStoreImagesInBackground() {
+    Future.delayed(const Duration(milliseconds: 500), () async {
+      print('🔍 [StoreService] 백그라운드 이미지 로딩 시작');
+
+      for (int i = 0; i < _stores.length; i++) {
+        final store = _stores[i];
+
+        // 이미 완료된 매장은 건너뛰기
+        if (_storeImageLoadComplete[store.id] == true) {
+          continue;
+        }
+
+        await _preloadStoreAllImages(store);
+
+        // 매장 간 간격을 두어 네트워크 부하 분산
+        if (i < _stores.length - 1) {
+          await Future.delayed(const Duration(milliseconds: 300));
+        }
+      }
+
+      print('🟢 [StoreService] 모든 매장 이미지 백그라운드 로딩 완료');
+    });
+  }
+
+  /// 특정 매장의 모든 이미지 로딩
+  Future<void> _preloadStoreAllImages(Store store) async {
+    try {
+      print(
+          '🔍 [StoreService] ${store.name} 이미지 로딩 시작 (${store.imageUrls.length}개)');
+
+      // 매장 이미지들
+      final storeImageFutures = <Future>[];
+      for (final imageUrl in store.imageUrls) {
+        if (!_isImageCached(imageUrl)) {
+          storeImageFutures.add(_preloadSingleImage(imageUrl, store.id));
+        }
+      }
+
+      // 메뉴 이미지들
+      final menuImageFutures = <Future>[];
+      for (final product in store.products) {
+        if (product.imageUrl.isNotEmpty && !_isImageCached(product.imageUrl)) {
+          menuImageFutures.add(_preloadSingleImage(product.imageUrl, store.id));
+        }
+      }
+
+      // 모든 이미지 로딩 대기
+      await Future.wait([
+        ...storeImageFutures,
+        ...menuImageFutures,
+      ]);
+
+      // 매장 이미지 로딩 완료 표시
+      _storeImageLoadComplete[store.id] = true;
+
+      print('🟢 [StoreService] ${store.name} 모든 이미지 로딩 완료');
+    } catch (e) {
+      print('🔴 [StoreService] ${store.name} 이미지 로딩 실패: $e');
+    }
+  }
+
+  /// 단일 이미지 프리로딩 (타임아웃 포함)
+  Future<void> _preloadSingleImage(String imageUrl, String storeId) async {
+    if (_loadingImages.contains(imageUrl)) return;
+
+    _loadingImages.add(imageUrl);
+
+    try {
+      final response = await http
+          .get(Uri.parse(imageUrl))
+          .timeout(const Duration(seconds: 8)); // 8초 타임아웃
+
+      if (response.statusCode == 200 &&
+          response.contentLength != null &&
+          response.contentLength! > 0) {
+        // 캐시에 저장
+        _imageLoadStatus[imageUrl] = true;
+        _storeImageCache.putIfAbsent(storeId, () => <String>{}).add(imageUrl);
+
+        print('🟢 [StoreService] 이미지 캐싱 성공: ${imageUrl.split('/').last}');
+      } else {
+        throw Exception('Invalid image data: ${response.statusCode}');
+      }
+    } catch (e) {
+      _imageLoadStatus[imageUrl] = false;
+      print('🔴 [StoreService] 이미지 캐싱 실패: ${imageUrl.split('/').last} - $e');
+    } finally {
+      _loadingImages.remove(imageUrl);
+    }
+  }
+
+  /// 이미지가 캐시되었는지 확인
+  bool _isImageCached(String imageUrl) {
+    return _imageLoadStatus[imageUrl] == true;
+  }
+
+  /// 매장의 이미지 캐싱 완료 여부 확인
+  bool isStoreImagesCached(String storeId) {
+    return _storeImageLoadComplete[storeId] == true;
+  }
+
+  /// 매장의 캐시된 이미지 개수 반환
+  int getStoreCachedImageCount(String storeId) {
+    return _storeImageCache[storeId]?.length ?? 0;
+  }
+
+  /// 전체 캐시 상태 정보
+  Map<String, dynamic> getCacheStatus() {
+    final totalStores = _stores.length;
+    final completedStores =
+        _storeImageLoadComplete.values.where((v) => v).length;
+    final totalCachedImages = _imageLoadStatus.values.where((v) => v).length;
+
+    return {
+      'totalStores': totalStores,
+      'completedStores': completedStores,
+      'completionRate': totalStores > 0
+          ? (completedStores / totalStores * 100).toStringAsFixed(1)
+          : '0.0',
+      'totalCachedImages': totalCachedImages,
+      'loadingImages': _loadingImages.length,
+    };
+  }
+
+  /// 캐시 초기화 (메모리 정리용)
+  void clearImageCache() {
+    _imageLoadStatus.clear();
+    _storeImageCache.clear();
+    _storeImageLoadComplete.clear();
+    _loadingImages.clear();
+    print('🧹 [StoreService] 이미지 캐시 초기화 완료');
   }
 }

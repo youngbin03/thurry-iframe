@@ -34,7 +34,7 @@ if (keystorePropertiesFile.exists()) {
 
 android {
     namespace = "com.thurry.app"
-    compileSdkVersion 35
+    compileSdk = 36
     ndkVersion = flutter.ndkVersion
 
     compileOptions {
@@ -83,4 +83,6 @@ flutter {
 
 dependencies {
     coreLibraryDesugaring 'com.android.tools:desugar_jdk_libs:2.0.4' // ✅ 추가!
+    // 네이버 지도 SDK
+    implementation 'com.naver.maps:map-sdk:3.22.1'
 }

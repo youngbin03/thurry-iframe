@@ -21,6 +21,7 @@ import 'package:kakao_flutter_sdk_user/kakao_flutter_sdk_user.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:tosspayments_widget_sdk_flutter/payment_widget.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_naver_map/flutter_naver_map.dart';
 
 import 'core/services/firebase_auth_service.dart';
 import 'features/auth/views/login_view.dart';
@@ -52,16 +53,29 @@ void main() async {
   ]);
 
   try {
-    // 1. Kakao SDK 초기화
-    KakaoSdk.init(nativeAppKey: '55222ace9e1d39f1e42c974e33c9d7c3');
-    print("Kakao SDK 초기화 완료");
-
-    // 2. Firebase 코어 초기화
+    // 1. Firebase 코어 초기화 (가장 먼저)
     await Firebase.initializeApp(
       name: 'Thurry',
       options: DefaultFirebaseOptions.currentPlatform,
     );
     print("Firebase 초기화 완료");
+
+    // 2. Kakao SDK 초기화
+    KakaoSdk.init(nativeAppKey: '55222ace9e1d39f1e42c974e33c9d7c3');
+    print("Kakao SDK 초기화 완료");
+
+    // 3. 네이버 지도 SDK 초기화
+    try {
+      await NaverMapSdk.instance.initialize(
+        clientId: '5c2hkb6kjs', // 네이버 클라우드 플랫폼 Client ID
+        onAuthFailed: (ex) {
+          print("🔴 네이버 지도 인증 실패: $ex");
+        },
+      );
+      print("네이버 지도 SDK 초기화 완료");
+    } catch (e) {
+      print("⚠️ 네이버 지도 SDK 초기화 실패 (계속 진행): $e");
+    }
 
     // App Check 디버그 모드 (개발 환경용)
     if (kDebugMode) {

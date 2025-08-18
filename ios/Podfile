@@ -31,6 +31,10 @@ target 'Runner' do
   use_frameworks!
 
   flutter_install_all_ios_pods File.dirname(File.realpath(__FILE__))
+  
+  # 네이버 지도 SDK
+  pod 'NMapsMap'
+  
   target 'RunnerTests' do
     inherit! :search_paths
   end

@@ -19,6 +19,9 @@ import 'package:firebase_database/firebase_database.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import '../../auth/views/login_view.dart';
 import 'package:Thurry/widgets/custom_toast.dart';
+import 'package:flutter_naver_map/flutter_naver_map.dart';
+import 'package:flutter/services.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 class StoreHomeView extends StatefulWidget {
   final String storeName;
@@ -189,6 +192,59 @@ class _StoreHomeViewState extends State<StoreHomeView> {
     }
 
     return true;
+  }
+
+  /// 주소 복사 기능
+  Future<void> _copyAddress(String address) async {
+    await Clipboard.setData(ClipboardData(text: address));
+    final theme = context.read<ThemeService>().theme;
+
+    showCustomToast(
+      context: context,
+      message: '주소가 복사되었습니다',
+      theme: theme,
+      isSuccess: true,
+    );
+  }
+
+  /// 네이버 지도 앱 열기
+  Future<void> _openNaverMap(String address) async {
+    try {
+      // 네이버 지도 앱 URL 스키마
+      final naverMapUrl = 'nmap://search?query=${Uri.encodeComponent(address)}';
+      final naverMapUri = Uri.parse(naverMapUrl);
+
+      // 네이버 지도 앱이 설치되어 있는지 확인하고 열기
+      if (await canLaunchUrl(naverMapUri)) {
+        await launchUrl(naverMapUri, mode: LaunchMode.externalApplication);
+      } else {
+        // 네이버 지도 앱이 없으면 웹 버전으로 열기
+        final webUrl =
+            'https://map.naver.com/v5/search/${Uri.encodeComponent(address)}';
+        final webUri = Uri.parse(webUrl);
+
+        if (await canLaunchUrl(webUri)) {
+          await launchUrl(webUri, mode: LaunchMode.externalApplication);
+        } else {
+          final theme = context.read<ThemeService>().theme;
+          showCustomToast(
+            context: context,
+            message: '지도를 열 수 없습니다',
+            theme: theme,
+            isSuccess: false,
+          );
+        }
+      }
+    } catch (e) {
+      print('네이버 지도 열기 실패: $e');
+      final theme = context.read<ThemeService>().theme;
+      showCustomToast(
+        context: context,
+        message: '지도를 열 수 없습니다',
+        theme: theme,
+        isSuccess: false,
+      );
+    }
   }
 
   // 로그인 다이얼로그 표시
@@ -644,7 +700,7 @@ class _StoreHomeViewState extends State<StoreHomeView> {
                 // 가게 정보
                 SliverToBoxAdapter(
                   child: Padding(
-                    padding: const EdgeInsets.all(20),
+                    padding: const EdgeInsets.fromLTRB(20, 20, 20, 0),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
@@ -780,6 +836,9 @@ class _StoreHomeViewState extends State<StoreHomeView> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
+                        // 매장 위치 지도
+                        _buildStoreLocationMap(store, theme),
+                        const SizedBox(height: 12),
                         Text('할인 메뉴', style: theme.typo.headline2),
                         const SizedBox(height: 12),
                         _buildMenuGrid(context, store, theme),
@@ -1300,6 +1359,291 @@ class _StoreHomeViewState extends State<StoreHomeView> {
           ),
           child: Icon(Icons.add, color: theme.color.primary),
         ),
+      ),
+    );
+  }
+
+  /// 매장 위치 지도 위젯 생성
+  Widget _buildStoreLocationMap(Store store, AppTheme theme) {
+    // 매장의 위도, 경도가 있는지 확인
+    if (store.latitude == null || store.longitude == null) {
+      return Container(
+        height: 160,
+        margin: const EdgeInsets.only(bottom: 16),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(
+            color: theme.color.hint.withOpacity(0.3),
+            width: 1,
+          ),
+        ),
+        child: Column(
+          children: [
+            Expanded(
+              child: Container(
+                decoration: BoxDecoration(
+                  color: theme.color.surface,
+                  borderRadius: const BorderRadius.vertical(
+                    top: Radius.circular(16),
+                  ),
+                ),
+                child: Center(
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Image.asset(
+                        'assets/icons/map-primary.png',
+                        width: 48,
+                        height: 48,
+                        color: theme.color.primary.withOpacity(0.7),
+                      ),
+                      const SizedBox(height: 8),
+                      Text(
+                        '위치 정보가 없습니다',
+                        style: theme.typo.body1.copyWith(
+                          color: theme.color.subtext,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+            _buildMapButtons(store, theme),
+          ],
+        ),
+      );
+    }
+
+    return Container(
+      height: 160,
+      margin: const EdgeInsets.only(bottom: 16),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(
+          color: theme.color.hint.withOpacity(0.3),
+          width: 1,
+        ),
+      ),
+      child: Column(
+        children: [
+          // 네이버 지도 위젯 또는 플레이스홀더
+          Expanded(
+            child: ClipRRect(
+              borderRadius: const BorderRadius.vertical(
+                top: Radius.circular(16),
+              ),
+              child: _buildMapWidget(store, theme),
+            ),
+          ),
+
+          // 하단 버튼들
+          _buildMapButtons(store, theme),
+        ],
+      ),
+    );
+  }
+
+  /// 안전한 지도 위젯 생성
+  Widget _buildMapWidget(Store store, AppTheme theme) {
+    try {
+      return NaverMap(
+        options: NaverMapViewOptions(
+          initialCameraPosition: NCameraPosition(
+            target: NLatLng(store.latitude!, store.longitude!),
+            zoom: 16.0,
+          ),
+          mapType: NMapType.basic,
+          activeLayerGroups: const [NLayerGroup.building],
+          rotationGesturesEnable: false,
+          scrollGesturesEnable: false,
+          tiltGesturesEnable: false,
+          zoomGesturesEnable: false,
+          locationButtonEnable: false,
+          consumeSymbolTapEvents: false,
+        ),
+        onMapReady: (NaverMapController controller) {
+          try {
+            // 매장 위치에 커스텀 마커 이미지 추가
+            final marker = NMarker(
+              id: 'store_marker',
+              position: NLatLng(store.latitude!, store.longitude!),
+              caption: NOverlayCaption(
+                text: store.name,
+                color: const Color(0xFFFF8C00), // 진한 주황색 배경 (Dark Orange)
+                textSize: 11.0,
+                haloColor: Colors.white, // 흰색 텍스트 효과
+              ),
+              size: const NSize(40, 40), // 커스텀 마커에 맞게 크기 조정
+              anchor: const NPoint(0.5, 0.9), // iOS에서 더 안전한 앵커 설정
+            );
+
+            // 안전한 마커 이미지 설정 - 여러 방법 시도
+            bool iconSet = false;
+
+            // 방법 1: 커스텀 이미지 시도 (iOS 스케일링 문제 회피)
+            try {
+              // iOS에서 스케일링 이슈가 있을 수 있으므로 더 작은 크기로 시도
+              final overlayImage =
+                  NOverlayImage.fromAssetImage('assets/images/maker.png');
+              marker.setIcon(overlayImage);
+              iconSet = true;
+              print('🟢 [StoreHomeView] 커스텀 마커 이미지 로딩 성공');
+            } catch (e) {
+              print('🔴 [StoreHomeView] 커스텀 마커 이미지 로딩 실패: $e');
+              // iOS 스케일링 에러의 경우 더 작은 크기로 새 마커 생성하여 재시도
+              try {
+                // 더 작은 크기의 새 마커를 생성하여 스케일링 문제 회피
+                final smallMarker = NMarker(
+                  id: 'store_marker_small',
+                  position: NLatLng(store.latitude!, store.longitude!),
+                  caption: NOverlayCaption(
+                    text: store.name,
+                    color: const Color(0xFFFF8C00),
+                    textSize: 11.0,
+                    haloColor: Colors.white,
+                  ),
+                  size: const NSize(40, 40), // 더 작은 크기
+                  anchor: const NPoint(0.5, 0.9),
+                );
+                final overlayImage =
+                    NOverlayImage.fromAssetImage('assets/images/maker.png');
+                smallMarker.setIcon(overlayImage);
+                controller.addOverlay(smallMarker);
+                iconSet = true;
+                print('🟡 [StoreHomeView] 작은 크기로 커스텀 마커 이미지 로딩 성공');
+                return; // 성공했으므로 원래 마커는 추가하지 않음
+              } catch (e2) {
+                print('🔴 [StoreHomeView] 작은 크기로도 커스텀 마커 이미지 로딩 실패: $e2');
+              }
+            }
+
+            // 방법 2: 커스텀 이미지 실패 시 기본 마커에 색상 적용
+            if (!iconSet) {
+              try {
+                // 기본 검은색 마커에 주황색 틴트 적용 (iOS 안전)
+                marker.setIconTintColor(const Color(0xFFFF8C00));
+                print('🟡 [StoreHomeView] 기본 마커에 주황색 틴트 적용');
+              } catch (e) {
+                print('🔴 [StoreHomeView] 마커 틴트 적용 실패: $e');
+                // 모든 방법 실패 시 기본 마커 그대로 사용
+              }
+            }
+            controller.addOverlay(marker);
+          } catch (e) {
+            print('지도 마커 추가 실패: $e');
+          }
+        },
+      );
+    } catch (e) {
+      print('네이버 지도 위젯 생성 실패: $e');
+      // 지도 로딩 실패 시 플레이스홀더 표시
+      return Container(
+        color: theme.color.surface,
+        child: Center(
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(
+                Icons.map_outlined,
+                size: 48,
+                color: theme.color.subtext,
+              ),
+              const SizedBox(height: 8),
+              Text(
+                '지도를 불러올 수 없습니다',
+                style: theme.typo.body1.copyWith(
+                  color: theme.color.subtext,
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+  }
+
+  /// 지도 하단 버튼들 생성
+  Widget _buildMapButtons(Store store, AppTheme theme) {
+    return Container(
+      decoration: BoxDecoration(
+        color: theme.color.surface,
+        borderRadius: const BorderRadius.vertical(
+          bottom: Radius.circular(16),
+        ),
+      ),
+      child: Row(
+        children: [
+          // 주소 복사 버튼
+          Expanded(
+            child: InkWell(
+              onTap: () => _copyAddress(store.address),
+              borderRadius: const BorderRadius.only(
+                bottomLeft: Radius.circular(16),
+              ),
+              child: Container(
+                padding: const EdgeInsets.symmetric(vertical: 16),
+                decoration: BoxDecoration(
+                  border: Border(
+                    right: BorderSide(
+                      color: theme.color.hint.withOpacity(0.3),
+                      width: 0.5,
+                    ),
+                  ),
+                ),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Icon(
+                      Icons.content_copy,
+                      size: 18,
+                      color: theme.color.primary,
+                    ),
+                    const SizedBox(width: 8),
+                    Text(
+                      '주소복사',
+                      style: theme.typo.body1.copyWith(
+                        color: theme.color.primary,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+
+          // 지도 보기 버튼
+          Expanded(
+            child: InkWell(
+              onTap: () => _openNaverMap(store.address),
+              borderRadius: const BorderRadius.only(
+                bottomRight: Radius.circular(16),
+              ),
+              child: Container(
+                padding: const EdgeInsets.symmetric(vertical: 16),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Icon(
+                      Icons.map,
+                      size: 18,
+                      color: theme.color.primary,
+                    ),
+                    const SizedBox(width: 8),
+                    Text(
+                      '지도보기',
+                      style: theme.typo.body1.copyWith(
+                        color: theme.color.primary,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }

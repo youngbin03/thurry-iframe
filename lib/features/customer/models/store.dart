@@ -15,9 +15,10 @@ class Store {
   final List<String> staffs;
   final int createdAt;
   final int updatedAt;
-  final double latitude;
-  final double longitude;
+  final double? latitude;
+  final double? longitude;
   final double? distanceFromUser; //정렬 알고리즘을 위한 유저 기반 거리
+  final String? phoneNumber; // 매장 전화번호
 
   const Store({
     required this.id,
@@ -35,8 +36,9 @@ class Store {
     this.staffs = const [],
     this.createdAt = 0,
     this.updatedAt = 0,
-    this.latitude = 0.0,
-    this.longitude = 0.0,
+    this.latitude,
+    this.longitude,
+    this.phoneNumber,
   });
 
   int get totalRemainingStock {
@@ -48,7 +50,8 @@ class Store {
       double? latitude,
       double? longitude,
       List<Product>? products,
-      double? distanceFromUser}) {
+      double? distanceFromUser,
+      String? phoneNumber}) {
     return Store(
       id: id,
       name: name,
@@ -67,6 +70,7 @@ class Store {
       latitude: latitude ?? this.latitude,
       longitude: longitude ?? this.longitude,
       distanceFromUser: distanceFromUser ?? distanceFromUser,
+      phoneNumber: phoneNumber ?? this.phoneNumber,
       //받아온 거리정보가 없으면 null
     );
   }
@@ -134,14 +138,27 @@ class Store {
       //print('파싱된 imageUrls: $imageUrls');
     }
 
-    double lat = 0.0;
-    double lng = 0.0;
+    double? lat;
+    double? lng;
+
+    print('🔍 [Store] 위치 데이터 확인 - 매장: ${json['name']}');
+    print(
+        '🔍 [Store] latitude 원본: ${json['latitude']} (타입: ${json['latitude'].runtimeType})');
+    print(
+        '🔍 [Store] longitude 원본: ${json['longitude']} (타입: ${json['longitude'].runtimeType})');
 
     if (json['latitude'] != null) {
       lat = (json['latitude'] as num).toDouble();
+      print('🟢 [Store] latitude 파싱 완료: $lat');
+    } else {
+      print('🔴 [Store] latitude 데이터 없음');
     }
+
     if (json['longitude'] != null) {
       lng = (json['longitude'] as num).toDouble();
+      print('🟢 [Store] longitude 파싱 완료: $lng');
+    } else {
+      print('🔴 [Store] longitude 데이터 없음');
     }
 
     final store = Store(
@@ -160,7 +177,8 @@ class Store {
         createdAt: (json['createdAt'] as num?)?.toInt() ?? 0,
         updatedAt: (json['updatedAt'] as num?)?.toInt() ?? 0,
         latitude: lat,
-        longitude: lng);
+        longitude: lng,
+        phoneNumber: json['phoneNumber']?.toString());
 
     print(
         '🟢 [Store] fromJson 완료 - 매장: ${store.name}, 메뉴 수: ${store.products.length}, 재고: ${store.remainingItems}');
