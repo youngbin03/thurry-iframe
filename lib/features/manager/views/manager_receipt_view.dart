@@ -488,12 +488,23 @@ class _ReservationListTabState extends State<ReservationListTab>
 
                   if (filteredReservations.isEmpty) {
                     return Center(
-                      child: Text(
-                        _selectedDate == null
-                            ? '등록된 예약이 없습니다.'
-                            : '${DateFormat('yyyy년 MM월 dd일').format(_selectedDate!)}에\n등록된 예약이 없습니다.',
-                        textAlign: TextAlign.center,
-                        style: theme.typo.body1,
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Image.asset(
+                            'assets/images/scon_no.png',
+                            width: 150,
+                            height: 150,
+                          ),
+                          const SizedBox(height: 24),
+                          Text(
+                            _selectedDate == null
+                                ? '등록된 예약이 없습니다.'
+                                : '${DateFormat('yyyy년 MM월 dd일').format(_selectedDate!)}에\n등록된 예약이 없습니다.',
+                            textAlign: TextAlign.center,
+                            style: theme.typo.body1,
+                          ),
+                        ],
                       ),
                     );
                   }

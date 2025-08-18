@@ -3,6 +3,8 @@ import 'package:flutter_svg/flutter_svg.dart';
 import 'package:provider/provider.dart';
 import '../../../theme/foundation/app_theme.dart';
 import '../../../services/theme_service.dart';
+import '../../../services/app_version_service.dart';
+import '../../../widgets/app_update_onboarding.dart';
 import 'store_list_view.dart';
 import 'customer_recipt_view.dart';
 import 'profile_view.dart';
@@ -29,11 +31,41 @@ class _CustomerMainViewState extends State<CustomerMainView> {
     super.initState();
     print('Initial Index: ${widget.initialIndex}');
     _selectedIndex = widget.initialIndex;
+
+    // 온보딩 체크 및 표시
+    _checkAndShowOnboarding();
     _screens = [
       StoreListView(key: _storeListKey),
       const CustomerReciptView(),
       const ProfileView(),
     ];
+  }
+
+  /// 앱 업데이트 온보딩 체크 및 표시
+  Future<void> _checkAndShowOnboarding() async {
+    // 위젯이 완전히 빌드된 후에 실행
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      try {
+        final shouldShow = await AppVersionService.shouldShowOnboarding();
+
+        if (shouldShow && mounted) {
+          // 온보딩 표시
+          await showDialog(
+            context: context,
+            barrierDismissible: false,
+            builder: (context) => AppUpdateOnboarding(
+              onComplete: () async {
+                // 온보딩 완료 후 기록
+                await AppVersionService.markOnboardingShown();
+                print('✅ [Onboarding] 온보딩 완료 처리');
+              },
+            ),
+          );
+        }
+      } catch (e) {
+        print('🔴 [Onboarding] 온보딩 체크 실패: $e');
+      }
+    });
   }
 
   @override

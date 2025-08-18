@@ -75,6 +75,7 @@ dependencies:
   flutter_bounceable: ^1.1.0
   pull_to_refresh: ^2.0.0
   app_settings: ^5.1.1
+  shared_preferences: ^2.2.2
 dev_dependencies:
   flutter_test:
     sdk: flutter
@@ -103,6 +104,7 @@ flutter:
    - assets/images/
    - assets/fonts/
    - assets/icons/
+   - assets/onboardings/
    - assets/index.html
    - assets/success.html
    - assets/fail.html

@@ -1,11 +1,10 @@
 import 'package:Thurry/core/services/firebase_auth_service.dart';
-import 'package:Thurry/features/customer/services/payment_service.dart';
 import 'package:Thurry/features/customer/services/reservation_service.dart';
 import 'package:Thurry/features/customer/services/store_service.dart';
 import 'package:Thurry/services/theme_service.dart';
 import 'package:Thurry/theme/foundation/app_theme.dart';
 import 'package:Thurry/widgets/custom_toast.dart';
-import 'package:Thurry/widgets/loading_dialog.dart';
+import 'package:Thurry/widgets/payment_progress_dialog.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:flutter_svg/flutter_svg.dart';
@@ -338,10 +337,10 @@ class _CartViewState extends State<CartView> {
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  Icon(
-                    Icons.shopping_cart_outlined,
-                    size: 64,
-                    color: theme.color.subtext,
+                  Image.asset(
+                    'assets/images/bread_cart.png',
+                    width: 150,
+                    height: 150,
                   ),
                   const SizedBox(height: 16),
                   Text(
@@ -350,6 +349,7 @@ class _CartViewState extends State<CartView> {
                       color: theme.color.subtext,
                     ),
                   ),
+                  const SizedBox(height: 16),
                 ],
               ),
             );
@@ -638,30 +638,82 @@ class _CartViewState extends State<CartView> {
                                       paymentResult.containsKey('paymentKey') &&
                                       paymentResult.containsKey('orderId') &&
                                       paymentResult.containsKey('amount')) {
-                                    showLoadingDialog(context,
-                                        message: "결제를 확인 중입니다...");
-
-                                    // ✅ 결제 성공 -> 예약 생성
-                                    final success =
-                                        await cartService.processPayment(
-                                      context.read<ReservationService>(),
-                                      paymentResult['paymentKey']!,
-                                      paymentResult['orderId']!,
-                                      int.parse(paymentResult['amount']!),
+                                    // 1단계: 결제 확인 중 다이얼로그 표시
+                                    showDialog(
+                                      context: context,
+                                      barrierDismissible: false,
+                                      builder: (context) =>
+                                          PaymentProgressDialog(
+                                        state: PaymentState.verifying,
+                                        message: "안전하게 결제를 확인하고 있어요",
+                                      ),
                                     );
-                                    // 다이얼로그 닫기
-                                    Navigator.of(context).pop(); // <- 꼭 닫아줘야 함
 
-                                    if (success) {
-                                      // ✅ 예약 성공 -> 장바구니 비우고 메인 화면으로 이동
-                                      Navigator.pushAndRemoveUntil(
-                                        context,
-                                        MaterialPageRoute(
-                                          builder: (context) =>
-                                              CustomerMainView(initialIndex: 1),
-                                        ),
-                                        (route) => false,
+                                    try {
+                                      // ✅ 결제 성공 -> 예약 생성
+                                      final success =
+                                          await cartService.processPayment(
+                                        context.read<ReservationService>(),
+                                        paymentResult['paymentKey']!,
+                                        paymentResult['orderId']!,
+                                        int.parse(paymentResult['amount']!),
                                       );
+
+                                      // 확인 중 다이얼로그 닫기
+                                      Navigator.of(context).pop();
+
+                                      if (success) {
+                                        // 2단계: 결제 성공 다이얼로그 표시
+                                        await showDialog(
+                                          context: context,
+                                          barrierDismissible: false,
+                                          builder: (context) =>
+                                              PaymentProgressDialog(
+                                            state: PaymentState.success,
+                                            message: "예약이 성공적으로 완료되었어요!",
+                                            onClose: () {
+                                              Navigator.pushAndRemoveUntil(
+                                                context,
+                                                MaterialPageRoute(
+                                                  builder: (context) =>
+                                                      CustomerMainView(
+                                                          initialIndex: 1),
+                                                ),
+                                                (route) => false,
+                                              );
+                                            },
+                                          ),
+                                        );
+                                      } else {
+                                        // 결제 검증 실패
+                                        await showDialog(
+                                          context: context,
+                                          barrierDismissible: false,
+                                          builder: (context) =>
+                                              PaymentProgressDialog(
+                                            state: PaymentState.failed,
+                                            message: "결제가 취소되었어요. 다시 시도해주세요.",
+                                          ),
+                                        );
+                                      }
+                                    } catch (e) {
+                                      // 확인 중 다이얼로그가 열려있다면 닫기
+                                      if (Navigator.canPop(context)) {
+                                        Navigator.of(context).pop();
+                                      }
+
+                                      // 3단계: 결제 실패 다이얼로그 표시
+                                      await showDialog(
+                                        context: context,
+                                        barrierDismissible: false,
+                                        builder: (context) =>
+                                            PaymentProgressDialog(
+                                          state: PaymentState.failed,
+                                          message: "결제 처리 중 문제가 발생했어요",
+                                        ),
+                                      );
+
+                                      print(e);
                                     }
                                   } else {
                                     // ❌ 결제 실패 또는 취소됨

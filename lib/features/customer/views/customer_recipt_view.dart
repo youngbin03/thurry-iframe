@@ -283,12 +283,12 @@ class _CustomerReciptViewState extends State<CustomerReciptView> {
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
                 Image.asset(
-                  'assets/images/no_reservation.png',
-                  width: 100,
-                  height: 100,
+                  'assets/images/scon_no.png',
+                  width: 150,
+                  height: 150,
                   fit: BoxFit.contain,
                 ),
-                const SizedBox(height: 16),
+                const SizedBox(height: 24),
                 Text(
                   '예약 내역이 없습니다',
                   style: theme.typo.subtitle2.copyWith(
