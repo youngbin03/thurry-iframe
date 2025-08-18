@@ -193,6 +193,14 @@ class _ProfileViewState extends State<ProfileView> with WidgetsBindingObserver {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
+              Center(
+                child: Image.asset(
+                  'assets/images/donut_sorry.png',
+                  width: 150,
+                  height: 150,
+                ),
+              ),
+              const SizedBox(height: 12),
               Text('정말 떠리를 떠나시겠어요?', style: theme.typo.headline3),
               const SizedBox(height: 12),
               Text(
@@ -209,9 +217,20 @@ class _ProfileViewState extends State<ProfileView> with WidgetsBindingObserver {
           actions: [
             TextButton(
               onPressed: () => Navigator.of(context).pop(false),
-              child: Text(
-                '취소',
-                style: theme.typo.body1.copyWith(color: theme.color.primary),
+              child: Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 24,
+                  vertical: 8,
+                ),
+                decoration: BoxDecoration(
+                  color: theme.color.primary,
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Text(
+                  '취소하기',
+                  style:
+                      theme.typo.body1.copyWith(color: theme.color.onPrimary),
+                ),
               ),
             ),
             TextButton(

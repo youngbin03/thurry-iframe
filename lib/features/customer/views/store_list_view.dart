@@ -547,13 +547,6 @@ class StoreListViewState extends State<StoreListView> {
                           end: Alignment.bottomRight,
                         ),
                         shape: BoxShape.circle,
-                        boxShadow: [
-                          BoxShadow(
-                            color: Colors.black.withOpacity(0.2),
-                            offset: const Offset(0, 2),
-                            blurRadius: 4,
-                          ),
-                        ],
                       ),
                       child: Icon(
                         Icons.close,
@@ -631,9 +624,17 @@ class StoreListViewState extends State<StoreListView> {
                       child: Column(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
+                          Image.asset(
+                            'assets/images/scon_no.png',
+                            width: 150,
+                            height: 150,
+                          ),
+                          const SizedBox(height: 16),
                           Text(
                             '검색 결과가 없습니다.',
-                            style: theme.typo.headline2,
+                            style: theme.typo.subtitle1.copyWith(
+                              color: theme.color.subtext,
+                            ),
                           ),
                           const SizedBox(height: 16),
                           ElevatedButton(
@@ -642,6 +643,7 @@ class StoreListViewState extends State<StoreListView> {
                               shape: RoundedRectangleBorder(
                                 borderRadius: BorderRadius.circular(12),
                               ),
+                              elevation: 0,
                             ),
                             onPressed: () {
                               setState(() {
@@ -651,12 +653,13 @@ class StoreListViewState extends State<StoreListView> {
                               _searchFocusNode.unfocus();
                             },
                             child: Text(
-                              '다시 처음으로 돌아가기',
+                              '처음으로 돌아가기',
                               style: theme.typo.body1.copyWith(
                                 color: theme.color.onPrimary,
                               ),
                             ),
                           ),
+                          const SizedBox(height: 32),
                         ],
                       ),
                     ),
@@ -722,13 +725,10 @@ class StoreListViewState extends State<StoreListView> {
                         end: Alignment.bottomRight,
                       ),
                       shape: BoxShape.circle,
-                      boxShadow: [
-                        BoxShadow(
-                          color: Colors.black.withOpacity(0.2),
-                          offset: const Offset(0, 2),
-                          blurRadius: 4,
-                        ),
-                      ],
+                      border: Border.all(
+                        color: theme.color.primary,
+                        width: 1,
+                      ),
                     ),
                     child: Icon(
                       Icons.close,
