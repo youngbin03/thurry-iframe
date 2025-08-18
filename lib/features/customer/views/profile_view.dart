@@ -8,6 +8,7 @@ import 'package:Thurry/theme/foundation/app_theme.dart';
 import 'package:Thurry/theme/res/palette.dart';
 import 'package:app_settings/app_settings.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_database/firebase_database.dart';
 import 'package:package_info_plus/package_info_plus.dart';
@@ -30,6 +31,7 @@ class ProfileView extends StatefulWidget {
 class _ProfileViewState extends State<ProfileView> with WidgetsBindingObserver {
   String? _userName;
   String? _userEmail;
+  String? _userId;
   bool _isLoading = true;
   String? _appVersion;
   bool _notificationsEnabled = false;
@@ -84,6 +86,7 @@ class _ProfileViewState extends State<ProfileView> with WidgetsBindingObserver {
           setState(() {
             _userName = userData['name'] ?? '사용자';
             _userEmail = user.email;
+            _userId = user.uid; // 사용자 ID 저장
             _userPhone = userData['phoneNumber'] ?? '';
             _loginType = userData['loginType'] ?? '';
             _privacyAgreed = userData['marketingAgreed'] ?? false;
@@ -105,6 +108,42 @@ class _ProfileViewState extends State<ProfileView> with WidgetsBindingObserver {
     setState(() {
       _appVersion = packageInfo.version;
     });
+  }
+
+  // 프로필 이미지 선택 로직
+  String _getProfileImagePath() {
+    // 게스트 사용자인 경우 기본 아이콘 사용
+    if (_loginType == null || _loginType == 'guest') {
+      return '';
+    }
+
+    // 역할이 manager 또는 staff인 경우
+    if (_userRole == 'manager' || _userRole == 'staff') {
+      return 'assets/images/scon_profile.png';
+    }
+
+    // 고객인 경우 로그인 방법에 따라 분기
+    switch (_loginType) {
+      case 'kakao':
+        return 'assets/images/bread_profile.png';
+      case 'apple':
+        return 'assets/images/donut_profile.png';
+      default:
+        return '';
+    }
+  }
+
+  // 사용자 ID 복사 함수
+  void _copyUserId(BuildContext context, AppTheme theme) {
+    if (_userId != null) {
+      Clipboard.setData(ClipboardData(text: _userId!));
+      showCustomToast(
+        context: context,
+        message: '사용자 ID가 복사되었습니다',
+        theme: theme,
+        isSuccess: true,
+      );
+    }
   }
 
   Future<void> _logout(BuildContext context) async {
@@ -493,11 +532,28 @@ class _ProfileViewState extends State<ProfileView> with WidgetsBindingObserver {
                                       radius: 30,
                                       backgroundColor:
                                           theme.color.primary.withOpacity(0.1),
-                                      child: Icon(
-                                        Icons.person,
-                                        color: theme.color.primary,
-                                        size: 36,
-                                      ),
+                                      child: _getProfileImagePath().isNotEmpty
+                                          ? ClipOval(
+                                              child: Image.asset(
+                                                _getProfileImagePath(),
+                                                width: 50,
+                                                height: 50,
+                                                fit: BoxFit.cover,
+                                                errorBuilder: (context, error,
+                                                    stackTrace) {
+                                                  return Icon(
+                                                    Icons.person,
+                                                    color: theme.color.primary,
+                                                    size: 36,
+                                                  );
+                                                },
+                                              ),
+                                            )
+                                          : Icon(
+                                              Icons.person,
+                                              color: theme.color.primary,
+                                              size: 36,
+                                            ),
                                     ),
                                     const SizedBox(width: 16),
                                     Expanded(
@@ -509,12 +565,39 @@ class _ProfileViewState extends State<ProfileView> with WidgetsBindingObserver {
                                             _userName ?? '사용자',
                                             style: theme.typo.headline2,
                                           ),
-                                          Text(
-                                            _userEmail ?? '',
-                                            style: theme.typo.body2.copyWith(
-                                              color: theme.color.subtext,
+                                          if (_userId != null) ...[
+                                            const SizedBox(height: 4),
+                                            Row(
+                                              children: [
+                                                GestureDetector(
+                                                  onTap: () => _copyUserId(
+                                                      context, theme),
+                                                  child: Icon(
+                                                    Icons.copy,
+                                                    size: 14,
+                                                    color: theme.color.hint,
+                                                  ),
+                                                ),
+                                                const SizedBox(width: 6),
+                                                Expanded(
+                                                  child: GestureDetector(
+                                                    onTap: () => _copyUserId(
+                                                        context, theme),
+                                                    child: Text(
+                                                      'ID: ${_userId!}',
+                                                      style: theme.typo.body2
+                                                          .copyWith(
+                                                        color: theme.color.hint,
+                                                        fontFamily: 'monospace',
+                                                      ),
+                                                      overflow:
+                                                          TextOverflow.ellipsis,
+                                                    ),
+                                                  ),
+                                                ),
+                                              ],
                                             ),
-                                          ),
+                                          ],
                                         ],
                                       ),
                                     ),
@@ -946,8 +1029,8 @@ class _ProfileViewState extends State<ProfileView> with WidgetsBindingObserver {
               ),
               const SizedBox(width: 12),
               Text(
-                '닉네임 변경',
-                style: theme.typo.headline2,
+                '닉네임 변경하기',
+                style: theme.typo.headline3,
                 textAlign: TextAlign.center,
               ),
             ],
@@ -958,9 +1041,10 @@ class _ProfileViewState extends State<ProfileView> with WidgetsBindingObserver {
               controller: controller,
               decoration: InputDecoration(
                 hintText: '새로운 닉네임을 입력하세요',
-                hintStyle: theme.typo.body2.copyWith(color: theme.color.hint),
+                hintStyle:
+                    theme.typo.body2.copyWith(color: theme.color.subtext),
                 filled: true,
-                fillColor: theme.color.background,
+                fillColor: theme.color.inactiveContainer,
                 border: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(12),
                   borderSide: BorderSide.none,

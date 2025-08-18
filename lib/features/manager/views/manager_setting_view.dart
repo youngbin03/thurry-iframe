@@ -5,6 +5,7 @@ import 'package:Thurry/features/customer/models/store.dart';
 import 'package:Thurry/features/customer/views/terms_webview.dart';
 import 'package:Thurry/features/manager/views/manager_main_view.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_database/firebase_database.dart';
 import 'package:package_info_plus/package_info_plus.dart';
@@ -37,6 +38,7 @@ class _ManagerSettingViewState extends State<ManagerSettingView>
     with WidgetsBindingObserver {
   String? _managerName;
   String? _managerEmail;
+  String? _managerId;
   String? _businessNumber;
   String? _bankName;
   String? _accountNumber;
@@ -202,6 +204,7 @@ class _ManagerSettingViewState extends State<ManagerSettingView>
         setState(() {
           _managerName = data['name'] ?? '사장님';
           _managerEmail = data['email'] ?? '이메일';
+          _managerId = currentUser.uid; // 매니저 ID 저장
           _isLoading = false;
           _businessNumber = data['businessNumber'] ?? '사업자 등록번호';
           _bankName = data['bankName'] ?? '은행명';
@@ -231,6 +234,42 @@ class _ManagerSettingViewState extends State<ManagerSettingView>
       setState(() {
         _appVersion = '버전 정보를 불러오지 못했습니다.';
       });
+    }
+  }
+
+  // 프로필 이미지 선택 로직
+  String _getProfileImagePath() {
+    // 게스트 사용자인 경우 기본 아이콘 사용
+    if (_loginType == null || _loginType == 'guest') {
+      return '';
+    }
+
+    // 역할이 manager 또는 staff인 경우
+    if (_userRole == 'manager' || _userRole == 'staff') {
+      return 'assets/images/scon_profile.png';
+    }
+
+    // 고객인 경우 로그인 방법에 따라 분기
+    switch (_loginType) {
+      case 'kakao':
+        return 'assets/images/bread_profile.png';
+      case 'apple':
+        return 'assets/images/donut_profile.png';
+      default:
+        return '';
+    }
+  }
+
+  // 매니저 ID 복사 함수
+  void _copyManagerId(BuildContext context, AppTheme theme) {
+    if (_managerId != null) {
+      Clipboard.setData(ClipboardData(text: _managerId!));
+      showCustomToast(
+        context: context,
+        message: '사용자 ID가 복사되었습니다',
+        theme: theme,
+        isSuccess: true,
+      );
     }
   }
 
@@ -459,8 +498,28 @@ class _ManagerSettingViewState extends State<ManagerSettingView>
                                       radius: 30,
                                       backgroundColor:
                                           theme.color.primary.withOpacity(0.1),
-                                      child: Icon(Icons.business_center,
-                                          size: 36, color: theme.color.primary),
+                                      child: _getProfileImagePath().isNotEmpty
+                                          ? ClipOval(
+                                              child: Image.asset(
+                                                _getProfileImagePath(),
+                                                width: 50,
+                                                height: 50,
+                                                fit: BoxFit.cover,
+                                                errorBuilder: (context, error,
+                                                    stackTrace) {
+                                                  return Icon(
+                                                    Icons.business_center,
+                                                    size: 36,
+                                                    color: theme.color.primary,
+                                                  );
+                                                },
+                                              ),
+                                            )
+                                          : Icon(
+                                              Icons.business_center,
+                                              size: 36,
+                                              color: theme.color.primary,
+                                            ),
                                     ),
                                     const SizedBox(width: 16),
                                     Expanded(
@@ -470,9 +529,39 @@ class _ManagerSettingViewState extends State<ManagerSettingView>
                                         children: [
                                           Text(_managerName ?? '사장님',
                                               style: theme.typo.headline2),
-                                          Text(_managerEmail ?? '',
-                                              style: theme.typo.body2.copyWith(
-                                                  color: theme.color.subtext)),
+                                          if (_managerId != null) ...[
+                                            const SizedBox(height: 4),
+                                            Row(
+                                              children: [
+                                                GestureDetector(
+                                                  onTap: () => _copyManagerId(
+                                                      context, theme),
+                                                  child: Icon(
+                                                    Icons.copy,
+                                                    size: 14,
+                                                    color: theme.color.hint,
+                                                  ),
+                                                ),
+                                                const SizedBox(width: 6),
+                                                Expanded(
+                                                  child: GestureDetector(
+                                                    onTap: () => _copyManagerId(
+                                                        context, theme),
+                                                    child: Text(
+                                                      'ID: ${_managerId!}',
+                                                      style: theme.typo.body2
+                                                          .copyWith(
+                                                        color: theme.color.hint,
+                                                        fontFamily: 'monospace',
+                                                      ),
+                                                      overflow:
+                                                          TextOverflow.ellipsis,
+                                                    ),
+                                                  ),
+                                                ),
+                                              ],
+                                            ),
+                                          ],
                                         ],
                                       ),
                                     ),
@@ -984,7 +1073,7 @@ class _ManagerSettingViewState extends State<ManagerSettingView>
                   hintText: '사업자 등록번호를 입력하세요',
                   hintStyle: theme.typo.body2.copyWith(color: theme.color.hint),
                   filled: true,
-                  fillColor: theme.color.background,
+                  fillColor: theme.color.inactiveContainer,
                   border: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(8),
                     borderSide: BorderSide.none,
@@ -1006,7 +1095,7 @@ class _ManagerSettingViewState extends State<ManagerSettingView>
                   hintText: '은행명을 입력하세요',
                   hintStyle: theme.typo.body2.copyWith(color: theme.color.hint),
                   filled: true,
-                  fillColor: theme.color.background,
+                  fillColor: theme.color.inactiveContainer,
                   border: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(8),
                     borderSide: BorderSide.none,
@@ -1028,7 +1117,7 @@ class _ManagerSettingViewState extends State<ManagerSettingView>
                   hintText: '계좌번호를 입력하세요',
                   hintStyle: theme.typo.body2.copyWith(color: theme.color.hint),
                   filled: true,
-                  fillColor: theme.color.background,
+                  fillColor: theme.color.inactiveContainer,
                   border: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(8),
                     borderSide: BorderSide.none,

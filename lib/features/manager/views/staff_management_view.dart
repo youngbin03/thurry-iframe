@@ -135,12 +135,22 @@ class _ApprovedStaffTab extends StatelessWidget {
           children: [
             CircleAvatar(
               backgroundColor: theme.color.primary.withOpacity(0.1),
-              child: Text(
-                ((staff['name']?.toString() ?? '').isNotEmpty)
-                    ? staff['name']![0]
-                    : '?',
-                style: theme.typo.headline4.copyWith(
-                  color: theme.color.primary,
+              child: ClipOval(
+                child: Image.asset(
+                  'assets/images/scon_profile.png',
+                  width: 40,
+                  height: 40,
+                  fit: BoxFit.cover,
+                  errorBuilder: (context, error, stackTrace) {
+                    return Text(
+                      ((staff['name']?.toString() ?? '').isNotEmpty)
+                          ? staff['name']![0]
+                          : '?',
+                      style: theme.typo.headline4.copyWith(
+                        color: theme.color.primary,
+                      ),
+                    );
+                  },
                 ),
               ),
             ),
@@ -478,12 +488,22 @@ class _PendingStaffTab extends StatelessWidget {
               children: [
                 CircleAvatar(
                   backgroundColor: theme.color.secondary.withOpacity(0.1),
-                  child: Text(
-                    ((staff['name']?.toString() ?? '').isNotEmpty)
-                        ? staff['name']![0]
-                        : '?',
-                    style: theme.typo.headline4.copyWith(
-                      color: theme.color.secondary,
+                  child: ClipOval(
+                    child: Image.asset(
+                      'assets/images/scon_profile.png',
+                      width: 40,
+                      height: 40,
+                      fit: BoxFit.cover,
+                      errorBuilder: (context, error, stackTrace) {
+                        return Text(
+                          ((staff['name']?.toString() ?? '').isNotEmpty)
+                              ? staff['name']![0]
+                              : '?',
+                          style: theme.typo.headline4.copyWith(
+                            color: theme.color.secondary,
+                          ),
+                        );
+                      },
                     ),
                   ),
                 ),
