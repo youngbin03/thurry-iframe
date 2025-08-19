@@ -6,7 +6,7 @@ class AuthService {
   final FirebaseAuth _auth = FirebaseAuth.instance;
   final FirebaseDatabase _database = FirebaseDatabase.instance;
 
-  /// 문자 전송(OTP 요청)
+  /// 문자 전송(OTP 요청) - 개선된 버전
   /// [phoneNumber] 예시: '+821012345678'
   /// [codeSent]: 인증번호 전송 성공 시 콜백
   /// [codeAutoRetrievalTimeout]: 만료 시 콜백
@@ -15,21 +15,78 @@ class AuthService {
     Function(String verificationId, int? resendToken) codeSent,
     Function(String verificationId) codeAutoRetrievalTimeout,
   ) async {
-    await _auth.verifyPhoneNumber(
-      phoneNumber: phoneNumber,
-      // 자동 인증(문자 도착) 성공 시
-      verificationCompleted: (PhoneAuthCredential credential) {
-        // 필요하다면 여기서 linkWithCredential를 자동으로 해도 되지만,
-        // 사용자 확인 후 진행하고 싶다면 비워둬도 됩니다.
-      },
-      verificationFailed: (FirebaseAuthException e) {
-        // 인증 문자 전송 실패 시
-        // 필요하다면 throw Exception(e.message);
-      },
-      codeSent: codeSent, // (String verificationId, int? resendToken)
-      codeAutoRetrievalTimeout: codeAutoRetrievalTimeout,
-      timeout: const Duration(seconds: 30), // 원하는 시간으로 조정
-    );
+    try {
+      print('🔍 [AuthService] SMS 인증 시작: $phoneNumber');
+
+      await _auth.verifyPhoneNumber(
+        phoneNumber: phoneNumber,
+        // 자동 인증(문자 도착) 성공 시 - Android에서 SMS 자동 읽기
+        verificationCompleted: (PhoneAuthCredential credential) async {
+          print('🟢 [AuthService] 자동 인증 완료');
+          try {
+            // 자동 인증된 경우 바로 연결 시도
+            await _auth.currentUser?.linkWithCredential(credential);
+            print('🟢 [AuthService] 자동 연결 성공');
+          } catch (e) {
+            print('🔴 [AuthService] 자동 연결 실패: $e');
+            // 자동 연결 실패해도 사용자가 수동으로 진행할 수 있도록 함
+          }
+        },
+        // 인증 실패 시
+        verificationFailed: (FirebaseAuthException e) {
+          print('🔴 [AuthService] SMS 인증 실패: ${e.code} - ${e.message}');
+          print('🔴 [AuthService] 전체 오류 정보: $e');
+
+          // 구체적인 오류 메시지 제공
+          String errorMessage = '인증번호 전송에 실패했습니다.';
+          switch (e.code) {
+            case 'invalid-phone-number':
+              errorMessage = '올바르지 않은 전화번호 형식입니다.';
+              break;
+            case 'too-many-requests':
+              errorMessage = '너무 많은 요청이 발생했습니다. 5분 후 다시 시도해주세요.';
+              break;
+            case 'quota-exceeded':
+              errorMessage = '일일 SMS 할당량이 초과되었습니다.';
+              break;
+            case 'app-not-authorized':
+              errorMessage = '앱이 Firebase 인증을 사용할 권한이 없습니다.';
+              break;
+            case 'missing-phone-number':
+              errorMessage = '전화번호가 입력되지 않았습니다.';
+              break;
+            case 'missing-client-identifier':
+              errorMessage = 'Firebase 설정 오류입니다. 앱을 재시작 후 다시 시도해주세요.';
+              break;
+            case 'captcha-check-failed':
+              errorMessage = '보안 검증에 실패했습니다. 다시 시도해주세요.';
+              break;
+            default:
+              errorMessage = '인증번호 전송 중 네트워크 오류가 발생했습니다. 연결 상태를 확인해주세요.';
+          }
+
+          throw FirebaseAuthException(
+            code: e.code,
+            message: errorMessage,
+          );
+        },
+        // 인증번호 전송 성공
+        codeSent: (String verificationId, int? resendToken) {
+          print('🟢 [AuthService] SMS 전송 성공: $verificationId');
+          codeSent(verificationId, resendToken);
+        },
+        // 자동 검색 타임아웃
+        codeAutoRetrievalTimeout: (String verificationId) {
+          print('⏰ [AuthService] 자동 검색 타임아웃: $verificationId');
+          codeAutoRetrievalTimeout(verificationId);
+        },
+        // 타임아웃 시간 증가 (기본 30초 → 60초)
+        timeout: const Duration(seconds: 60),
+      );
+    } catch (e) {
+      print('🔴 [AuthService] verifyPhoneNumber 전체 실패: $e');
+      rethrow;
+    }
   }
 
   /// 인증번호 검증 및 전화번호 확인 처리

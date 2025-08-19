@@ -81,7 +81,7 @@ class _CustomerRegisterViewState extends State<CustomerRegisterView>
   double? _lastKeyboardHeight;
 
   // 테스트용 상수 추가
-  static const String TEST_PHONE_NUMBER = "02058410129"; // 하이픈 없는 형태로 저장
+  static const String TEST_PHONE_NUMBER = "01081143128"; // 현재 테스트하는 번호로 변경
   static const String TEST_VERIFICATION_CODE = "030610";
 
   @override

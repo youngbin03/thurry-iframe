@@ -15,6 +15,7 @@ import 'package:Thurry/services/manager_reservation_service.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:firebase_core/firebase_core.dart';
+import 'package:firebase_app_check/firebase_app_check.dart';
 //import 'package:flutter_native_splash/flutter_native_splash.dart';
 import 'package:provider/provider.dart';
 import 'package:kakao_flutter_sdk_user/kakao_flutter_sdk_user.dart';
@@ -77,18 +78,43 @@ void main() async {
       print("⚠️ 네이버 지도 SDK 초기화 실패 (계속 진행): $e");
     }
 
-    // App Check 디버그 모드 (개발 환경용)
-    if (kDebugMode) {
-      // 개발 환경에서는 App Check 에러 무시
-      print("개발 모드: App Check 디버그 모드 활성화");
+    // Firebase App Check 초기화 (개발/프로덕션 환경 분리)
+    try {
+      if (kDebugMode) {
+        // 개발 환경: Debug 토큰 사용 (SHA-1 해시 문제 우회)
+        await FirebaseAppCheck.instance.activate(
+          androidProvider: AndroidProvider.debug,
+          appleProvider: AppleProvider.debug,
+          webProvider:
+              ReCaptchaV3Provider('6Lf8NjQqAAAAANFD_K-dW8Q3SfZqvK9k3pEHh7Y2'),
+        );
 
-      // App Check 에러 로그 필터링 (선택사항)
-      try {
-        // Firebase App Check 초기화 (에러 무시)
-        print("App Check 에러는 개발 환경에서 무시됩니다.");
-      } catch (e) {
-        print("App Check 에러 (무시됨): $e");
+        // Debug 토큰 강제 설정 (추가 보안)
+        await FirebaseAppCheck.instance.setTokenAutoRefreshEnabled(true);
+
+        print("✅ Firebase App Check 초기화 완료 (Debug 모드)");
+
+        // Debug 토큰 정보 출력
+        try {
+          final token = await FirebaseAppCheck.instance.getToken();
+          print("🔑 Debug Token 획득 성공: ${token?.substring(0, 20)}...");
+        } catch (tokenError) {
+          print("⚠️ Debug Token 획득 실패: $tokenError");
+        }
+      } else {
+        // 프로덕션 환경: 실제 인증 사용
+        await FirebaseAppCheck.instance.activate(
+          androidProvider: AndroidProvider.playIntegrity,
+          appleProvider: AppleProvider.appAttest,
+          webProvider:
+              ReCaptchaV3Provider('6Lf8NjQqAAAAANFD_K-dW8Q3SfZqvK9k3pEHh7Y2'),
+        );
+        print("✅ Firebase App Check 초기화 완료 (Production 모드)");
       }
+    } catch (e) {
+      print("⚠️ Firebase App Check 초기화 실패: $e");
+      // App Check 실패해도 앱은 계속 동작하도록 함
+      print("🔧 App Check 없이 계속 진행 (Firebase 서비스는 정상 작동)");
     }
 
     // 3. FCM 초기화 및 권한 설정
