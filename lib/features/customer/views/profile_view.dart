@@ -1,4 +1,3 @@
-import 'dart:ffi';
 import 'dart:io';
 
 import 'package:Thurry/features/auth/views/login_view.dart';
@@ -20,6 +19,81 @@ import '../../../widgets/custom_toast.dart';
 import 'package:settings_ui/settings_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
+
+// 티켓 모양 클리퍼 (양옆에 반원형 구멍)
+class TicketClipper extends CustomClipper<Path> {
+  @override
+  Path getClip(Size size) {
+    final path = Path();
+    final radius = 15.0; // 구멍 크기
+    final centerY = size.height * 0.5; // 중앙 위치
+
+    // 좌상단에서 시작
+    path.moveTo(radius, 0);
+
+    // 상단 라인 (우상단까지)
+    path.lineTo(size.width - radius, 0);
+
+    // 우상단 모서리
+    path.arcToPoint(
+      Offset(size.width, radius),
+      radius: Radius.circular(radius),
+    );
+
+    // 우측 상단에서 구멍 시작점까지
+    path.lineTo(size.width, centerY - radius);
+
+    // 우측 반원형 구멍 (안쪽으로 들어감)
+    path.arcToPoint(
+      Offset(size.width, centerY + radius),
+      radius: Radius.circular(radius),
+      clockwise: false,
+    );
+
+    // 우측 구멍에서 우하단 모서리까지
+    path.lineTo(size.width, size.height - radius);
+
+    // 우하단 모서리
+    path.arcToPoint(
+      Offset(size.width - radius, size.height),
+      radius: Radius.circular(radius),
+    );
+
+    // 하단 라인 (좌하단까지)
+    path.lineTo(radius, size.height);
+
+    // 좌하단 모서리
+    path.arcToPoint(
+      Offset(0, size.height - radius),
+      radius: Radius.circular(radius),
+    );
+
+    // 좌측 하단에서 구멍 끝점까지
+    path.lineTo(0, centerY + radius);
+
+    // 좌측 반원형 구멍 (안쪽으로 들어감)
+    path.arcToPoint(
+      Offset(0, centerY - radius),
+      radius: Radius.circular(radius),
+      clockwise: false,
+    );
+
+    // 좌측 구멍에서 좌상단 모서리까지
+    path.lineTo(0, radius);
+
+    // 좌상단 모서리
+    path.arcToPoint(
+      Offset(radius, 0),
+      radius: Radius.circular(radius),
+    );
+
+    path.close();
+    return path;
+  }
+
+  @override
+  bool shouldReclip(CustomClipper<Path> oldClipper) => false;
+}
 
 class ProfileView extends StatefulWidget {
   const ProfileView({super.key});
@@ -45,6 +119,12 @@ class _ProfileViewState extends State<ProfileView> with WidgetsBindingObserver {
   int _donatedAmount = 0;
   int _rescuedBreadCount = 0;
 
+  // 떠리 패스 관련
+  bool _hasThurryPass = false;
+  String _passType = ''; // 'weekly' 또는 'monthly'
+  DateTime? _passStartDate;
+  DateTime? _passEndDate;
+
   @override
   void initState() {
     super.initState();
@@ -53,6 +133,7 @@ class _ProfileViewState extends State<ProfileView> with WidgetsBindingObserver {
     _loadUserData();
     _fetchAppVersion();
     _calculateSavingsAndDonations(); // 절약 및 기부 금액 계산
+    _loadThurryPassInfo(); // 떠리 패스 정보 로드
   }
 
   @override
@@ -192,6 +273,76 @@ class _ProfileViewState extends State<ProfileView> with WidgetsBindingObserver {
         _savedAmount = 0;
         _donatedAmount = 0;
         _rescuedBreadCount = 0;
+      });
+    }
+  }
+
+  // 떠리 패스 정보 로드
+  Future<void> _loadThurryPassInfo() async {
+    try {
+      // 테스트용 일주일권 데이터
+      final now = DateTime.now();
+      final startDate = now.subtract(const Duration(days: 2)); // 2일 전 시작
+      final endDate = now.add(const Duration(days: 5)); // 5일 후 만료
+
+      setState(() {
+        _hasThurryPass = true;
+        _passType = 'weekly';
+        _passStartDate = startDate;
+        _passEndDate = endDate;
+      });
+
+      return; // 테스트 데이터 사용으로 Firebase 호출 생략
+
+      final user = FirebaseAuth.instance.currentUser;
+      if (user != null) {
+        final database = FirebaseDatabase.instance;
+        final passRef = database.ref('users/${user.uid}/thurryPass');
+        final snapshot = await passRef.get();
+
+        if (snapshot.exists) {
+          final passData = snapshot.value as Map<dynamic, dynamic>;
+          final endDateStr = passData['endDate'] as String?;
+          final startDateStr = passData['startDate'] as String?;
+
+          if (endDateStr != null && startDateStr != null) {
+            final endDate = DateTime.parse(endDateStr);
+            final startDate = DateTime.parse(startDateStr);
+
+            // 패스가 아직 유효한지 확인
+            if (endDate.isAfter(DateTime.now())) {
+              setState(() {
+                _hasThurryPass = true;
+                _passType = passData['type'] ?? '';
+                _passStartDate = startDate;
+                _passEndDate = endDate;
+              });
+            } else {
+              // 만료된 패스는 제거
+              setState(() {
+                _hasThurryPass = false;
+                _passType = '';
+                _passStartDate = null;
+                _passEndDate = null;
+              });
+            }
+          }
+        } else {
+          setState(() {
+            _hasThurryPass = false;
+            _passType = '';
+            _passStartDate = null;
+            _passEndDate = null;
+          });
+        }
+      }
+    } catch (e) {
+      print('떠리 패스 정보 로드 중 오류: $e');
+      setState(() {
+        _hasThurryPass = false;
+        _passType = '';
+        _passStartDate = null;
+        _passEndDate = null;
       });
     }
   }
@@ -670,6 +821,15 @@ class _ProfileViewState extends State<ProfileView> with WidgetsBindingObserver {
                           tiles: [
                             CustomSettingsTile(
                               child: _buildSavingsAndDonationCard(theme),
+                            ),
+                          ],
+                        ),
+
+                        // 떠리 패스 카드
+                        SettingsSection(
+                          tiles: [
+                            CustomSettingsTile(
+                              child: _buildThurryPassCard(theme),
                             ),
                           ],
                         ),
@@ -1220,6 +1380,23 @@ class _ProfileViewState extends State<ProfileView> with WidgetsBindingObserver {
     return '${phone.substring(0, 3)}-${phone.substring(3, 7)}-${phone.substring(7)}';
   }
 
+  // 날짜 포맷팅 함수
+  String _formatDate(DateTime date) {
+    return '${date.year}.${date.month.toString().padLeft(2, '0')}.${date.day.toString().padLeft(2, '0')}';
+  }
+
+  // 패스 타입 한국어 변환
+  String _getPassTypeText(String type) {
+    switch (type) {
+      case 'weekly':
+        return '일주일권';
+      case 'monthly':
+        return '한달권';
+      default:
+        return '떠리 패스';
+    }
+  }
+
   // 금액 포맷팅 함수
   String _formatAmount(int amount) {
     if (amount >= 10000) {
@@ -1243,7 +1420,7 @@ class _ProfileViewState extends State<ProfileView> with WidgetsBindingObserver {
         borderRadius: BorderRadius.circular(16),
       ),
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 0, vertical: 4),
+        padding: const EdgeInsets.symmetric(horizontal: 0, vertical: 8),
         child: Row(
           children: [
             // 절약 섹션
@@ -1281,7 +1458,7 @@ class _ProfileViewState extends State<ProfileView> with WidgetsBindingObserver {
                         fontWeight: FontWeight.bold,
                       ),
                     ),
-                    const SizedBox(height: 12),
+                    const SizedBox(height: 8),
                     Text(
                       '절약했어요!',
                       style: theme.typo.body1.copyWith(
@@ -1321,11 +1498,11 @@ class _ProfileViewState extends State<ProfileView> with WidgetsBindingObserver {
                     Text(
                       '${_rescuedBreadCount}개',
                       style: theme.typo.headline3.copyWith(
-                        color: Colors.orange,
+                        color: Colors.orange[700],
                         fontWeight: FontWeight.bold,
                       ),
                     ),
-                    const SizedBox(height: 12),
+                    const SizedBox(height: 8),
                     Text(
                       '구했어요!',
                       style: theme.typo.body1.copyWith(
@@ -1373,7 +1550,7 @@ class _ProfileViewState extends State<ProfileView> with WidgetsBindingObserver {
                         fontWeight: FontWeight.bold,
                       ),
                     ),
-                    const SizedBox(height: 12),
+                    const SizedBox(height: 8),
                     Text(
                       '나눔했어요!',
                       style: theme.typo.body1.copyWith(
@@ -1388,6 +1565,391 @@ class _ProfileViewState extends State<ProfileView> with WidgetsBindingObserver {
           ],
         ),
       ),
+    );
+  }
+
+  // 떠리 패스 카드 위젯
+  Widget _buildThurryPassCard(AppTheme theme) {
+    if (!_hasThurryPass) {
+      // 패스가 없는 경우 - 구매 유도 카드
+      return Container(
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [
+              Colors.grey[100]!,
+              Colors.grey[50]!,
+            ],
+          ),
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(
+            color: theme.color.primary.withOpacity(0.3),
+            width: 2,
+          ),
+        ),
+        child: Column(
+          children: [
+            Icon(
+              Icons.card_membership,
+              size: 48,
+              color: theme.color.primary.withOpacity(0.7),
+            ),
+            const SizedBox(height: 12),
+            Text(
+              '떠리 패스로 더 많은 혜택을!',
+              style: theme.typo.headline3.copyWith(
+                color: theme.color.text,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              '프리미엄 기능과 특별 할인을 만나보세요',
+              style: theme.typo.body2.copyWith(
+                color: theme.color.subtext,
+              ),
+              textAlign: TextAlign.center,
+            ),
+            const SizedBox(height: 16),
+            Container(
+              width: double.infinity,
+              height: 48,
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  colors: [
+                    theme.color.primary,
+                    theme.color.primary.withOpacity(0.8),
+                  ],
+                ),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: ElevatedButton(
+                onPressed: () => _navigateToPassPurchase(),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: Colors.transparent,
+                  foregroundColor: Colors.white,
+                  elevation: 0,
+                  shadowColor: Colors.transparent,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                ),
+                child: Text(
+                  '떠리 패스 구매하기',
+                  style: theme.typo.headline4.copyWith(
+                    color: Colors.white,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      );
+    } else {
+      // 패스가 있는 경우 - 프리미엄 패스 카드 (비행기 티켓 스타일)
+      return AnimatedContainer(
+        duration: const Duration(milliseconds: 200),
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(15),
+          child: Material(
+            elevation: 8,
+            shadowColor: Color(0xFFFF6B35).withOpacity(0.3),
+            child: ClipPath(
+              clipper: TicketClipper(),
+              child: InkWell(
+                onTap: () {
+                  // 패스 상세 정보나 사용 내역 페이지로 이동 (추후 구현)
+                  print('떠리 패스 카드 클릭됨');
+                },
+                child: Ink(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                      colors: [
+                        Color(0xFFFF6B35), // 주황색
+                        Color(0xFFFF8E53), // 밝은 주황색
+                        Color(0xFFFF4500), // 주홍색
+                        Color(0xFFFF6347), // 토마토색
+                      ],
+                      stops: [0.0, 0.3, 0.7, 1.0],
+                    ),
+                    borderRadius: BorderRadius.circular(15),
+                    border: Border.all(
+                      color: Colors.white.withOpacity(0.3),
+                      width: 1.5,
+                    ),
+                  ),
+                  child: Container(
+                    child: Stack(
+                      children: [
+                        // 배경 패턴 (비행기 티켓 느낌) - 패딩에 영향받지 않도록 절대 위치
+                        Positioned(
+                          right: -30,
+                          top: -30,
+                          child: Container(
+                            width: 120,
+                            height: 120,
+                            decoration: BoxDecoration(
+                              color: Colors.white.withOpacity(0.08),
+                              shape: BoxShape.circle,
+                            ),
+                          ),
+                        ),
+                        Positioned(
+                          right: 20,
+                          bottom: -20,
+                          child: Container(
+                            width: 80,
+                            height: 80,
+                            decoration: BoxDecoration(
+                              color: Colors.white.withOpacity(0.05),
+                              shape: BoxShape.circle,
+                            ),
+                          ),
+                        ),
+                        Positioned(
+                          left: -40,
+                          top: 30,
+                          child: Container(
+                            width: 60,
+                            height: 60,
+                            decoration: BoxDecoration(
+                              color: Colors.white.withOpacity(0.03),
+                              shape: BoxShape.circle,
+                            ),
+                          ),
+                        ),
+                        // 메인 콘텐츠
+                        Padding(
+                          padding: const EdgeInsets.all(20), // 패딩을 여기로 이동
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Row(
+                                mainAxisAlignment:
+                                    MainAxisAlignment.spaceBetween,
+                                children: [
+                                  Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Row(
+                                        children: [
+                                          Icon(
+                                            Icons.airplane_ticket,
+                                            color: Colors.white,
+                                            size: 24,
+                                          ),
+                                          const SizedBox(width: 8),
+                                          Text(
+                                            '떠리 패스',
+                                            style:
+                                                theme.typo.headline2.copyWith(
+                                              color: Colors.white,
+                                              fontWeight: FontWeight.bold,
+                                              shadows: [
+                                                Shadow(
+                                                  color: Colors.black
+                                                      .withOpacity(0.3),
+                                                  offset: const Offset(0, 2),
+                                                  blurRadius: 4,
+                                                ),
+                                              ],
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                      const SizedBox(height: 6),
+                                      Text(
+                                        _getPassTypeText(_passType),
+                                        style: theme.typo.body1.copyWith(
+                                          color: Colors.white.withOpacity(0.9),
+                                          fontWeight: FontWeight.w600,
+                                          fontSize: 16,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(
+                                        horizontal: 14, vertical: 8),
+                                    decoration: BoxDecoration(
+                                      color: Colors.white.withOpacity(0.25),
+                                      borderRadius: BorderRadius.circular(25),
+                                      border: Border.all(
+                                        color: Colors.white.withOpacity(0.4),
+                                        width: 1.5,
+                                      ),
+                                      boxShadow: [
+                                        BoxShadow(
+                                          color: Colors.black.withOpacity(0.1),
+                                          blurRadius: 4,
+                                          offset: const Offset(0, 2),
+                                        ),
+                                      ],
+                                    ),
+                                    child: Text(
+                                      'PREMIUM',
+                                      style: theme.typo.body2.copyWith(
+                                        color: Colors.white,
+                                        fontWeight: FontWeight.bold,
+                                        fontSize: 11,
+                                        letterSpacing: 0.5,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+
+                              const SizedBox(height: 18),
+
+                              // 점선 구분선 (비행기 티켓 스타일)
+                              Container(
+                                height: 1,
+                                child: Row(
+                                  children: List.generate(
+                                    50,
+                                    (index) => Expanded(
+                                      child: Container(
+                                        height: 1,
+                                        color: index % 2 == 0
+                                            ? Colors.white.withOpacity(0.4)
+                                            : Colors.transparent,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ),
+
+                              const SizedBox(height: 16),
+
+                              // 날짜 정보 섹션
+                              Container(
+                                padding: const EdgeInsets.all(14),
+                                decoration: BoxDecoration(
+                                  color: Colors.white.withOpacity(0.2),
+                                  borderRadius: BorderRadius.circular(16),
+                                  border: Border.all(
+                                    color: Colors.white.withOpacity(0.3),
+                                    width: 1,
+                                  ),
+                                  boxShadow: [
+                                    BoxShadow(
+                                      color: Colors.black.withOpacity(0.1),
+                                      blurRadius: 8,
+                                      offset: const Offset(0, 2),
+                                    ),
+                                  ],
+                                ),
+                                child: Row(
+                                  mainAxisAlignment:
+                                      MainAxisAlignment.spaceBetween,
+                                  children: [
+                                    Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        Text(
+                                          '시작일',
+                                          style: theme.typo.body2.copyWith(
+                                            color:
+                                                Colors.white.withOpacity(0.8),
+                                            fontSize: 12,
+                                          ),
+                                        ),
+                                        const SizedBox(height: 4),
+                                        Text(
+                                          _passStartDate != null
+                                              ? _formatDate(_passStartDate!)
+                                              : '',
+                                          style: theme.typo.body1.copyWith(
+                                            color: Colors.white,
+                                            fontWeight: FontWeight.bold,
+                                            fontSize: 16,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                    Container(
+                                      width: 2,
+                                      height: 30,
+                                      decoration: BoxDecoration(
+                                        color: Colors.white.withOpacity(0.3),
+                                        borderRadius: BorderRadius.circular(1),
+                                      ),
+                                    ),
+                                    Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.end,
+                                      children: [
+                                        Text(
+                                          '만료일',
+                                          style: theme.typo.body2.copyWith(
+                                            color:
+                                                Colors.white.withOpacity(0.8),
+                                            fontSize: 12,
+                                          ),
+                                        ),
+                                        const SizedBox(height: 4),
+                                        Text(
+                                          _passEndDate != null
+                                              ? _formatDate(_passEndDate!)
+                                              : '',
+                                          style: theme.typo.body1.copyWith(
+                                            color: Colors.white,
+                                            fontWeight: FontWeight.bold,
+                                            fontSize: 16,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+  }
+
+  // 패스 구매 페이지로 이동 (임시 구현)
+  void _navigateToPassPurchase() {
+    showDialog(
+      context: context,
+      builder: (context) {
+        final theme = context.watch<ThemeService>().theme;
+        return AlertDialog(
+          title: Text('떠리 패스 구매', style: theme.typo.headline2),
+          content: Text(
+            '떠리 패스 구매 페이지가 곧 출시됩니다!\n프리미엄 기능을 기대해주세요.',
+            style: theme.typo.body1,
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: Text(
+                '확인',
+                style: theme.typo.body1.copyWith(
+                  color: theme.color.primary,
+                ),
+              ),
+            ),
+          ],
+        );
+      },
     );
   }
 
