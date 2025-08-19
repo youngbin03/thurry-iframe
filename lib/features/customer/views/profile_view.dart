@@ -1,24 +1,15 @@
-import 'dart:io';
-
-import 'package:Thurry/features/auth/views/login_view.dart';
-import 'package:Thurry/features/customer/views/terms_webview.dart';
-import 'package:Thurry/features/manager/views/manager_main_view.dart';
-import 'package:Thurry/theme/foundation/app_theme.dart';
-import 'package:Thurry/theme/res/palette.dart';
-import 'package:app_settings/app_settings.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_database/firebase_database.dart';
-import 'package:package_info_plus/package_info_plus.dart';
 import 'package:provider/provider.dart';
 import '../../../services/theme_service.dart';
-import '../../../widgets/bottom_button.dart';
-import '../../../theme/dark_theme.dart';
 import '../../../widgets/custom_toast.dart';
 import 'package:settings_ui/settings_ui.dart';
-import 'package:url_launcher/url_launcher.dart';
-import 'package:flutter_local_notifications/flutter_local_notifications.dart';
+import 'profile_settings_view.dart';
+import '../../manager/views/manager_main_view.dart';
+import '../../auth/views/login_view.dart';
+import '../../../theme/foundation/app_theme.dart';
 
 // 티켓 모양 클리퍼 (양옆에 반원형 구멍)
 class TicketClipper extends CustomClipper<Path> {
@@ -102,14 +93,13 @@ class ProfileView extends StatefulWidget {
   State<ProfileView> createState() => _ProfileViewState();
 }
 
-class _ProfileViewState extends State<ProfileView> with WidgetsBindingObserver {
+class _ProfileViewState extends State<ProfileView>
+    with WidgetsBindingObserver, TickerProviderStateMixin {
   String? _userName;
   String? _userEmail;
   String? _userId;
   bool _isLoading = true;
-  String? _appVersion;
-  bool _notificationsEnabled = false;
-  bool _privacyAgreed = true;
+
   String? _userPhone;
   String? _loginType;
   String? _userRole;
@@ -124,14 +114,34 @@ class _ProfileViewState extends State<ProfileView> with WidgetsBindingObserver {
   String _passType = ''; // 'weekly' 또는 'monthly'
   DateTime? _passStartDate;
   DateTime? _passEndDate;
+  bool _isPassPressed = false;
+
+  // 애니메이션 관련
+  late AnimationController _gradientAnimationController;
+  late Animation<double> _gradientAnimation;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this); // 앱 생명주기 관찰자 등록
-    _checkCurrentNotificationStatus(); // 초기 알림 상태 확인
+
+    // 그라데이션 애니메이션 초기화
+    _gradientAnimationController = AnimationController(
+      duration: const Duration(seconds: 4),
+      vsync: this,
+    );
+    _gradientAnimation = Tween<double>(
+      begin: 0.0,
+      end: 1.0,
+    ).animate(CurvedAnimation(
+      parent: _gradientAnimationController,
+      curve: Curves.easeInOut,
+    ));
+
+    // 무한 반복 애니메이션 시작
+    _gradientAnimationController.repeat(reverse: true);
+
     _loadUserData();
-    _fetchAppVersion();
     _calculateSavingsAndDonations(); // 절약 및 기부 금액 계산
     _loadThurryPassInfo(); // 떠리 패스 정보 로드
   }
@@ -139,22 +149,8 @@ class _ProfileViewState extends State<ProfileView> with WidgetsBindingObserver {
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this); // 관찰자 해제
+    _gradientAnimationController.dispose(); // 애니메이션 컨트롤러 해제
     super.dispose();
-  }
-
-  @override
-  void didChangeAppLifecycleState(AppLifecycleState state) {
-    // 앱이 포그라운드로 돌아올 때 알림 상태 다시 확인
-    if (state == AppLifecycleState.resumed) {
-      _checkCurrentNotificationStatus();
-    }
-  }
-
-  Future<void> _checkCurrentNotificationStatus() async {
-    final hasPermission = await _checkNotificationPermission();
-    setState(() {
-      _notificationsEnabled = hasPermission;
-    });
   }
 
   Future<void> _loadUserData() async {
@@ -166,18 +162,32 @@ class _ProfileViewState extends State<ProfileView> with WidgetsBindingObserver {
         final userRef = database.ref('users/${user.uid}');
         final snapshot = await userRef.get();
 
-        if (snapshot.exists) {
-          final userData = snapshot.value as Map<dynamic, dynamic>;
+        if (snapshot.exists && snapshot.value != null) {
+          final userData = snapshot.value as Map<dynamic, dynamic>?;
+          if (userData != null) {
+            setState(() {
+              _userName = userData['name'] ?? '사용자';
+              _userEmail = user.email;
+              _userId = user.uid; // 사용자 ID 저장
+              _userPhone = userData['phoneNumber'] ?? '';
+              _loginType = userData['loginType'] ?? '';
+
+              _userRole = userData['role'] ?? '';
+              _approvalStatus = userData['approvalStatus'] ?? '';
+              _storeId = userData['storeId'] ?? '';
+            });
+          }
+        } else {
+          // 사용자 데이터가 없는 경우에도 기본값 설정
           setState(() {
-            _userName = userData['name'] ?? '사용자';
+            _userName = '사용자';
             _userEmail = user.email;
-            _userId = user.uid; // 사용자 ID 저장
-            _userPhone = userData['phoneNumber'] ?? '';
-            _loginType = userData['loginType'] ?? '';
-            _privacyAgreed = userData['marketingAgreed'] ?? false;
-            _userRole = userData['role'] ?? '';
-            _approvalStatus = userData['approvalStatus'] ?? '';
-            _storeId = userData['storeId'] ?? '';
+            _userId = user.uid;
+            _userPhone = '';
+            _loginType = '';
+            _userRole = '';
+            _approvalStatus = '';
+            _storeId = '';
           });
         }
       }
@@ -186,13 +196,6 @@ class _ProfileViewState extends State<ProfileView> with WidgetsBindingObserver {
     } finally {
       setState(() => _isLoading = false);
     }
-  }
-
-  Future<void> _fetchAppVersion() async {
-    final packageInfo = await PackageInfo.fromPlatform();
-    setState(() {
-      _appVersion = packageInfo.version;
-    });
   }
 
   // 프로필 이미지 선택 로직
@@ -244,26 +247,35 @@ class _ProfileViewState extends State<ProfileView> with WidgetsBindingObserver {
 
         final snapshot = await query.get();
 
-        if (snapshot.exists) {
+        if (snapshot.exists && snapshot.value != null) {
           int totalAmount = 0;
-          final reservationsData = snapshot.value as Map<dynamic, dynamic>;
+          final reservationsData = snapshot.value as Map<dynamic, dynamic>?;
 
           int breadCount = 0;
-          reservationsData.forEach((key, value) {
-            if (value is Map && value['status'] == 'completed') {
-              final amount = value['totalAmount'] as int? ?? 0;
-              totalAmount += amount;
-              breadCount++; // 완료된 주문 1건 = 구출한 빵 1개
-            }
-          });
+          if (reservationsData != null) {
+            reservationsData.forEach((key, value) {
+              if (value is Map && value['status'] == 'completed') {
+                final amount = value['totalAmount'] as int? ?? 0;
+                totalAmount += amount;
+                breadCount++; // 완료된 주문 1건 = 구출한 빵 1개
+              }
+            });
 
-          // 30% 절약 금액 계산 (70% 가격으로 구매했다고 가정)
-          final savedAmount = (totalAmount * 0.3 / 0.7).round();
+            // 30% 절약 금액 계산 (70% 가격으로 구매했다고 가정)
+            final savedAmount = (totalAmount * 0.3 / 0.7).round();
 
+            setState(() {
+              _savedAmount = savedAmount;
+              _donatedAmount = 0; // 기부 금액은 현재 0원으로 설정
+              _rescuedBreadCount = breadCount;
+            });
+          }
+        } else {
+          // 데이터가 없는 경우 기본값 설정
           setState(() {
-            _savedAmount = savedAmount;
-            _donatedAmount = 0; // 기부 금액은 현재 0원으로 설정
-            _rescuedBreadCount = breadCount;
+            _savedAmount = 0;
+            _donatedAmount = 0;
+            _rescuedBreadCount = 0;
           });
         }
       }
@@ -275,6 +287,106 @@ class _ProfileViewState extends State<ProfileView> with WidgetsBindingObserver {
         _rescuedBreadCount = 0;
       });
     }
+  }
+
+  // 쿠폰 섹션 위젯
+  Widget _buildCouponSection(AppTheme theme) {
+    return Column(
+      children: [
+        // 할인 쿠폰 받기 (친구 초대 이벤트)
+        _buildCouponCard(
+          theme: theme,
+          title: '할인 쿠폰 받기',
+          subtitle: '친구 초대 이벤트',
+          onTap: () {
+            print('할인 쿠폰 받기 클릭됨');
+            // TODO: 할인 쿠폰 받기 기능 구현
+          },
+        ),
+        const SizedBox(height: 12),
+        // 무료 패스권 받기 (오픈 이벤트)
+        _buildCouponCard(
+          theme: theme,
+          title: '무료 패스권 받기',
+          subtitle: '오픈 이벤트',
+          onTap: () {
+            print('무료 패스권 받기 클릭됨');
+            // TODO: 무료 패스권 받기 기능 구현
+          },
+        ),
+      ],
+    );
+  }
+
+  // 개별 쿠폰 카드 위젯
+  Widget _buildCouponCard({
+    required AppTheme theme,
+    required String title,
+    required String subtitle,
+    required VoidCallback onTap,
+  }) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(12),
+      child: Container(
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          color: theme.color.surface,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(
+            color: theme.color.hint.withOpacity(0.2),
+            width: 1,
+          ),
+        ),
+        child: Row(
+          children: [
+            // 선물상자 아이콘
+            Container(
+              width: 48,
+              height: 48,
+              decoration: BoxDecoration(
+                color: theme.color.primary.withOpacity(0.1),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Icon(
+                Icons.card_giftcard,
+                color: theme.color.primary,
+                size: 24,
+              ),
+            ),
+            const SizedBox(width: 16),
+            // 텍스트 영역
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    title,
+                    style: theme.typo.body1.copyWith(
+                      color: theme.color.text,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    subtitle,
+                    style: theme.typo.body2.copyWith(
+                      color: theme.color.subtext,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            // 화살표 아이콘
+            Icon(
+              Icons.chevron_right,
+              color: theme.color.hint,
+              size: 20,
+            ),
+          ],
+        ),
+      ),
+    );
   }
 
   // 떠리 패스 정보 로드
@@ -300,31 +412,33 @@ class _ProfileViewState extends State<ProfileView> with WidgetsBindingObserver {
         final passRef = database.ref('users/${user.uid}/thurryPass');
         final snapshot = await passRef.get();
 
-        if (snapshot.exists) {
-          final passData = snapshot.value as Map<dynamic, dynamic>;
-          final endDateStr = passData['endDate'] as String?;
-          final startDateStr = passData['startDate'] as String?;
+        if (snapshot.exists && snapshot.value != null) {
+          final passData = snapshot.value as Map<dynamic, dynamic>?;
+          if (passData != null) {
+            final endDateStr = passData['endDate'] as String?;
+            final startDateStr = passData['startDate'] as String?;
 
-          if (endDateStr != null && startDateStr != null) {
-            final endDate = DateTime.parse(endDateStr);
-            final startDate = DateTime.parse(startDateStr);
+            if (endDateStr != null && startDateStr != null) {
+              final endDate = DateTime.parse(endDateStr);
+              final startDate = DateTime.parse(startDateStr);
 
-            // 패스가 아직 유효한지 확인
-            if (endDate.isAfter(DateTime.now())) {
-              setState(() {
-                _hasThurryPass = true;
-                _passType = passData['type'] ?? '';
-                _passStartDate = startDate;
-                _passEndDate = endDate;
-              });
-            } else {
-              // 만료된 패스는 제거
-              setState(() {
-                _hasThurryPass = false;
-                _passType = '';
-                _passStartDate = null;
-                _passEndDate = null;
-              });
+              // 패스가 아직 유효한지 확인
+              if (endDate.isAfter(DateTime.now())) {
+                setState(() {
+                  _hasThurryPass = true;
+                  _passType = passData['type'] ?? '';
+                  _passStartDate = startDate;
+                  _passEndDate = endDate;
+                });
+              } else {
+                // 만료된 패스는 제거
+                setState(() {
+                  _hasThurryPass = false;
+                  _passType = '';
+                  _passStartDate = null;
+                  _passEndDate = null;
+                });
+              }
             }
           }
         } else {
@@ -375,260 +489,6 @@ class _ProfileViewState extends State<ProfileView> with WidgetsBindingObserver {
     }
   }
 
-  Future<void> _requestAccountDeletion(BuildContext context) async {
-    try {
-      final currentUser = FirebaseAuth.instance.currentUser;
-      if (currentUser == null) {
-        showCustomToast(
-          context: context,
-          message: '로그인된 사용자가 없습니다.',
-          theme: context.read<ThemeService>().theme,
-          isSuccess: false,
-        );
-        return;
-      }
-
-      final database = FirebaseDatabase.instance;
-      final requestRef = database.ref("account_deletion_requests");
-
-      await requestRef.child(currentUser.uid).set({
-        'uid': currentUser.uid,
-        'email': currentUser.email ?? '이메일',
-        'requestTime': DateTime.now().toIso8601String(),
-      });
-
-      showCustomToast(
-        context: context,
-        message: '회원 탈퇴 요청이 완료되었습니다. 일주일 후 계정이 완전히 삭제됩니다.',
-        theme: context.read<ThemeService>().theme,
-        isSuccess: true,
-      );
-
-      await FirebaseAuth.instance.signOut();
-      Navigator.pushAndRemoveUntil(
-        context,
-        MaterialPageRoute(builder: (context) => const LoginView()),
-        (route) => false,
-      );
-    } catch (e) {
-      print("탈퇴 요청 실패: $e");
-      showCustomToast(
-        context: context,
-        message: '탈퇴 요청에 실패했습니다. 다시 시도해주세요.',
-        theme: context.read<ThemeService>().theme,
-        isSuccess: false,
-      );
-    }
-  }
-
-  Future<void> _showDeleteRequestDialog(BuildContext context) async {
-    final theme = context.read<ThemeService>().theme;
-
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (BuildContext context) {
-        return AlertDialog(
-          title: Text('회원 탈퇴', style: theme.typo.headline2),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Center(
-                child: Image.asset(
-                  'assets/images/donut_sorry.png',
-                  width: 150,
-                  height: 150,
-                ),
-              ),
-              const SizedBox(height: 12),
-              Text('정말 떠리를 떠나시겠어요?', style: theme.typo.headline3),
-              const SizedBox(height: 12),
-              Text(
-                '• 계정 삭제는 7일 후에 완료됩니다.\n'
-                '• 7일 이내 재로그인 시 탈퇴가 취소됩니다.\n'
-                '• 삭제된 계정 정보는 복구할 수 없습니다.',
-                style: theme.typo.body2.copyWith(
-                  color: theme.color.subtext,
-                  height: 1.5,
-                ),
-              ),
-            ],
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(context).pop(false),
-              child: Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 24,
-                  vertical: 8,
-                ),
-                decoration: BoxDecoration(
-                  color: theme.color.primary,
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: Text(
-                  '취소하기',
-                  style:
-                      theme.typo.body1.copyWith(color: theme.color.onPrimary),
-                ),
-              ),
-            ),
-            TextButton(
-              onPressed: () => Navigator.of(context).pop(true),
-              child: Text(
-                '확인',
-                style: theme.typo.body1.copyWith(color: theme.color.subtext),
-              ),
-            ),
-          ],
-        );
-      },
-    );
-
-    if (confirmed == true) {
-      await _requestAccountDeletion(context);
-    }
-  }
-
-  Future<bool> _checkNotificationPermission() async {
-    final flutterLocalNotificationsPlugin = FlutterLocalNotificationsPlugin();
-
-    // iOS에서는 권한 상태를 확인할 수 있습니다
-    if (Platform.isIOS) {
-      final settings = await flutterLocalNotificationsPlugin
-          .resolvePlatformSpecificImplementation<
-              IOSFlutterLocalNotificationsPlugin>()
-          ?.requestPermissions(
-            alert: true,
-            badge: true,
-            sound: true,
-          );
-      return settings ?? false;
-    }
-    // Android에서는 알림 채널 활성화 여부를 확인합니다
-    else if (Platform.isAndroid) {
-      final androidImpl =
-          flutterLocalNotificationsPlugin.resolvePlatformSpecificImplementation<
-              AndroidFlutterLocalNotificationsPlugin>();
-      final channelEnabled =
-          await androidImpl?.areNotificationsEnabled() ?? false;
-      return channelEnabled;
-    }
-    return false;
-  }
-
-  Future<void> _handleNotificationToggle(bool value) async {
-    if (value) {
-      // 알림을 켜려고 할 때
-      final hasPermission = await _checkNotificationPermission();
-      if (!hasPermission) {
-        // 권한이 없으면 앱 설정으로 이동
-        if (!mounted) return;
-        final result = await showDialog<bool>(
-          context: context,
-          builder: (context) {
-            final theme = context.watch<ThemeService>().theme;
-            return AlertDialog(
-              title: Text('알림 권한 필요', style: theme.typo.headline2),
-              content: const Text(
-                '알림을 받으려면 앱 설정에서 알림 권한을 허용해주세요.',
-              ),
-              actions: [
-                TextButton(
-                  onPressed: () => Navigator.pop(context, false),
-                  child: Text('취소', style: theme.typo.body1),
-                ),
-                TextButton(
-                  onPressed: () => Navigator.pop(context, true),
-                  child: Text(
-                    '설정으로 이동',
-                    style: theme.typo.body1.copyWith(
-                      color: theme.color.primary,
-                    ),
-                  ),
-                ),
-              ],
-            );
-          },
-        );
-
-        if (result == true) {
-          await AppSettings.openAppSettings(
-            type: AppSettingsType.notification,
-          );
-        }
-        // 설정 변경 여부와 관계없이 스위치는 꺼진 상태로 유지
-        setState(() => _notificationsEnabled = false);
-      } else {
-        setState(() => _notificationsEnabled = true);
-      }
-    } else {
-      // 알림을 끄려고 할 때
-      final result = await showDialog<bool>(
-        context: context,
-        builder: (context) {
-          final theme = context.watch<ThemeService>().theme;
-          return AlertDialog(
-            title: Text('알림 끄기', style: theme.typo.headline2),
-            content: const Text(
-              '알림을 끄시면 중요한 알림을 받을 수 없습니다. 계속하시겠습니까?',
-            ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(context, false),
-                child: Text('취소', style: theme.typo.body1),
-              ),
-              TextButton(
-                onPressed: () => Navigator.pop(context, true),
-                child: Text(
-                  '확인',
-                  style: theme.typo.body1.copyWith(
-                    color: theme.color.primary,
-                  ),
-                ),
-              ),
-            ],
-          );
-        },
-      );
-
-      if (result == true) {
-        await AppSettings.openAppSettings(
-          type: AppSettingsType.notification,
-        );
-      }
-      // 사용자의 선택을 반영
-      setState(() => _notificationsEnabled = !result!);
-    }
-  }
-
-  Future<void> _updateMarketingAgreement(bool value) async {
-    try {
-      final user = FirebaseAuth.instance.currentUser;
-      if (user != null) {
-        final database = FirebaseDatabase.instance;
-        final userRef = database.ref('users/${user.uid}');
-        await userRef.update({
-          'marketingAgreed': value,
-          'updatedAt': ServerValue.timestamp,
-        });
-        setState(() => _privacyAgreed = value);
-      }
-    } catch (e) {
-      print('마케팅 동의 업데이트 중 오류: $e');
-      // 오류 발생 시 원래 값으로 되돌림
-      setState(() => _privacyAgreed = !value);
-      if (mounted) {
-        showCustomToast(
-          context: context,
-          message: '설정 저장 중 오류가 발생했습니다.',
-          theme: context.read<ThemeService>().theme,
-          isSuccess: false,
-        );
-      }
-    }
-  }
-
   // 게스트 여부 확인
   bool get _isGuestMode => FirebaseAuth.instance.currentUser == null;
 
@@ -639,42 +499,6 @@ class _ProfileViewState extends State<ProfileView> with WidgetsBindingObserver {
       MaterialPageRoute(builder: (context) => const LoginView()),
       (route) => false,
     );
-  }
-
-  /// 카카오 채널로 이동하는 함수
-  Future<void> _openKakaoChannel() async {
-    const String kakaoChannelUrl = 'http://pf.kakao.com/_XFxoVn';
-
-    try {
-      final Uri uri = Uri.parse(kakaoChannelUrl);
-
-      if (await canLaunchUrl(uri)) {
-        await launchUrl(
-          uri,
-          mode: LaunchMode.externalApplication, // 외부 앱에서 열기
-        );
-      } else {
-        // URL 실행 실패 시 사용자에게 알림
-        if (mounted) {
-          showCustomToast(
-            context: context,
-            message: '카카오톡 앱이 설치되어 있지 않습니다.',
-            theme: context.watch<ThemeService>().theme,
-            isSuccess: false,
-          );
-        }
-      }
-    } catch (e) {
-      print('카카오 채널 열기 실패: $e');
-      if (mounted) {
-        showCustomToast(
-          context: context,
-          message: '문의하기 연결에 실패했습니다.',
-          theme: context.watch<ThemeService>().theme,
-          isSuccess: false,
-        );
-      }
-    }
   }
 
   @override
@@ -688,6 +512,22 @@ class _ProfileViewState extends State<ProfileView> with WidgetsBindingObserver {
         title: Text('프로필', style: theme.typo.headline1),
         backgroundColor: Colors.white,
         elevation: 0,
+        actions: [
+          Padding(
+            padding: const EdgeInsets.only(right: 16),
+            child: IconButton(
+              icon: Icon(Icons.settings, color: theme.color.text),
+              onPressed: () {
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (context) => const ProfileSettingsView(),
+                  ),
+                );
+              },
+            ),
+          ),
+        ],
       ),
       body: _isGuestMode
           ? _buildGuestView(theme)
@@ -834,390 +674,45 @@ class _ProfileViewState extends State<ProfileView> with WidgetsBindingObserver {
                           ],
                         ),
 
+                        // 쿠폰 섹션
                         SettingsSection(
-                          margin: const EdgeInsetsDirectional.all(16),
+                          title: Text(
+                            '쿠폰',
+                            style: theme.typo.headline3.copyWith(
+                              color: theme.color.text,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
                           tiles: [
                             CustomSettingsTile(
-                              child: Container(
-                                decoration: BoxDecoration(
-                                  border: Border.all(
-                                    color:
-                                        theme.color.secondary.withOpacity(0.3),
-                                    width: 1,
-                                  ),
-                                  borderRadius: BorderRadius.circular(12),
-                                ),
-                                child: Column(
-                                  children: [
-                                    SettingsTile(
-                                      leading: Icon(Icons.phone,
-                                          color: theme.color.primary),
-                                      title: Text('전화번호'),
-                                      trailing: Text(
-                                        _formatPhoneNumber(_userPhone),
-                                        style: theme.typo.body2,
-                                      ),
-                                    ),
-                                    Divider(
-                                        height: 1,
-                                        color: theme.color.background),
-                                    SettingsTile(
-                                      leading: Icon(Icons.public,
-                                          color: theme.color.primary),
-                                      title: Text('연동된 소셜계정'),
-                                      trailing: Text(
-                                        _loginType ?? '',
-                                        style: theme.typo.body2,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
+                              child: _buildCouponSection(theme),
                             ),
                           ],
+                          margin: const EdgeInsetsDirectional.fromSTEB(
+                              16, 16, 16, 8),
                         ),
-                        SettingsSection(
-                          margin: const EdgeInsetsDirectional.all(16),
-                          title: Text('일반', style: theme.typo.body1),
-                          tiles: [
-                            CustomSettingsTile(
-                              child: Container(
-                                decoration: BoxDecoration(
-                                  border: Border.all(
-                                    color:
-                                        theme.color.secondary.withOpacity(0.3),
-                                    width: 1,
-                                  ),
-                                  borderRadius: BorderRadius.circular(12),
-                                ),
-                                child: Column(
-                                  children: [
-                                    SettingsTile.switchTile(
-                                      leading: Icon(
-                                          Icons.notifications_outlined,
-                                          color: theme.color.primary),
-                                      title: const Text('알림'),
-                                      initialValue: _notificationsEnabled,
-                                      onToggle: _handleNotificationToggle,
-                                      activeSwitchColor: theme.color.primary,
-                                    ),
-                                    Divider(
-                                        height: 1,
-                                        color: theme.color.background),
-                                    SettingsTile.switchTile(
-                                      leading: Icon(Icons.security_outlined,
-                                          color: theme.color.primary),
-                                      title: const Text('마케팅 정보 수신 동의'),
-                                      initialValue: _privacyAgreed,
-                                      onToggle: (value) {
-                                        _updateMarketingAgreement(value);
-                                      },
-                                      activeSwitchColor: theme.color.primary,
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                        // 직원 모드 섹션 (role이 staff인 경우에만 표시)
-                        if (_userRole == 'staff') ...[
+
+                        // 사장님뷰로 돌아가기 버튼 (manager, staff 역할인 경우에만 표시)
+                        if (_userRole == 'manager' || _userRole == 'staff') ...[
                           SettingsSection(
                             margin: const EdgeInsetsDirectional.all(16),
-                            title: Text('직원 모드', style: theme.typo.body1),
                             tiles: [
-                              CustomSettingsTile(
-                                child: Container(
-                                  decoration: BoxDecoration(
-                                    border: Border.all(
-                                      color: theme.color.secondary
-                                          .withOpacity(0.3),
-                                      width: 1,
-                                    ),
-                                    borderRadius: BorderRadius.circular(12),
-                                  ),
-                                  child: Column(
-                                    children: [
-                                      SettingsTile.navigation(
-                                        leading: Icon(Icons.work_outline,
-                                            color: theme.color.primary),
-                                        title: Text('매니저 화면으로 전환'),
-                                        trailing: Row(
-                                          mainAxisSize: MainAxisSize.min,
-                                          children: [
-                                            if (_approvalStatus == 'approved')
-                                              Container(
-                                                padding:
-                                                    const EdgeInsets.symmetric(
-                                                  horizontal: 8,
-                                                  vertical: 4,
-                                                ),
-                                                decoration: BoxDecoration(
-                                                  color: theme.color.primary
-                                                      .withOpacity(0.1),
-                                                  borderRadius:
-                                                      BorderRadius.circular(12),
-                                                ),
-                                                child: Text(
-                                                  '승인됨',
-                                                  style:
-                                                      theme.typo.body2.copyWith(
-                                                    color: theme.color.primary,
-                                                    fontWeight: FontWeight.w600,
-                                                    fontSize: 12,
-                                                  ),
-                                                ),
-                                              )
-                                            else if (_approvalStatus ==
-                                                'pending')
-                                              Container(
-                                                padding:
-                                                    const EdgeInsets.symmetric(
-                                                  horizontal: 8,
-                                                  vertical: 4,
-                                                ),
-                                                decoration: BoxDecoration(
-                                                  color: theme.color.secondary
-                                                      .withOpacity(0.1),
-                                                  borderRadius:
-                                                      BorderRadius.circular(12),
-                                                ),
-                                                child: Text(
-                                                  '승인 대기',
-                                                  style:
-                                                      theme.typo.body2.copyWith(
-                                                    color:
-                                                        theme.color.secondary,
-                                                    fontWeight: FontWeight.w600,
-                                                    fontSize: 12,
-                                                  ),
-                                                ),
-                                              )
-                                            else
-                                              Container(
-                                                padding:
-                                                    const EdgeInsets.symmetric(
-                                                  horizontal: 8,
-                                                  vertical: 4,
-                                                ),
-                                                decoration: BoxDecoration(
-                                                  color: theme.color.tertiary
-                                                      .withOpacity(0.1),
-                                                  borderRadius:
-                                                      BorderRadius.circular(12),
-                                                ),
-                                                child: Text(
-                                                  '미승인',
-                                                  style:
-                                                      theme.typo.body2.copyWith(
-                                                    color: theme.color.tertiary,
-                                                    fontWeight: FontWeight.w600,
-                                                    fontSize: 12,
-                                                  ),
-                                                ),
-                                              ),
-                                            const SizedBox(width: 8),
-                                            Icon(
-                                              Icons.chevron_right,
-                                              color:
-                                                  _approvalStatus == 'approved'
-                                                      ? theme.color.subtext
-                                                      : theme.color.subtext
-                                                          .withOpacity(0.3),
-                                              size: 20,
-                                            ),
-                                          ],
-                                        ),
-                                        onPressed: _approvalStatus == 'approved'
-                                            ? (_) =>
-                                                _switchToManagerMode(context)
-                                            : (_) =>
-                                                _showApprovalRequiredDialog(
-                                                    context),
-                                      ),
-                                    ],
+                              SettingsTile.navigation(
+                                leading: Icon(Icons.business,
+                                    color: theme.color.primary),
+                                title: Text(
+                                  '사장님뷰로 돌아가기',
+                                  style: theme.typo.body1.copyWith(
+                                    color: theme.color.text,
+                                    fontWeight: FontWeight.w600,
                                   ),
                                 ),
+                                onPressed: (context) =>
+                                    _navigateToManagerView(),
                               ),
                             ],
                           ),
                         ],
-                        SettingsSection(
-                          margin: const EdgeInsetsDirectional.all(16),
-                          title: Text('앱 버전', style: theme.typo.body1),
-                          tiles: [
-                            CustomSettingsTile(
-                              child: Container(
-                                decoration: BoxDecoration(
-                                  border: Border.all(
-                                    color:
-                                        theme.color.secondary.withOpacity(0.3),
-                                    width: 1,
-                                  ),
-                                  borderRadius: BorderRadius.circular(12),
-                                ),
-                                child: Column(
-                                  children: [
-                                    SettingsTile(
-                                      leading: Icon(Icons.info_outline,
-                                          color: theme.color.primary),
-                                      title: Text(
-                                          _appVersion ?? '버전 정보를 불러오는 중...'),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                        SettingsSection(
-                          margin: const EdgeInsetsDirectional.all(16),
-                          title: Text('기타', style: theme.typo.body1),
-                          tiles: [
-                            CustomSettingsTile(
-                              child: Container(
-                                decoration: BoxDecoration(
-                                  border: Border.all(
-                                    color:
-                                        theme.color.secondary.withOpacity(0.3),
-                                    width: 1,
-                                  ),
-                                  borderRadius: BorderRadius.circular(12),
-                                ),
-                                child: Column(
-                                  children: [
-                                    SettingsTile.navigation(
-                                      leading: Icon(Icons.description_outlined,
-                                          color: theme.color.primary),
-                                      title: const Text('라이선스'),
-                                      onPressed: (context) {
-                                        Navigator.push(
-                                          context,
-                                          MaterialPageRoute(
-                                            builder: (context) => LicensePage(
-                                              applicationName: 'Thurry',
-                                              applicationVersion:
-                                                  "v$_appVersion",
-                                              applicationIcon: Image.asset(
-                                                'assets/images/ThurryLogo2.png',
-                                                height: 60,
-                                                fit: BoxFit.contain,
-                                              ),
-                                              applicationLegalese:
-                                                  '© ${DateTime.now().year} Thurry',
-                                            ),
-                                          ),
-                                        );
-                                      },
-                                    ),
-                                    Divider(
-                                        height: 1,
-                                        color: theme.color.background),
-                                    SettingsTile.navigation(
-                                      leading: Icon(Icons.chat_outlined,
-                                          color: theme.color.primary),
-                                      title: const Text('문의하기'),
-                                      description: const Text('카카오 채널로 문의'),
-                                      onPressed: (context) async {
-                                        await _openKakaoChannel();
-                                      },
-                                    ),
-                                    Divider(
-                                        height: 1,
-                                        color: theme.color.background),
-                                    SettingsTile.navigation(
-                                      leading: Icon(Icons.policy_outlined,
-                                          color: theme.color.primary),
-                                      title: const Text('이용약관'),
-                                      onPressed: (context) {
-                                        Navigator.push(
-                                          context,
-                                          MaterialPageRoute(
-                                            builder: (context) =>
-                                                const TermsWebView(
-                                              url:
-                                                  'https://warp-chokeberry-e8a.notion.site/4b1902342c684401a60222a3a3577c5c?pvs=4', // 👉 여기에 이용약관 링크 입력
-                                            ),
-                                          ),
-                                        );
-                                      },
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-
-                        // 매니저/스태프 역할일 때 사장님뷰로 돌아가기 버튼 표시
-                        if (_userRole == 'manager' || _userRole == 'staff')
-                          SettingsSection(
-                            margin: const EdgeInsetsDirectional.all(16),
-                            title: Text('관리자', style: theme.typo.body1),
-                            tiles: [
-                              CustomSettingsTile(
-                                child: Container(
-                                  decoration: BoxDecoration(
-                                    border: Border.all(
-                                      color: theme.color.secondary
-                                          .withOpacity(0.3),
-                                      width: 1,
-                                    ),
-                                    borderRadius: BorderRadius.circular(12),
-                                  ),
-                                  child: SettingsTile.navigation(
-                                    leading: Icon(
-                                      Icons.admin_panel_settings,
-                                      color: theme.color.primary,
-                                    ),
-                                    title: const Text('사장님뷰로 돌아가기'),
-                                    description: const Text('관리자 화면으로 이동'),
-                                    onPressed: (context) =>
-                                        _navigateToManagerView(),
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-
-                        SettingsSection(
-                          margin: const EdgeInsetsDirectional.all(16),
-                          title: Text('계정', style: theme.typo.body1),
-                          tiles: [
-                            CustomSettingsTile(
-                              child: Container(
-                                decoration: BoxDecoration(
-                                  border: Border.all(
-                                    color:
-                                        theme.color.secondary.withOpacity(0.3),
-                                    width: 1,
-                                  ),
-                                  borderRadius: BorderRadius.circular(12),
-                                ),
-                                child: Column(
-                                  children: [
-                                    SettingsTile.navigation(
-                                      leading: Icon(Icons.logout,
-                                          color: theme.color.primary),
-                                      title: Text('로그아웃'),
-                                      onPressed: (context) => _logout(context),
-                                    ),
-                                    Divider(
-                                        height: 1,
-                                        color: theme.color.background),
-                                    SettingsTile.navigation(
-                                      leading: Icon(Icons.delete_outline,
-                                          color: theme.color.primary),
-                                      title: Text('회원 탈퇴'),
-                                      onPressed: (context) =>
-                                          _showDeleteRequestDialog(context),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
                       ],
                     ),
                   ),
@@ -1225,6 +720,29 @@ class _ProfileViewState extends State<ProfileView> with WidgetsBindingObserver {
               ],
             ),
     );
+  }
+
+  // 사장님뷰로 이동
+  void _navigateToManagerView() {
+    try {
+      Navigator.pushAndRemoveUntil(
+        context,
+        MaterialPageRoute(
+          builder: (context) => const ManagerMainView(),
+        ),
+        (route) => false, // 모든 이전 화면 제거
+      );
+    } catch (e) {
+      print('사장님뷰 이동 실패: $e');
+      if (mounted) {
+        showCustomToast(
+          context: context,
+          message: '사장님뷰로 이동하는데 실패했습니다.',
+          theme: context.read<ThemeService>().theme,
+          isSuccess: false,
+        );
+      }
+    }
   }
 
   Future<void> _showEditNameDialog(BuildContext context) async {
@@ -1650,262 +1168,299 @@ class _ProfileViewState extends State<ProfileView> with WidgetsBindingObserver {
       );
     } else {
       // 패스가 있는 경우 - 프리미엄 패스 카드 (비행기 티켓 스타일)
-      return AnimatedContainer(
-        duration: const Duration(milliseconds: 200),
-        child: ClipRRect(
-          borderRadius: BorderRadius.circular(15),
-          child: Material(
-            elevation: 8,
-            shadowColor: Color(0xFFFF6B35).withOpacity(0.3),
-            child: ClipPath(
-              clipper: TicketClipper(),
-              child: InkWell(
-                onTap: () {
-                  // 패스 상세 정보나 사용 내역 페이지로 이동 (추후 구현)
-                  print('떠리 패스 카드 클릭됨');
-                },
-                child: Ink(
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      begin: Alignment.topLeft,
-                      end: Alignment.bottomRight,
-                      colors: [
-                        Color(0xFFFF6B35), // 주황색
-                        Color(0xFFFF8E53), // 밝은 주황색
-                        Color(0xFFFF4500), // 주홍색
-                        Color(0xFFFF6347), // 토마토색
-                      ],
-                      stops: [0.0, 0.3, 0.7, 1.0],
-                    ),
-                    borderRadius: BorderRadius.circular(15),
-                    border: Border.all(
-                      color: Colors.white.withOpacity(0.3),
-                      width: 1.5,
-                    ),
-                  ),
-                  child: Container(
-                    child: Stack(
-                      children: [
-                        // 배경 패턴 (비행기 티켓 느낌) - 패딩에 영향받지 않도록 절대 위치
-                        Positioned(
-                          right: -30,
-                          top: -30,
-                          child: Container(
-                            width: 120,
-                            height: 120,
-                            decoration: BoxDecoration(
-                              color: Colors.white.withOpacity(0.08),
-                              shape: BoxShape.circle,
-                            ),
+      return GestureDetector(
+        onTapDown: (_) => setState(() => _isPassPressed = true),
+        onTapUp: (_) => setState(() => _isPassPressed = false),
+        onTapCancel: () => setState(() => _isPassPressed = false),
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 200),
+          transform: Matrix4.identity()..scale(_isPassPressed ? 0.95 : 1.0),
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(15),
+            child: Material(
+              elevation: 8,
+              shadowColor: Color(0xFFFF6B35).withOpacity(0.3),
+              child: ClipPath(
+                clipper: TicketClipper(),
+                child: InkWell(
+                  onTap: () {
+                    // 패스 상세 정보나 사용 내역 페이지로 이동 (추후 구현)
+                    print('떠리 패스 카드 클릭됨');
+                  },
+                  child: AnimatedBuilder(
+                    animation: _gradientAnimation,
+                    builder: (context, child) {
+                      // 애니메이션 값에 따라 색상을 변화시킴
+                      final animValue = _gradientAnimation.value;
+                      return Ink(
+                        decoration: BoxDecoration(
+                          gradient: LinearGradient(
+                            begin: Alignment.topLeft,
+                            end: Alignment.bottomRight,
+                            colors: [
+                              Color.lerp(Color(0xFFFF6B35), Color(0xFFFF8E53),
+                                  animValue)!, // 주황색 → 밝은 주황색
+                              Color.lerp(Color(0xFFFF8E53), Color(0xFFFF4500),
+                                  animValue)!, // 밝은 주황색 → 주홍색
+                              Color.lerp(Color(0xFFFF4500), Color(0xFFFF6347),
+                                  animValue)!, // 주홍색 → 토마토색
+                              Color.lerp(Color(0xFFFF6347), Color(0xFFFF6B35),
+                                  animValue)!, // 토마토색 → 주황색
+                            ],
+                            stops: [
+                              0.0 + (animValue * 0.1),
+                              0.3 + (animValue * 0.1),
+                              0.7 - (animValue * 0.1),
+                              1.0 - (animValue * 0.1),
+                            ],
+                          ),
+                          borderRadius: BorderRadius.circular(15),
+                          border: Border.all(
+                            color: Colors.white.withOpacity(0.3),
+                            width: 1.5,
                           ),
                         ),
-                        Positioned(
-                          right: 20,
-                          bottom: -20,
-                          child: Container(
-                            width: 80,
-                            height: 80,
-                            decoration: BoxDecoration(
-                              color: Colors.white.withOpacity(0.05),
-                              shape: BoxShape.circle,
-                            ),
-                          ),
-                        ),
-                        Positioned(
-                          left: -40,
-                          top: 30,
-                          child: Container(
-                            width: 60,
-                            height: 60,
-                            decoration: BoxDecoration(
-                              color: Colors.white.withOpacity(0.03),
-                              shape: BoxShape.circle,
-                            ),
-                          ),
-                        ),
-                        // 메인 콘텐츠
-                        Padding(
-                          padding: const EdgeInsets.all(20), // 패딩을 여기로 이동
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
+                        child: Container(
+                          child: Stack(
                             children: [
-                              Row(
-                                mainAxisAlignment:
-                                    MainAxisAlignment.spaceBetween,
-                                children: [
-                                  Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      Row(
-                                        children: [
-                                          Icon(
-                                            Icons.airplane_ticket,
-                                            color: Colors.white,
-                                            size: 24,
-                                          ),
-                                          const SizedBox(width: 8),
-                                          Text(
-                                            '떠리 패스',
-                                            style:
-                                                theme.typo.headline2.copyWith(
-                                              color: Colors.white,
-                                              fontWeight: FontWeight.bold,
-                                              shadows: [
-                                                Shadow(
-                                                  color: Colors.black
-                                                      .withOpacity(0.3),
-                                                  offset: const Offset(0, 2),
-                                                  blurRadius: 4,
+                              // 배경 패턴 (비행기 티켓 느낌) - 패딩에 영향받지 않도록 절대 위치
+                              Positioned(
+                                right: -30,
+                                top: -30,
+                                child: Container(
+                                  width: 120,
+                                  height: 120,
+                                  decoration: BoxDecoration(
+                                    color: Colors.white.withOpacity(0.08),
+                                    shape: BoxShape.circle,
+                                  ),
+                                ),
+                              ),
+                              Positioned(
+                                right: 20,
+                                bottom: -20,
+                                child: Container(
+                                  width: 80,
+                                  height: 80,
+                                  decoration: BoxDecoration(
+                                    color: Colors.white.withOpacity(0.05),
+                                    shape: BoxShape.circle,
+                                  ),
+                                ),
+                              ),
+                              Positioned(
+                                left: -40,
+                                top: 30,
+                                child: Container(
+                                  width: 60,
+                                  height: 60,
+                                  decoration: BoxDecoration(
+                                    color: Colors.white.withOpacity(0.03),
+                                    shape: BoxShape.circle,
+                                  ),
+                                ),
+                              ),
+                              // 메인 콘텐츠
+                              Padding(
+                                padding: const EdgeInsets.all(20), // 패딩을 여기로 이동
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Row(
+                                      mainAxisAlignment:
+                                          MainAxisAlignment.spaceBetween,
+                                      children: [
+                                        Column(
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.start,
+                                          children: [
+                                            Row(
+                                              children: [
+                                                Icon(
+                                                  Icons.bakery_dining,
+                                                  color: Colors.white,
+                                                  size: 24,
+                                                ),
+                                                const SizedBox(width: 8),
+                                                Text(
+                                                  '떠리 패스',
+                                                  style: theme.typo.headline2
+                                                      .copyWith(
+                                                    color: Colors.white,
+                                                    fontWeight: FontWeight.bold,
+                                                    shadows: [
+                                                      Shadow(
+                                                        color: Colors.black
+                                                            .withOpacity(0.3),
+                                                        offset:
+                                                            const Offset(0, 2),
+                                                        blurRadius: 4,
+                                                      ),
+                                                    ],
+                                                  ),
                                                 ),
                                               ],
                                             ),
+                                            const SizedBox(height: 6),
+                                            Text(
+                                              _getPassTypeText(_passType),
+                                              style: theme.typo.body1.copyWith(
+                                                color: Colors.white
+                                                    .withOpacity(0.9),
+                                                fontWeight: FontWeight.w600,
+                                                fontSize: 16,
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                        Container(
+                                          padding: const EdgeInsets.symmetric(
+                                              horizontal: 14, vertical: 8),
+                                          decoration: BoxDecoration(
+                                            color:
+                                                Colors.white.withOpacity(0.25),
+                                            borderRadius:
+                                                BorderRadius.circular(25),
+                                            border: Border.all(
+                                              color:
+                                                  Colors.white.withOpacity(0.4),
+                                              width: 1.5,
+                                            ),
+                                            boxShadow: [
+                                              BoxShadow(
+                                                color: Colors.black
+                                                    .withOpacity(0.1),
+                                                blurRadius: 4,
+                                                offset: const Offset(0, 2),
+                                              ),
+                                            ],
+                                          ),
+                                          child: Text(
+                                            'PREMIUM',
+                                            style: theme.typo.body2.copyWith(
+                                              color: Colors.white,
+                                              fontWeight: FontWeight.bold,
+                                              fontSize: 11,
+                                              letterSpacing: 0.5,
+                                            ),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+
+                                    const SizedBox(height: 18),
+
+                                    // 점선 구분선 (비행기 티켓 스타일)
+                                    Container(
+                                      height: 1,
+                                      child: Row(
+                                        children: List.generate(
+                                          50,
+                                          (index) => Expanded(
+                                            child: Container(
+                                              height: 1,
+                                              color: index % 2 == 0
+                                                  ? Colors.white
+                                                      .withOpacity(0.4)
+                                                  : Colors.transparent,
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+
+                                    const SizedBox(height: 16),
+
+                                    // 날짜 정보 섹션
+                                    Container(
+                                      padding: const EdgeInsets.all(14),
+                                      decoration: BoxDecoration(
+                                        color: Colors.white.withOpacity(0.2),
+                                        borderRadius: BorderRadius.circular(16),
+                                        border: Border.all(
+                                          color: Colors.white.withOpacity(0.3),
+                                          width: 1,
+                                        ),
+                                        boxShadow: [
+                                          BoxShadow(
+                                            color:
+                                                Colors.black.withOpacity(0.1),
+                                            blurRadius: 8,
+                                            offset: const Offset(0, 2),
                                           ),
                                         ],
                                       ),
-                                      const SizedBox(height: 6),
-                                      Text(
-                                        _getPassTypeText(_passType),
-                                        style: theme.typo.body1.copyWith(
-                                          color: Colors.white.withOpacity(0.9),
-                                          fontWeight: FontWeight.w600,
-                                          fontSize: 16,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                  Container(
-                                    padding: const EdgeInsets.symmetric(
-                                        horizontal: 14, vertical: 8),
-                                    decoration: BoxDecoration(
-                                      color: Colors.white.withOpacity(0.25),
-                                      borderRadius: BorderRadius.circular(25),
-                                      border: Border.all(
-                                        color: Colors.white.withOpacity(0.4),
-                                        width: 1.5,
-                                      ),
-                                      boxShadow: [
-                                        BoxShadow(
-                                          color: Colors.black.withOpacity(0.1),
-                                          blurRadius: 4,
-                                          offset: const Offset(0, 2),
-                                        ),
-                                      ],
-                                    ),
-                                    child: Text(
-                                      'PREMIUM',
-                                      style: theme.typo.body2.copyWith(
-                                        color: Colors.white,
-                                        fontWeight: FontWeight.bold,
-                                        fontSize: 11,
-                                        letterSpacing: 0.5,
-                                      ),
-                                    ),
-                                  ),
-                                ],
-                              ),
-
-                              const SizedBox(height: 18),
-
-                              // 점선 구분선 (비행기 티켓 스타일)
-                              Container(
-                                height: 1,
-                                child: Row(
-                                  children: List.generate(
-                                    50,
-                                    (index) => Expanded(
-                                      child: Container(
-                                        height: 1,
-                                        color: index % 2 == 0
-                                            ? Colors.white.withOpacity(0.4)
-                                            : Colors.transparent,
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                              ),
-
-                              const SizedBox(height: 16),
-
-                              // 날짜 정보 섹션
-                              Container(
-                                padding: const EdgeInsets.all(14),
-                                decoration: BoxDecoration(
-                                  color: Colors.white.withOpacity(0.2),
-                                  borderRadius: BorderRadius.circular(16),
-                                  border: Border.all(
-                                    color: Colors.white.withOpacity(0.3),
-                                    width: 1,
-                                  ),
-                                  boxShadow: [
-                                    BoxShadow(
-                                      color: Colors.black.withOpacity(0.1),
-                                      blurRadius: 8,
-                                      offset: const Offset(0, 2),
-                                    ),
-                                  ],
-                                ),
-                                child: Row(
-                                  mainAxisAlignment:
-                                      MainAxisAlignment.spaceBetween,
-                                  children: [
-                                    Column(
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.start,
-                                      children: [
-                                        Text(
-                                          '시작일',
-                                          style: theme.typo.body2.copyWith(
-                                            color:
-                                                Colors.white.withOpacity(0.8),
-                                            fontSize: 12,
+                                      child: Row(
+                                        mainAxisAlignment:
+                                            MainAxisAlignment.spaceBetween,
+                                        children: [
+                                          Column(
+                                            crossAxisAlignment:
+                                                CrossAxisAlignment.start,
+                                            children: [
+                                              Text(
+                                                '시작일',
+                                                style:
+                                                    theme.typo.body2.copyWith(
+                                                  color: Colors.white
+                                                      .withOpacity(0.8),
+                                                  fontSize: 12,
+                                                ),
+                                              ),
+                                              const SizedBox(height: 4),
+                                              Text(
+                                                _passStartDate != null
+                                                    ? _formatDate(
+                                                        _passStartDate!)
+                                                    : '',
+                                                style:
+                                                    theme.typo.body1.copyWith(
+                                                  color: Colors.white,
+                                                  fontWeight: FontWeight.bold,
+                                                  fontSize: 16,
+                                                ),
+                                              ),
+                                            ],
                                           ),
-                                        ),
-                                        const SizedBox(height: 4),
-                                        Text(
-                                          _passStartDate != null
-                                              ? _formatDate(_passStartDate!)
-                                              : '',
-                                          style: theme.typo.body1.copyWith(
-                                            color: Colors.white,
-                                            fontWeight: FontWeight.bold,
-                                            fontSize: 16,
+                                          Container(
+                                            width: 2,
+                                            height: 30,
+                                            decoration: BoxDecoration(
+                                              color:
+                                                  Colors.white.withOpacity(0.3),
+                                              borderRadius:
+                                                  BorderRadius.circular(1),
+                                            ),
                                           ),
-                                        ),
-                                      ],
-                                    ),
-                                    Container(
-                                      width: 2,
-                                      height: 30,
-                                      decoration: BoxDecoration(
-                                        color: Colors.white.withOpacity(0.3),
-                                        borderRadius: BorderRadius.circular(1),
+                                          Column(
+                                            crossAxisAlignment:
+                                                CrossAxisAlignment.end,
+                                            children: [
+                                              Text(
+                                                '만료일',
+                                                style:
+                                                    theme.typo.body2.copyWith(
+                                                  color: Colors.white
+                                                      .withOpacity(0.8),
+                                                  fontSize: 12,
+                                                ),
+                                              ),
+                                              const SizedBox(height: 4),
+                                              Text(
+                                                _passEndDate != null
+                                                    ? _formatDate(_passEndDate!)
+                                                    : '',
+                                                style:
+                                                    theme.typo.body1.copyWith(
+                                                  color: Colors.white,
+                                                  fontWeight: FontWeight.bold,
+                                                  fontSize: 16,
+                                                ),
+                                              ),
+                                            ],
+                                          ),
+                                        ],
                                       ),
-                                    ),
-                                    Column(
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.end,
-                                      children: [
-                                        Text(
-                                          '만료일',
-                                          style: theme.typo.body2.copyWith(
-                                            color:
-                                                Colors.white.withOpacity(0.8),
-                                            fontSize: 12,
-                                          ),
-                                        ),
-                                        const SizedBox(height: 4),
-                                        Text(
-                                          _passEndDate != null
-                                              ? _formatDate(_passEndDate!)
-                                              : '',
-                                          style: theme.typo.body1.copyWith(
-                                            color: Colors.white,
-                                            fontWeight: FontWeight.bold,
-                                            fontSize: 16,
-                                          ),
-                                        ),
-                                      ],
                                     ),
                                   ],
                                 ),
@@ -1913,8 +1468,8 @@ class _ProfileViewState extends State<ProfileView> with WidgetsBindingObserver {
                             ],
                           ),
                         ),
-                      ],
-                    ),
+                      );
+                    },
                   ),
                 ),
               ),
@@ -2192,28 +1747,5 @@ class _ProfileViewState extends State<ProfileView> with WidgetsBindingObserver {
         );
       },
     );
-  }
-
-  // 사장님뷰로 이동
-  void _navigateToManagerView() {
-    try {
-      Navigator.pushAndRemoveUntil(
-        context,
-        MaterialPageRoute(
-          builder: (context) => const ManagerMainView(),
-        ),
-        (route) => false, // 모든 이전 화면 제거
-      );
-    } catch (e) {
-      print('사장님뷰 이동 실패: $e');
-      if (mounted) {
-        showCustomToast(
-          context: context,
-          message: '사장님뷰로 이동하는데 실패했습니다.',
-          theme: context.read<ThemeService>().theme,
-          isSuccess: false,
-        );
-      }
-    }
   }
 }
