@@ -14,6 +14,7 @@ import '../../../services/theme_service.dart';
 import '../../../utils/phone_number_formatter.dart';
 import '../../../widgets/bottom_button.dart';
 import '../../../widgets/custom_text_field.dart';
+import '../../../widgets/signup_success_dialog.dart';
 import '../../../core/services/firebase_auth_service.dart';
 import 'package:firebase_database/firebase_database.dart';
 
@@ -65,6 +66,7 @@ class _CustomerRegisterViewState extends State<CustomerRegisterView>
   bool thirdPartyInfoChecked = true; // 필수 항목 미리 체크
   bool optionalMarketingChecked = false;
   bool _isVerified = false;
+  bool _isCompletingRegistration = false; // 가입 완료 처리 중 상태
 
   // 이용약관 동의 url
   List<String> stringUrl = [
@@ -154,8 +156,6 @@ class _CustomerRegisterViewState extends State<CustomerRegisterView>
 
 //재전송 알림창
   void _showResendVerificationDialog(BuildContext context) {
-    final theme = context.read<ThemeService>().theme;
-
     showDialog(
       context: context,
       builder: (context) => AlertDialog(
@@ -505,6 +505,16 @@ class _CustomerRegisterViewState extends State<CustomerRegisterView>
   }
 
   Future<void> _completeRegistration() async {
+    // 이미 처리 중이면 리턴
+    if (_isCompletingRegistration) {
+      print('🔄 [CustomerRegister] 이미 가입 완료 처리 중입니다.');
+      return;
+    }
+
+    setState(() {
+      _isCompletingRegistration = true;
+    });
+
     try {
       final user = widget.user;
       final database = FirebaseDatabase.instance;
@@ -513,6 +523,8 @@ class _CustomerRegisterViewState extends State<CustomerRegisterView>
       // 전화번호 정리 (Android에서도 입력받은 전화번호 저장)
       final phoneNumber =
           _phoneController.text.replaceAll(RegExp(r'[^0-9]'), '');
+
+      print('🚀 [CustomerRegister] 가입 완료 처리 시작');
 
       // 사용자 정보 업데이트
       await userRef.update({
@@ -534,18 +546,18 @@ class _CustomerRegisterViewState extends State<CustomerRegisterView>
           Provider.of<FirebaseAuthService>(context, listen: false);
       await authService.updateFcmToken();
 
+      print('✅ [CustomerRegister] 가입 완료 처리 성공');
+
+      // 축하 화면 표시
       if (mounted) {
-        Navigator.pushAndRemoveUntil(
-          context,
-          MaterialPageRoute(
-            builder: (context) => const CustomerMainView(),
-          ),
-          (route) => false,
-        );
+        await showSignupSuccessDialog(context);
       }
     } catch (e) {
-      print('회원가입 완료 중 오류 발생: $e');
+      print('❌ [CustomerRegister] 회원가입 완료 중 오류 발생: $e');
       if (mounted) {
+        setState(() {
+          _isCompletingRegistration = false; // 오류 시 상태 초기화
+        });
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('회원가입 처리 중 오류가 발생했습니다.')),
         );
@@ -692,75 +704,121 @@ class _CustomerRegisterViewState extends State<CustomerRegisterView>
                 ),
                 const SizedBox(height: 24),
 
-                // 전화번호 입력 (Android에서도 표시)
-                Row(
+                // 전화번호 입력 (필수 항목 명시)
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Expanded(
-                      flex: 7,
-                      child: CustomTextField(
-                        controller: _phoneController,
-                        hintText: '휴대폰 번호',
-                        keyboardType: TextInputType.number,
-                        inputFormatters: [
-                          FilteringTextInputFormatter.digitsOnly,
-                          LengthLimitingTextInputFormatter(11),
-                          PhoneNumberFormatter(),
-                        ],
-                        validator: _validatePhoneNumber,
+                    // 전화번호 라벨
+                    Row(
+                      children: [
+                        Text(
+                          '휴대폰 번호',
+                          style: typo.body1.copyWith(
+                            color: color.text,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        const SizedBox(width: 4),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 6, vertical: 2),
+                          decoration: BoxDecoration(
+                            color: color.primary,
+                            borderRadius: BorderRadius.circular(4),
+                          ),
+                          child: Text(
+                            '필수',
+                            style: typo.body2.copyWith(
+                              color: Colors.white,
+                              fontSize: 10,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 6),
+                    // 수집 목적 설명
+                    Text(
+                      '서비스 이용 및 고객 지원, 주문 알림 목적으로 수집됩니다.',
+                      style: typo.body2.copyWith(
+                        color: color.onHintContainer,
+                        height: 1.3,
                       ),
                     ),
-                    // Android가 아니고 인증번호가 전송된 경우에만 재발송 버튼 표시
-                    if (!Platform.isAndroid && _isVerificationCodeSent) ...[
-                      const SizedBox(width: 12),
-                      Expanded(
-                        flex: 4,
-                        child: Column(
-                          children: [
-                            const SizedBox(height: 8),
-                            SizedBox(
-                              height: 48,
-                              child: ElevatedButton(
-                                onPressed: !_isRequestingVerification
-                                    ? () =>
-                                        _showResendVerificationDialog(context)
-                                    : null,
-                                style: ElevatedButton.styleFrom(
-                                  padding: const EdgeInsets.symmetric(
-                                      horizontal: 16, vertical: 4),
-                                  backgroundColor: Colors.transparent,
-                                  disabledBackgroundColor: color.background,
-                                  elevation: 0,
-                                  shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(8),
-                                    side: BorderSide(
-                                      color: color.primary,
-                                      width: 1.5,
+                    const SizedBox(height: 12),
+                    // 전화번호 입력 필드
+                    Row(
+                      children: [
+                        Expanded(
+                          flex: 7,
+                          child: CustomTextField(
+                            controller: _phoneController,
+                            hintText: '010-0000-0000',
+                            keyboardType: TextInputType.number,
+                            inputFormatters: [
+                              FilteringTextInputFormatter.digitsOnly,
+                              LengthLimitingTextInputFormatter(11),
+                              PhoneNumberFormatter(),
+                            ],
+                            validator: _validatePhoneNumber,
+                          ),
+                        ),
+                        // Android가 아니고 인증번호가 전송된 경우에만 재발송 버튼 표시
+                        if (!Platform.isAndroid && _isVerificationCodeSent) ...[
+                          const SizedBox(width: 12),
+                          Expanded(
+                            flex: 4,
+                            child: Column(
+                              children: [
+                                const SizedBox(height: 8),
+                                SizedBox(
+                                  height: 48,
+                                  child: ElevatedButton(
+                                    onPressed: !_isRequestingVerification
+                                        ? () => _showResendVerificationDialog(
+                                            context)
+                                        : null,
+                                    style: ElevatedButton.styleFrom(
+                                      padding: const EdgeInsets.symmetric(
+                                          horizontal: 16, vertical: 4),
+                                      backgroundColor: Colors.transparent,
+                                      disabledBackgroundColor: color.background,
+                                      elevation: 0,
+                                      shape: RoundedRectangleBorder(
+                                        borderRadius: BorderRadius.circular(8),
+                                        side: BorderSide(
+                                          color: color.primary,
+                                          width: 1.5,
+                                        ),
+                                      ),
+                                    ),
+                                    child: Column(
+                                      mainAxisAlignment:
+                                          MainAxisAlignment.center,
+                                      children: [
+                                        Text(
+                                          '인증번호 재발송',
+                                          style: typo.body2
+                                              .copyWith(color: color.primary),
+                                        ),
+                                        // 남은 시간이 있으면 표시 (타이머는 계속 진행될 수 있음)
+                                        if (_timeLeft > 0)
+                                          Text(
+                                            _formatTimeLeft(),
+                                            style: typo.body1
+                                                .copyWith(color: color.primary),
+                                          ),
+                                      ],
                                     ),
                                   ),
                                 ),
-                                child: Column(
-                                  mainAxisAlignment: MainAxisAlignment.center,
-                                  children: [
-                                    Text(
-                                      '인증번호 재발송',
-                                      style: typo.body2
-                                          .copyWith(color: color.primary),
-                                    ),
-                                    // 남은 시간이 있으면 표시 (타이머는 계속 진행될 수 있음)
-                                    if (_timeLeft > 0)
-                                      Text(
-                                        _formatTimeLeft(),
-                                        style: typo.body1
-                                            .copyWith(color: color.primary),
-                                      ),
-                                  ],
-                                ),
-                              ),
+                              ],
                             ),
-                          ],
-                        ),
-                      ),
-                    ],
+                          ),
+                        ],
+                      ],
+                    ),
                   ],
                 ),
                 const SizedBox(height: 24),
@@ -919,22 +977,41 @@ class _CustomerRegisterViewState extends State<CustomerRegisterView>
                           FocusScope.of(context).unfocus();
                           await _handleVerificationRequest();
                         })),
-          isEnabled: _isVerified
-              ? (serviceAgreementChecked &&
+          isEnabled: () {
+            // 가입 완료 처리 중이면 비활성화
+            if (_isCompletingRegistration) {
+              return false;
+            }
+
+            // 기본 활성화 조건
+            if (_isVerified) {
+              return serviceAgreementChecked &&
                   personalInfoChecked &&
-                  thirdPartyInfoChecked)
-              : (Platform.isAndroid
-                  ? _isPhoneNumberValid
-                  : (_isVerificationCodeSent
-                      ? _isVerificationCodeValid
-                      : _isPhoneNumberValid)),
+                  thirdPartyInfoChecked;
+            } else {
+              if (Platform.isAndroid) {
+                return _isPhoneNumberValid;
+              } else {
+                return _isVerificationCodeSent
+                    ? _isVerificationCodeValid
+                    : _isPhoneNumberValid;
+              }
+            }
+          }(),
           isLoading: () {
+            // 가입 완료 처리 중이면 로딩 표시
+            if (_isCompletingRegistration) {
+              print('🔄 [CustomerRegister] 가입 완료 처리 중 - 로딩 표시');
+              return true;
+            }
+
+            // 기본 로딩 조건 (인증번호 요청 중)
             final loading = !_isVerified &&
                 !Platform.isAndroid &&
                 !_isVerificationCodeSent &&
                 _isRequestingVerification;
             if (loading) {
-              print('🔄 [CustomerRegister] 버튼 로딩 상태: true');
+              print('🔄 [CustomerRegister] 인증번호 요청 중 - 로딩 표시');
             }
             return loading;
           }(),
