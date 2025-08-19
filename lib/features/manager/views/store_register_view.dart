@@ -457,20 +457,22 @@ class _StoreRegisterViewState extends State<StoreRegisterView> {
       final storeImageUrls = await storageService.uploadMultipleImages(
           storeImages, 'stores/$storeId/images');
 
-      // 3. 메뉴 이미지 업로드 및 메뉴 데이터 준비 - 경로 수정
+      // 3. 메뉴 이미지 업로드 및 메뉴 데이터 준비 - 경로 수정 (메뉴가 있는 경우에만)
       final List<Map<String, dynamic>> menuDataList = [];
-      for (var menu in menuItems) {
-        final imageUrl = await storageService.uploadImage(File(menu.imageUrl),
-            'stores/$storeId/menus/${DateTime.now().millisecondsSinceEpoch}.jpg');
+      if (menuItems.isNotEmpty) {
+        for (var menu in menuItems) {
+          final imageUrl = await storageService.uploadImage(File(menu.imageUrl),
+              'stores/$storeId/menus/${DateTime.now().millisecondsSinceEpoch}.jpg');
 
-        menuDataList.add({
-          'name': menu.name,
-          'price': menu.price,
-          'description': menu.description,
-          'imageUrl': imageUrl,
-          'discountRate': menu.discountRate,
-          'stock': menu.stock,
-        });
+          menuDataList.add({
+            'name': menu.name,
+            'price': menu.price,
+            'description': menu.description,
+            'imageUrl': imageUrl,
+            'discountRate': menu.discountRate,
+            'stock': menu.stock,
+          });
+        }
       }
 
       // 4. 스토어 데이터 생성
@@ -490,11 +492,20 @@ class _StoreRegisterViewState extends State<StoreRegisterView> {
       // 5. Firebase에 스토어 데이터 저장
       await storeRef.set(storeData);
 
-      // 6. 메뉴 데이터 저장
-      final menuRef = storeRef.child('menus');
-      for (var menuData in menuDataList) {
-        menuData['storeId'] = storeId;
-        await menuRef.push().set(menuData);
+      // 6. 메뉴 데이터 저장 (메뉴가 있는 경우에만)
+      if (menuDataList.isNotEmpty) {
+        final menuRef = storeRef.child('menus');
+        for (var menuData in menuDataList) {
+          // Firebase에서 생성될 메뉴 ID를 미리 생성
+          final newMenuRef = menuRef.push();
+          final menuId = newMenuRef.key!;
+
+          // 메뉴 데이터에 id와 storeId 추가
+          menuData['id'] = menuId;
+          menuData['storeId'] = storeId;
+
+          await newMenuRef.set(menuData);
+        }
       }
 
       // 7. 사용자의 매장 정보 업데이트
@@ -535,8 +546,8 @@ class _StoreRegisterViewState extends State<StoreRegisterView> {
         _addressController.text.isNotEmpty &&
         _openingTimeController.text.isNotEmpty &&
         _closingTimeController.text.isNotEmpty &&
-        _discountRateController.text.isNotEmpty &&
-        menuItems.isNotEmpty;
+        _discountRateController.text.isNotEmpty;
+    // menuItems.isNotEmpty; // 메뉴 등록 필수 조건 제거
   }
 
   Future<void> _pickStoreImage() async {
@@ -579,27 +590,28 @@ class _StoreRegisterViewState extends State<StoreRegisterView> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            Text('메뉴 등록 (필수)', style: theme.typo.headline3),
-            TextButton.icon(
-              onPressed: _showAddMenuDialog,
-              icon: Icon(Icons.add, color: theme.color.primary),
-              label: Text(
-                '메뉴 추가',
-                style: theme.typo.body1.copyWith(color: theme.color.primary),
-              ),
-            ),
-          ],
-        ),
+        // Row(
+        //   mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        //   children: [
+        //     Text('메뉴 등록 (필수)', style: theme.typo.headline3),
+        //     TextButton.icon(
+        //       onPressed: _showAddMenuDialog,
+        //       icon: Icon(Icons.add, color: theme.color.primary),
+        //       label: Text(
+        //         '메뉴 추가',
+        //         style: theme.typo.body1.copyWith(color: theme.color.primary),
+        //       ),
+        //     ),
+        //   ],
+        // ),
         if (menuItems.isEmpty)
           Center(
             child: Padding(
               padding: const EdgeInsets.all(32.0),
               child: Text(
-                '최소 1개 이상의 메뉴를 등록해주세요',
+                '메뉴를 추가는 매장 관리 페이지에서 가능해요',
                 style: theme.typo.body1.copyWith(color: theme.color.hint),
+                textAlign: TextAlign.center,
               ),
             ),
           )

@@ -88,19 +88,36 @@ class Store {
       try {
         final menusData = json['menus'] as Map<dynamic, dynamic>;
         print('🔍 [Store] 메뉴 개수: ${menusData.length}');
-        products = menusData.entries.map((e) {
-          print('🔍 [Store] 메뉴 파싱: ${e.key} - ${e.value.runtimeType}');
-          final menuData = Map<String, dynamic>.from(e.value as Map);
-          final product = Product.fromJson(menuData);
-          print('🟢 [Store] 메뉴 파싱 성공: ${product.name}');
-          if (product.imageUrl.isNotEmpty) {
-            menuImages.add(product.imageUrl);
+
+        // 각 메뉴를 개별적으로 파싱하여 하나가 실패해도 나머지는 유지
+        for (final entry in menusData.entries) {
+          try {
+            print(
+                '🔍 [Store] 메뉴 파싱: ${entry.key} - ${entry.value.runtimeType}');
+
+            // null 체크 추가
+            if (entry.value != null && entry.value is Map) {
+              final menuData = Map<String, dynamic>.from(entry.value as Map);
+              final product = Product.fromJson(menuData);
+              products.add(product);
+              print('🟢 [Store] 메뉴 파싱 성공: ${product.name}');
+
+              if (product.imageUrl.isNotEmpty) {
+                menuImages.add(product.imageUrl);
+              }
+            } else {
+              print('🔴 [Store] 메뉴 데이터가 null이거나 잘못된 형식: ${entry.key}');
+            }
+          } catch (e) {
+            print('🔴 [Store] 개별 메뉴 파싱 실패 (${entry.key}): $e - 건너뛰기');
+            // 개별 메뉴 파싱 실패 시 해당 메뉴만 건너뛰고 계속 진행
+            continue;
           }
-          return product;
-        }).toList();
+        }
+
         print('🟢 [Store] 총 메뉴 파싱 완료: ${products.length}개');
       } catch (e) {
-        print('🔴 [Store] 메뉴 파싱 실패: $e');
+        print('🔴 [Store] 메뉴 전체 파싱 실패: $e');
         products = [];
       }
     } else {

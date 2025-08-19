@@ -158,38 +158,45 @@ class _StoreManagerViewState extends State<StoreManagerView> {
           final snapshot =
               await FirebaseDatabase.instance.ref('stores/$storeId').get();
 
-          if (snapshot.exists) {
-            final storeData = snapshot.value as Map<dynamic, dynamic>;
-            setState(() {
-              _store = Store.fromJson(storeData);
-              _nameController.text = _store?.name ?? '';
-              _addressController.text = _store?.address ?? '';
-              _openingTimeController.text = _store?.openingTime ?? '';
-              _closingTimeController.text = _store?.closingTime ?? '';
-              _discountRateController.text =
-                  storeData['discountRate']?.toString() ?? '0';
+          if (snapshot.exists && snapshot.value != null) {
+            final storeData = snapshot.value as Map<dynamic, dynamic>?;
+            if (storeData != null) {
+              setState(() {
+                _store = Store.fromJson(storeData);
+                _nameController.text = _store?.name ?? '';
+                _addressController.text = _store?.address ?? '';
+                _openingTimeController.text = _store?.openingTime ?? '';
+                _closingTimeController.text = _store?.closingTime ?? '';
+                _discountRateController.text =
+                    storeData['discountRate']?.toString() ?? '0';
 
-              // imageUrls 필드에서 이미지 URL 가져오기
-              if (storeData['imageUrls'] != null) {
-                storeImages =
-                    List<String>.from(storeData['imageUrls'] as List<dynamic>);
-              } else {
-                storeImages = [];
-              }
+                // imageUrls 필드에서 이미지 URL 가져오기
+                if (storeData['imageUrls'] != null) {
+                  try {
+                    storeImages = List<String>.from(
+                        storeData['imageUrls'] as List<dynamic>);
+                  } catch (e) {
+                    print('이미지 URL 파싱 오류: $e');
+                    storeImages = [];
+                  }
+                } else {
+                  storeImages = [];
+                }
 
-              products = _store?.products ?? [];
+                products = _store?.products ?? [];
 
-              // 초기값 저장
-              _initialName = _nameController.text;
-              _initialAddress = _addressController.text;
-              _initialOpeningTime = _openingTimeController.text;
-              _initialClosingTime = _closingTimeController.text;
-              _initialDiscountRate = _discountRateController.text;
-              _initialImages = List<String>.from(storeImages);
+                // 초기값 저장
+                _initialName = _nameController.text;
+                _initialAddress = _addressController.text;
+                _initialOpeningTime = _openingTimeController.text;
+                _initialClosingTime = _closingTimeController.text;
+                _initialDiscountRate = _discountRateController.text;
+                _initialImages = List<String>.from(storeImages);
 
-              _isInitialized = true; // 초기화 완료 표시
-              _hasChanges = false; // 변경사항 초기화
-            });
+                _isInitialized = true; // 초기화 완료 표시
+                _hasChanges = false; // 변경사항 초기화
+              });
+            }
           }
         }
       }
@@ -1718,10 +1725,14 @@ class _StoreManagerViewState extends State<StoreManagerView> {
 
       // 메뉴 정보 업데이트
       final updates = {
+        'id': product.id, // ✅ id 유지
         'name': _menuNameController.text,
         'price': int.parse(_menuPriceController.text),
         'description': _menuDescriptionController.text,
         'imageUrl': imageUrl,
+        'stock': product.stock, // ✅ 기존 stock 유지
+        'storeId': _storeId, // ✅ storeId 유지
+        'discountRate': product.discountRate, // ✅ 기존 discountRate 유지
         'updatedAt': ServerValue.timestamp,
       };
 

@@ -10,6 +10,7 @@ import 'profile_settings_view.dart';
 import '../../manager/views/manager_main_view.dart';
 import '../../auth/views/login_view.dart';
 import '../../../theme/foundation/app_theme.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 // 티켓 모양 클리퍼 (양옆에 반원형 구멍)
 class TicketClipper extends CustomClipper<Path> {
@@ -234,6 +235,38 @@ class _ProfileViewState extends State<ProfileView>
     }
   }
 
+  // 카카오채널 열기 함수
+  Future<void> _openKakaoChannel() async {
+    const kakaoChannelUrl = 'http://pf.kakao.com/_XFxoVn';
+
+    try {
+      final uri = Uri.parse(kakaoChannelUrl);
+      if (await canLaunchUrl(uri)) {
+        await launchUrl(
+          uri,
+          mode: LaunchMode.externalApplication,
+        );
+      } else {
+        if (!mounted) return;
+        showCustomToast(
+          context: context,
+          message: '카카오채널을 열 수 없습니다',
+          theme: context.read<ThemeService>().theme,
+          isSuccess: false,
+        );
+      }
+    } catch (e) {
+      print('카카오채널 열기 실패: $e');
+      if (!mounted) return;
+      showCustomToast(
+        context: context,
+        message: '카카오채널 연결에 실패했습니다',
+        theme: context.read<ThemeService>().theme,
+        isSuccess: false,
+      );
+    }
+  }
+
   // 절약 및 기부 금액 계산
   Future<void> _calculateSavingsAndDonations() async {
     try {
@@ -298,10 +331,7 @@ class _ProfileViewState extends State<ProfileView>
           theme: theme,
           title: '할인 쿠폰 받기',
           subtitle: '친구 초대 이벤트',
-          onTap: () {
-            print('할인 쿠폰 받기 클릭됨');
-            // TODO: 할인 쿠폰 받기 기능 구현
-          },
+          onTap: () => _openKakaoChannel(),
         ),
         const SizedBox(height: 12),
         // 무료 패스권 받기 (오픈 이벤트)
@@ -309,10 +339,7 @@ class _ProfileViewState extends State<ProfileView>
           theme: theme,
           title: '무료 패스권 받기',
           subtitle: '오픈 이벤트',
-          onTap: () {
-            print('무료 패스권 받기 클릭됨');
-            // TODO: 무료 패스권 받기 기능 구현
-          },
+          onTap: () => _openKakaoChannel(),
         ),
       ],
     );

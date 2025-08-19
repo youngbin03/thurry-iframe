@@ -155,14 +155,25 @@ class DiscountManagerViewState extends State<DiscountManagerView>
                 .get();
 
             List<Product> menuList = [];
-            if (menuSnapshot.exists) {
-              final menuData = menuSnapshot.value as Map<dynamic, dynamic>;
-              menuData.forEach((key, value) {
-                menuList.add(Product.fromJson({
-                  'id': key,
-                  ...Map<String, dynamic>.from(value as Map),
-                }));
-              });
+            if (menuSnapshot.exists && menuSnapshot.value != null) {
+              final menuData = menuSnapshot.value as Map<dynamic, dynamic>?;
+              if (menuData != null) {
+                menuData.forEach((key, value) {
+                  // value가 Map인지 확인 후 처리
+                  if (value is Map<dynamic, dynamic>) {
+                    try {
+                      menuList.add(Product.fromJson({
+                        'id': key,
+                        ...Map<String, dynamic>.from(value),
+                      }));
+                    } catch (e) {
+                      print('메뉴 데이터 파싱 오류 (ID: $key): $e');
+                    }
+                  } else {
+                    print('예상치 못한 메뉴 데이터 형식 (ID: $key): ${value.runtimeType}');
+                  }
+                });
+              }
             }
 
             setState(() {
@@ -218,17 +229,24 @@ class DiscountManagerViewState extends State<DiscountManagerView>
         }
 
         // Firebase에 저장된 데이터가 있다면 덮어쓰기
-        if (snapshot.exists) {
-          final data = snapshot.value as Map<dynamic, dynamic>;
-          data.forEach((menuId, value) {
-            final menuData = value as Map<dynamic, dynamic>;
-            _dailyStocks[menuId] = menuData['quantity'] ?? 0;
-            _dailyDiscountRates[menuId] = menuData['discountedRate'] != null
-                ? (menuData['discountedRate'] is int
-                    ? (menuData['discountedRate'] as num).toDouble()
-                    : menuData['discountedRate'] as double)
-                : 0.0;
-          });
+        if (snapshot.exists && snapshot.value != null) {
+          final data = snapshot.value as Map<dynamic, dynamic>?;
+          if (data != null) {
+            data.forEach((menuId, value) {
+              // value가 Map인지 확인 후 처리
+              if (value is Map<dynamic, dynamic>) {
+                _dailyStocks[menuId] = value['quantity'] ?? 0;
+                _dailyDiscountRates[menuId] = value['discountedRate'] != null
+                    ? (value['discountedRate'] is int
+                        ? (value['discountedRate'] as num).toDouble()
+                        : value['discountedRate'] as double)
+                    : 0.0;
+              } else {
+                print(
+                    '예상치 못한 할인 데이터 형식 (메뉴 ID: $menuId): ${value.runtimeType}');
+              }
+            });
+          }
         }
       });
     } catch (e) {
