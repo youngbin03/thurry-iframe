@@ -488,10 +488,11 @@ class _ProfileSettingsViewState extends State<ProfileSettingsView>
       ),
       backgroundColor: theme.color.surface,
       body: SettingsList(
+        contentPadding: const EdgeInsets.symmetric(horizontal: 16),
         sections: [
           // 계정 정보
           SettingsSection(
-            margin: const EdgeInsetsDirectional.fromSTEB(16, 16, 16, 8),
+            margin: const EdgeInsetsDirectional.fromSTEB(0, 16, 0, 8),
             title: Text(
               '계정 정보',
               style: theme.typo.headline4.copyWith(
@@ -538,7 +539,7 @@ class _ProfileSettingsViewState extends State<ProfileSettingsView>
 
           // 일반 설정
           SettingsSection(
-            margin: const EdgeInsetsDirectional.fromSTEB(16, 16, 16, 8),
+            margin: const EdgeInsetsDirectional.fromSTEB(0, 16, 0, 8),
             title: Text(
               '일반',
               style: theme.typo.headline4.copyWith(
@@ -570,7 +571,7 @@ class _ProfileSettingsViewState extends State<ProfileSettingsView>
 
           // 앱 정보
           SettingsSection(
-            margin: const EdgeInsetsDirectional.fromSTEB(16, 16, 16, 8),
+            margin: const EdgeInsetsDirectional.fromSTEB(0, 16, 0, 8),
             title: Text(
               '앱 정보',
               style: theme.typo.headline4.copyWith(
@@ -592,7 +593,7 @@ class _ProfileSettingsViewState extends State<ProfileSettingsView>
 
           // 기타
           SettingsSection(
-            margin: const EdgeInsetsDirectional.fromSTEB(16, 16, 16, 8),
+            margin: const EdgeInsetsDirectional.fromSTEB(0, 16, 0, 8),
             title: Text(
               '기타',
               style: theme.typo.headline4.copyWith(
@@ -646,7 +647,7 @@ class _ProfileSettingsViewState extends State<ProfileSettingsView>
 
           // 고객 지원
           SettingsSection(
-            margin: const EdgeInsetsDirectional.fromSTEB(16, 16, 16, 8),
+            margin: const EdgeInsetsDirectional.fromSTEB(0, 16, 0, 8),
             title: Text(
               '고객 지원',
               style: theme.typo.headline4.copyWith(
@@ -666,7 +667,7 @@ class _ProfileSettingsViewState extends State<ProfileSettingsView>
 
           // 계정 관리
           SettingsSection(
-            margin: const EdgeInsetsDirectional.fromSTEB(16, 16, 16, 8),
+            margin: const EdgeInsetsDirectional.fromSTEB(0, 16, 0, 8),
             title: Text(
               '계정 관리',
               style: theme.typo.headline4.copyWith(

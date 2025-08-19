@@ -11,6 +11,10 @@ import '../../manager/views/manager_main_view.dart';
 import '../../auth/views/login_view.dart';
 import '../../../theme/foundation/app_theme.dart';
 import 'package:url_launcher/url_launcher.dart';
+import '../../../widgets/thurry_pass_card.dart';
+import '../services/thurry_pass_service.dart';
+import '../models/thurry_pass_model.dart';
+import 'thurry_pass_preorder_view.dart';
 
 // 티켓 모양 클리퍼 (양옆에 반원형 구멍)
 class TicketClipper extends CustomClipper<Path> {
@@ -116,6 +120,7 @@ class _ProfileViewState extends State<ProfileView>
   DateTime? _passStartDate;
   DateTime? _passEndDate;
   bool _isPassPressed = false;
+  ThurryPassModel? _currentPass;
 
   // 애니메이션 관련
   late AnimationController _gradientAnimationController;
@@ -142,9 +147,21 @@ class _ProfileViewState extends State<ProfileView>
     // 무한 반복 애니메이션 시작
     _gradientAnimationController.repeat(reverse: true);
 
-    _loadUserData();
-    _calculateSavingsAndDonations(); // 절약 및 기부 금액 계산
-    _loadThurryPassInfo(); // 떠리 패스 정보 로드
+    // 패스권 로딩을 최우선으로 실행 (병렬 처리)
+    _initializeData();
+  }
+
+  /// 데이터 초기화 - 패스권을 우선적으로 로딩
+  Future<void> _initializeData() async {
+    // 패스권 로딩을 가장 먼저 실행
+    await _loadCurrentPass();
+
+    // 나머지 데이터는 병렬로 로딩
+    await Future.wait([
+      _loadUserData(),
+      _calculateSavingsAndDonations(),
+      _loadThurryPassInfo(),
+    ]);
   }
 
   @override
@@ -152,6 +169,17 @@ class _ProfileViewState extends State<ProfileView>
     WidgetsBinding.instance.removeObserver(this); // 관찰자 해제
     _gradientAnimationController.dispose(); // 애니메이션 컨트롤러 해제
     super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    super.didChangeAppLifecycleState(state);
+
+    // 앱이 포그라운드로 돌아올 때 패스권 정보 새로고침
+    if (state == AppLifecycleState.resumed) {
+      print('📱 앱이 포그라운드로 복귀, 패스권 정보 새로고침');
+      _loadCurrentPass();
+    }
   }
 
   Future<void> _loadUserData() async {
@@ -235,6 +263,19 @@ class _ProfileViewState extends State<ProfileView>
     }
   }
 
+  // 패스권 사전예약 화면으로 이동
+  void _navigateToPassPreorder() {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (context) => ThurryPassPreorderView(),
+      ),
+    ).then((_) {
+      // 화면에서 돌아왔을 때 패스권 정보 새로고침
+      _loadCurrentPass();
+    });
+  }
+
   // 카카오채널 열기 함수
   Future<void> _openKakaoChannel() async {
     const kakaoChannelUrl = 'http://pf.kakao.com/_XFxoVn';
@@ -264,6 +305,57 @@ class _ProfileViewState extends State<ProfileView>
         theme: context.read<ThemeService>().theme,
         isSuccess: false,
       );
+    }
+  }
+
+  // 현재 패스권 로딩
+  Future<void> _loadCurrentPass() async {
+    try {
+      // 사용자 ID가 없으면 즉시 반환
+      if (_userId == null) {
+        final user = FirebaseAuth.instance.currentUser;
+        if (user == null) return;
+        _userId = user.uid;
+      }
+
+      print('🔄 패스권 로딩 시작: $_userId');
+
+      // 패스권 조회 및 날짜 마이그레이션 동시 실행
+      final pass = await ThurryPassService.getActivePassWithMigration(_userId!);
+
+      if (mounted) {
+        setState(() {
+          _currentPass = pass;
+          _hasThurryPass = pass != null;
+          if (pass != null) {
+            _passType = pass.passType.toString().split('.').last;
+            _passStartDate = pass.startDate;
+            _passEndDate = pass.endDate;
+
+            // 패스권 상태 로그 (단순 버전)
+            final now = DateTime.now();
+            if (pass.startDate.isAfter(now)) {
+              final daysUntilStart = pass.startDate.difference(now).inDays + 1;
+              print('✅ 미래 패스권 로딩 완료: ${pass.id}, ${daysUntilStart}일 후 시작');
+            } else if (pass.endDate.isAfter(now)) {
+              final remainingDays = pass.endDate.difference(now).inDays + 1;
+              print('✅ 활성 패스권 로딩 완료: ${pass.id}, ${remainingDays}일 남음');
+            } else {
+              print('✅ 만료된 패스권: ${pass.id}');
+            }
+          } else {
+            print('❌ 유효한 패스권 없음');
+          }
+        });
+      }
+    } catch (e) {
+      print('❌ 패스권 로딩 실패: $e');
+      if (mounted) {
+        setState(() {
+          _currentPass = null;
+          _hasThurryPass = false;
+        });
+      }
     }
   }
 
@@ -565,7 +657,8 @@ class _ProfileViewState extends State<ProfileView>
                     context: context,
                     removeBottom: true,
                     child: SettingsList(
-                      contentPadding: EdgeInsets.zero,
+                      contentPadding:
+                          const EdgeInsets.symmetric(horizontal: 16),
                       lightTheme: SettingsThemeData(
                         settingsListBackground: Colors.white,
                         dividerColor: Colors.white,
@@ -578,8 +671,8 @@ class _ProfileViewState extends State<ProfileView>
                       ),
                       sections: [
                         SettingsSection(
-                          margin: const EdgeInsetsDirectional.fromSTEB(
-                              16, 16, 16, 0),
+                          margin:
+                              const EdgeInsetsDirectional.fromSTEB(0, 16, 0, 0),
                           tiles: [
                             CustomSettingsTile(
                               child: Container(
@@ -685,6 +778,8 @@ class _ProfileViewState extends State<ProfileView>
 
                         // 절약/기부 금액 카드
                         SettingsSection(
+                          margin:
+                              const EdgeInsetsDirectional.fromSTEB(0, 0, 0, 0),
                           tiles: [
                             CustomSettingsTile(
                               child: _buildSavingsAndDonationCard(theme),
@@ -694,9 +789,15 @@ class _ProfileViewState extends State<ProfileView>
 
                         // 떠리 패스 카드
                         SettingsSection(
+                          margin:
+                              const EdgeInsetsDirectional.fromSTEB(0, 0, 0, 0),
                           tiles: [
                             CustomSettingsTile(
-                              child: _buildThurryPassCard(theme),
+                              child: ThurryPassSummaryCard(
+                                pass: _currentPass,
+                                onTap: () => _navigateToPassPreorder(),
+                                theme: theme,
+                              ),
                             ),
                           ],
                         ),
@@ -715,14 +816,15 @@ class _ProfileViewState extends State<ProfileView>
                               child: _buildCouponSection(theme),
                             ),
                           ],
-                          margin: const EdgeInsetsDirectional.fromSTEB(
-                              16, 16, 16, 8),
+                          margin:
+                              const EdgeInsetsDirectional.fromSTEB(0, 16, 0, 8),
                         ),
 
                         // 사장님뷰로 돌아가기 버튼 (manager, staff 역할인 경우에만 표시)
                         if (_userRole == 'manager' || _userRole == 'staff') ...[
                           SettingsSection(
-                            margin: const EdgeInsetsDirectional.all(16),
+                            margin: const EdgeInsetsDirectional.fromSTEB(
+                                0, 16, 0, 16),
                             tiles: [
                               SettingsTile.navigation(
                                 leading: Icon(Icons.business,
@@ -972,7 +1074,7 @@ class _ProfileViewState extends State<ProfileView>
             Expanded(
               child: Container(
                 padding:
-                    const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
+                    const EdgeInsets.symmetric(horizontal: 8, vertical: 16),
                 decoration: BoxDecoration(
                   color: theme.color.primary.withOpacity(0.1),
                   borderRadius: BorderRadius.only(
@@ -1064,7 +1166,7 @@ class _ProfileViewState extends State<ProfileView>
             Expanded(
               child: Container(
                 padding:
-                    const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
+                    const EdgeInsets.symmetric(horizontal: 8, vertical: 16),
                 decoration: BoxDecoration(
                   color: theme.color.primary.withOpacity(0.1),
                   borderRadius: BorderRadius.only(

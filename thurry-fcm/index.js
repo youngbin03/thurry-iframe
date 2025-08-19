@@ -606,3 +606,218 @@ exports.sendPendingReservationReminders = onSchedule(
     }
   }
 );
+
+/**
+ * 카카오톡 공유 웹훅 핸들러
+ * 사용자가 카카오톡 공유를 성공하면 떠리 패스권을 지급
+ */
+exports.kakaoShareWebhook = onRequest({ region: 'us-central1' }, async (req, res) => {
+  try {
+    console.log('카카오톡 공유 웹훅 수신:', req.body, req.query);
+    
+    // 카카오에서 보낸 요청인지 검증
+    const authHeader = req.headers.authorization;
+    if (!authHeader || !authHeader.startsWith('KakaoAK ')) {
+      console.error('인증 헤더 없음 또는 잘못된 형식');
+      return res.status(401).send('Unauthorized');
+    }
+
+    // GET 방식과 POST 방식 모두 지원
+    const data = req.method === 'GET' ? req.query : req.body;
+    const { 
+      CHAT_TYPE, 
+      HASH_CHAT_ID, 
+      TEMPLATE_ID,
+      user_id, 
+      action, 
+      share_type 
+    } = data;
+
+    console.log('웹훅 데이터 파싱:', { 
+      CHAT_TYPE, 
+      HASH_CHAT_ID, 
+      TEMPLATE_ID,
+      user_id, 
+      action, 
+      share_type 
+    });
+
+    // 떠리 패스권 공유인지 확인
+    if (action === 'thurry_pass_share' && user_id) {
+      console.log(`사용자 ${user_id}의 떠리 패스권 공유 성공`);
+      
+      try {
+        // Firestore에서 기존 활성 패스권 확인
+        const existingPassQuery = await admin.firestore()
+          .collection('thurry-pass')
+          .where('userId', '==', user_id)
+          .where('status', '==', 'active')
+          .limit(1)
+          .get();
+
+        if (!existingPassQuery.empty) {
+          console.log(`사용자 ${user_id}는 이미 활성 패스권 보유`);
+          return res.status(200).send('Already has active pass');
+        }
+
+        // 패스권 시작일 계산 (9월 1일 기준)
+        const now = new Date();
+        const targetDate = new Date(2024, 8, 1); // 9월 1일 (월은 0부터 시작)
+        
+        let startDate;
+        if (now < targetDate) {
+          startDate = targetDate; // 9월 1일 이전이면 9월 1일부터
+        } else {
+          startDate = new Date(now.getFullYear(), now.getMonth(), now.getDate()); // 당일부터
+        }
+
+        // 일주일 패스권 종료일 계산
+        const endDate = new Date(startDate);
+        endDate.setDate(endDate.getDate() + 7);
+
+        // 떠리 패스권 생성
+        const passData = {
+          userId: user_id,
+          createdAt: admin.firestore.FieldValue.serverTimestamp(),
+          startDate: admin.firestore.Timestamp.fromDate(startDate),
+          endDate: admin.firestore.Timestamp.fromDate(endDate),
+          passType: 'weekly',
+          isEventPass: true, // 카카오톡 공유로 받은 이벤트 패스권
+          status: 'active',
+        };
+
+        // Firestore에 패스권 저장
+        const passRef = await admin.firestore()
+          .collection('thurry-pass')
+          .add(passData);
+
+        console.log(`떠리 패스권 생성 완료: ${passRef.id}`);
+
+        // 공유 성공 히스토리 기록
+        await admin.firestore()
+          .collection('share-history')
+          .add({
+            userId: user_id,
+            action: action,
+            shareType: share_type || 'preorder',
+            chatType: CHAT_TYPE,
+            hashChatId: HASH_CHAT_ID,
+            templateId: TEMPLATE_ID,
+            passId: passRef.id,
+            createdAt: admin.firestore.FieldValue.serverTimestamp(),
+          });
+
+        // 사용자에게 FCM 알림 전송 (선택사항)
+        try {
+          const userDoc = await admin.firestore()
+            .collection('users')
+            .doc(user_id)
+            .get();
+
+          if (userDoc.exists) {
+            const userData = userDoc.data();
+            const fcmTokens = userData.fcmTokens || {};
+            const tokens = Object.keys(fcmTokens);
+
+            if (tokens.length > 0) {
+              const message = {
+                notification: {
+                  title: '🎉 떠리 패스권 발급 완료!',
+                  body: '카카오톡 공유 완료! 이제 매일 무료빵 1개씩 받아가세요.',
+                },
+                data: {
+                  type: 'pass_issued',
+                  passId: passRef.id,
+                },
+              };
+
+              await admin.messaging().sendToDevice(tokens, message);
+              console.log(`FCM 알림 전송 완료: ${user_id}`);
+            }
+          }
+        } catch (fcmError) {
+          console.error('FCM 알림 전송 실패:', fcmError);
+          // FCM 실패는 전체 프로세스를 중단하지 않음
+        }
+
+      } catch (firestoreError) {
+        console.error('패스권 생성 실패:', firestoreError);
+        return res.status(500).send('Pass creation failed');
+      }
+    }
+
+    // 다른 공유 액션 처리 (상품 공유 등)
+    else if (action === 'product_share' && user_id) {
+      console.log(`사용자 ${user_id}의 상품 공유 성공`);
+      
+      // 상품 공유 리워드 지급
+      await admin.firestore()
+        .collection('users')
+        .doc(user_id)
+        .update({
+          shareRewardCount: admin.firestore.FieldValue.increment(1),
+          totalRewardPoints: admin.firestore.FieldValue.increment(100), // 100포인트 지급
+          lastShareDate: admin.firestore.FieldValue.serverTimestamp(),
+        });
+
+      // 리워드 히스토리 기록
+      await admin.firestore()
+        .collection('reward-history')
+        .add({
+          userId: user_id,
+          type: 'product_share',
+          points: 100,
+          description: '상품 카카오톡 공유 리워드',
+          chatType: CHAT_TYPE,
+          hashChatId: HASH_CHAT_ID,
+          createdAt: admin.firestore.FieldValue.serverTimestamp(),
+        });
+    }
+
+    res.status(200).send('OK');
+  } catch (error) {
+    console.error('카카오톡 공유 웹훅 처리 실패:', error);
+    res.status(500).send('Internal Server Error');
+  }
+});
+
+/**
+ * 만료된 패스권 일괄 업데이트 (매일 자정 실행)
+ */
+exports.updateExpiredPasses = onSchedule(
+  {
+    schedule: '0 0 * * *', // 매일 자정 실행
+    timeZone: 'Asia/Seoul',
+    region: 'asia-southeast1'
+  },
+  async (event) => {
+    try {
+      console.log('만료된 패스권 일괄 업데이트 시작');
+      
+      const now = new Date();
+      const expiredPassesQuery = await admin.firestore()
+        .collection('thurry-pass')
+        .where('status', '==', 'active')
+        .where('endDate', '<', admin.firestore.Timestamp.fromDate(now))
+        .get();
+
+      if (expiredPassesQuery.empty) {
+        console.log('만료된 패스권 없음');
+        return null;
+      }
+
+      const batch = admin.firestore().batch();
+      
+      expiredPassesQuery.docs.forEach((doc) => {
+        batch.update(doc.ref, { status: 'expired' });
+      });
+
+      await batch.commit();
+      console.log(`만료된 패스권 ${expiredPassesQuery.docs.length}개 업데이트 완료`);
+      
+      return null;
+    } catch (error) {
+      console.error('만료된 패스권 업데이트 실패:', error);
+      return null;
+    }
+  });
