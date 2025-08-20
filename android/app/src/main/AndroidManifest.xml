@@ -6,17 +6,9 @@
 <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
 <uses-permission android:name="android.permission.ACCESS_NOTIFICATION_POLICY"/>
 
-<!-- SMS 인증을 위한 권한 -->
-<uses-permission android:name="android.permission.RECEIVE_SMS" />
-<uses-permission android:name="android.permission.READ_SMS" />
-<uses-permission android:name="android.permission.READ_PHONE_STATE" />
-<uses-permission android:name="android.permission.SEND_SMS" />
 
-<!-- 전화 관련 권한 -->
-<uses-permission android:name="android.permission.CALL_PHONE" />
 
 <!-- SafetyNet/Play Integrity를 위한 권한 -->
-<uses-permission android:name="com.google.android.gms.permission.AD_ID" />
     <application
         android:label="떠리"
         android:name="${applicationName}"
@@ -90,6 +82,11 @@
             android:value="true"/>
         <meta-data
             android:name="com.naver.maps.map.ENABLE_LITE_MODE"
+            android:value="false"/>
+
+        <!-- Google Play 정책: 광고 ID 사용 여부 선언 (Android 13+) -->
+        <meta-data
+            android:name="com.google.android.gms.ads.AD_ID_REQUESTED"
             android:value="false"/>
 
     </application>
