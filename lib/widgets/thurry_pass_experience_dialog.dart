@@ -76,7 +76,7 @@ class _ThurryPassExperienceDialogState
                   child: Image.asset(
                     'assets/onboardings/page03.png',
                     width: double.infinity,
-                    height: 400,
+                    height: 320,
                     fit: BoxFit.cover,
                     errorBuilder: (context, error, stackTrace) {
                       return Container(
