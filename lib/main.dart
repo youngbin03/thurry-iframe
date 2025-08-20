@@ -35,10 +35,9 @@ import 'widgets/notification.dart';
 import 'package:Thurry/features/manager/views/manager_setting_view.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'dart:io';
-import 'package:Thurry/features/auth/models/kakao_login.dart';
+import 'dart:async';
 import 'package:Thurry/services/firebase_messaging_service.dart';
 import 'package:Thurry/features/manager/services/manager_notification_service.dart';
-import 'package:Thurry/features/auth/views/staff_register_view.dart';
 import 'package:Thurry/features/auth/views/check_role_view.dart';
 import 'core/services/auth_service.dart';
 
@@ -65,17 +64,43 @@ void main() async {
     KakaoSdk.init(nativeAppKey: '55222ace9e1d39f1e42c974e33c9d7c3');
     print("Kakao SDK 초기화 완료");
 
-    // 3. 네이버 지도 SDK 초기화
+    // 3. 네이버 지도 SDK 초기화 (개선된 버전)
     try {
       await NaverMapSdk.instance.initialize(
         clientId: '5c2hkb6kjs', // 네이버 클라우드 플랫폼 Client ID
         onAuthFailed: (ex) {
           print("🔴 네이버 지도 인증 실패: $ex");
+          // 인증 실패 시 재시도 로직
+          Timer(const Duration(seconds: 3), () async {
+            try {
+              await NaverMapSdk.instance.initialize(
+                clientId: '5c2hkb6kjs',
+                onAuthFailed: (ex) => print("🔴 네이버 지도 재시도 인증 실패: $ex"),
+              );
+              print("✅ 네이버 지도 SDK 재시도 성공");
+            } catch (retryError) {
+              print("❌ 네이버 지도 SDK 재시도 실패: $retryError");
+            }
+          });
         },
       );
-      print("네이버 지도 SDK 초기화 완료");
+      print("✅ 네이버 지도 SDK 초기화 완료");
     } catch (e) {
       print("⚠️ 네이버 지도 SDK 초기화 실패 (계속 진행): $e");
+      // 안드로이드에서 초기화 실패 시 지연 후 재시도
+      if (Platform.isAndroid) {
+        Timer(const Duration(seconds: 5), () async {
+          try {
+            await NaverMapSdk.instance.initialize(
+              clientId: '5c2hkb6kjs',
+              onAuthFailed: (ex) => print("🔴 안드로이드 지연 초기화 인증 실패: $ex"),
+            );
+            print("✅ 안드로이드 네이버 지도 지연 초기화 성공");
+          } catch (delayedError) {
+            print("❌ 안드로이드 네이버 지도 지연 초기화 실패: $delayedError");
+          }
+        });
+      }
     }
 
     // Firebase App Check 초기화 (개발/프로덕션 환경 분리)

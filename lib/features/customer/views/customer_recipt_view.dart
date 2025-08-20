@@ -13,13 +13,14 @@ import 'package:provider/provider.dart';
 import 'package:intl/intl.dart';
 import 'package:Thurry/theme/foundation/app_theme.dart';
 import 'package:url_launcher/url_launcher.dart' as launcher;
-import 'dart:io';
+
 import 'package:firebase_database/firebase_database.dart';
 import 'package:Thurry/widgets/notification.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import '../../auth/views/login_view.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_naver_map/flutter_naver_map.dart';
+import '../../../widgets/improved_naver_map_widget.dart';
 import '../../../services/reservation_menu_monitor_service.dart';
 
 class CustomerReciptView extends StatefulWidget {
@@ -928,7 +929,7 @@ class _CustomerReciptViewState extends State<CustomerReciptView> {
     }
   }
 
-  // 매장 지도 위젯 빌드
+  // 매장 지도 위젯 빌드 (개선된 버전)
   Widget _buildStoreMapWidget(dynamic store, AppTheme theme) {
     return GestureDetector(
       onTap: () => _openNaverMap(store),
@@ -941,23 +942,14 @@ class _CustomerReciptViewState extends State<CustomerReciptView> {
         clipBehavior: Clip.antiAlias,
         child: Stack(
           children: [
-            // 네이버 지도
-            NaverMap(
-              options: NaverMapViewOptions(
-                initialCameraPosition: NCameraPosition(
-                  target: NLatLng(store.latitude!, store.longitude!),
-                  zoom: 16.0,
-                ),
-                mapType: NMapType.basic,
-                activeLayerGroups: const [NLayerGroup.building],
-                rotationGesturesEnable: false,
-                scrollGesturesEnable: false,
-                tiltGesturesEnable: false,
-                zoomGesturesEnable: false,
-                locationButtonEnable: false,
-                consumeSymbolTapEvents: false,
-              ),
-              onMapReady: (NaverMapController controller) {
+            // 개선된 네이버 지도
+            ImprovedNaverMapWidget(
+              initialLatitude: store.latitude!,
+              initialLongitude: store.longitude!,
+              initialZoom: 16.0,
+              enableGestures: false,
+              showLocationButton: false,
+              onMapCreated: (NaverMapController controller) async {
                 try {
                   final marker = NMarker(
                     id: 'store_marker',

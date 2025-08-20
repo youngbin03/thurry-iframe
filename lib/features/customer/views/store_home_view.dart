@@ -1223,7 +1223,7 @@ class _StoreHomeViewState extends State<StoreHomeView> {
                           );
                         },
                         errorBuilder: (context, error, stackTrace) {
-                          print('메뉴 이미지 로딩 에러: $error');
+                          //print('메뉴 이미지 로딩 에러: $error');
                           return Container(
                             color: theme.color.background,
                             child: Center(

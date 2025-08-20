@@ -83,6 +83,14 @@
         <meta-data
             android:name="com.naver.maps.map.NCP_KEY_ID"
             android:value="5c2hkb6kjs"/>
+            
+        <!-- 네이버 지도 SDK 추가 설정 (안드로이드 최적화) -->
+        <meta-data
+            android:name="com.naver.maps.map.ENABLE_HARDWARE_ACCELERATION"
+            android:value="true"/>
+        <meta-data
+            android:name="com.naver.maps.map.ENABLE_LITE_MODE"
+            android:value="false"/>
 
     </application>
     <!-- Required to query activities that can process text, see:

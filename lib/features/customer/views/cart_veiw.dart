@@ -807,10 +807,11 @@ class _CartItemTile extends StatelessWidget {
               ),
               child: Padding(
                 padding: const EdgeInsets.only(
-                    left: 4, right: 8, top: 12, bottom: 12),
+                    left: 4, right: 4, top: 12, bottom: 12),
                 child: Row(
                   children: [
                     Checkbox(
+                      visualDensity: VisualDensity.compact,
                       value: item.isSelected,
                       onChanged: (value) => onSelectChanged(value ?? false),
                       activeColor: theme.color.primary,

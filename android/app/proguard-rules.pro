@@ -35,4 +35,15 @@
 -keep class com.google.firebase.** { *; }
 -keep class com.google.android.gms.** { *; }
 -dontwarn com.google.firebase.**
--dontwarn com.google.android.gms.** 
+-dontwarn com.google.android.gms.**
+
+# 네이버 지도 SDK ProGuard 규칙 (안드로이드 최적화)
+-keep class com.naver.maps.** { *; }
+-keep class com.naver.maps.map.** { *; }
+-keepclassmembers class com.naver.maps.** { *; }
+-dontwarn com.naver.maps.**
+
+# 네이버 지도 관련 네이티브 라이브러리 보호
+-keep class com.naver.maps.geometry.** { *; }
+-keep class com.naver.maps.map.overlay.** { *; }
+-keep class com.naver.maps.map.util.** { *; } 
