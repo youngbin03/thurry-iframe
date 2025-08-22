@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_database/firebase_database.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:provider/provider.dart';
 import '../../../services/theme_service.dart';
 import '../../../widgets/custom_toast.dart';
@@ -101,11 +102,8 @@ class ProfileView extends StatefulWidget {
 class _ProfileViewState extends State<ProfileView>
     with WidgetsBindingObserver, TickerProviderStateMixin {
   String? _userName;
-  String? _userEmail;
   String? _userId;
-  bool _isLoading = true;
 
-  String? _userPhone;
   String? _loginType;
   String? _userRole;
   String? _approvalStatus;
@@ -183,7 +181,6 @@ class _ProfileViewState extends State<ProfileView>
   }
 
   Future<void> _loadUserData() async {
-    setState(() => _isLoading = true);
     try {
       final user = FirebaseAuth.instance.currentUser;
       if (user != null) {
@@ -196,9 +193,7 @@ class _ProfileViewState extends State<ProfileView>
           if (userData != null) {
             setState(() {
               _userName = userData['name'] ?? '사용자';
-              _userEmail = user.email;
               _userId = user.uid; // 사용자 ID 저장
-              _userPhone = userData['phoneNumber'] ?? '';
               _loginType = userData['loginType'] ?? '';
 
               _userRole = userData['role'] ?? '';
@@ -210,9 +205,7 @@ class _ProfileViewState extends State<ProfileView>
           // 사용자 데이터가 없는 경우에도 기본값 설정
           setState(() {
             _userName = '사용자';
-            _userEmail = user.email;
             _userId = user.uid;
-            _userPhone = '';
             _loginType = '';
             _userRole = '';
             _approvalStatus = '';
@@ -222,8 +215,6 @@ class _ProfileViewState extends State<ProfileView>
       }
     } catch (e) {
       print('사용자 데이터 로드 중 오류: $e');
-    } finally {
-      setState(() => _isLoading = false);
     }
   }
 
@@ -418,6 +409,15 @@ class _ProfileViewState extends State<ProfileView>
   Widget _buildCouponSection(AppTheme theme) {
     return Column(
       children: [
+        // 쿠폰 등록하기
+        _buildCouponCard(
+          theme: theme,
+          title: '쿠폰 등록하기',
+          subtitle: '8자리 쿠폰 코드 (대소문자 구분 안함)',
+          icon: Icons.confirmation_number,
+          onTap: () => _showCouponRegistrationDialog(context),
+        ),
+        const SizedBox(height: 12),
         // 할인 쿠폰 받기 (친구 초대 이벤트)
         _buildCouponCard(
           theme: theme,
@@ -443,6 +443,7 @@ class _ProfileViewState extends State<ProfileView>
     required String title,
     required String subtitle,
     required VoidCallback onTap,
+    IconData? icon,
   }) {
     return InkWell(
       onTap: onTap,
@@ -459,7 +460,7 @@ class _ProfileViewState extends State<ProfileView>
         ),
         child: Row(
           children: [
-            // 선물상자 아이콘
+            // 아이콘
             Container(
               width: 48,
               height: 48,
@@ -468,7 +469,7 @@ class _ProfileViewState extends State<ProfileView>
                 borderRadius: BorderRadius.circular(12),
               ),
               child: Icon(
-                Icons.card_giftcard,
+                icon ?? Icons.card_giftcard,
                 color: theme.color.primary,
                 size: 24,
               ),
@@ -522,53 +523,6 @@ class _ProfileViewState extends State<ProfileView>
         _passStartDate = startDate;
         _passEndDate = endDate;
       });
-
-      return; // 테스트 데이터 사용으로 Firebase 호출 생략
-
-      final user = FirebaseAuth.instance.currentUser;
-      if (user != null) {
-        final database = FirebaseDatabase.instance;
-        final passRef = database.ref('users/${user.uid}/thurryPass');
-        final snapshot = await passRef.get();
-
-        if (snapshot.exists && snapshot.value != null) {
-          final passData = snapshot.value as Map<dynamic, dynamic>?;
-          if (passData != null) {
-            final endDateStr = passData['endDate'] as String?;
-            final startDateStr = passData['startDate'] as String?;
-
-            if (endDateStr != null && startDateStr != null) {
-              final endDate = DateTime.parse(endDateStr);
-              final startDate = DateTime.parse(startDateStr);
-
-              // 패스가 아직 유효한지 확인
-              if (endDate.isAfter(DateTime.now())) {
-                setState(() {
-                  _hasThurryPass = true;
-                  _passType = passData['type'] ?? '';
-                  _passStartDate = startDate;
-                  _passEndDate = endDate;
-                });
-              } else {
-                // 만료된 패스는 제거
-                setState(() {
-                  _hasThurryPass = false;
-                  _passType = '';
-                  _passStartDate = null;
-                  _passEndDate = null;
-                });
-              }
-            }
-          }
-        } else {
-          setState(() {
-            _hasThurryPass = false;
-            _passType = '';
-            _passStartDate = null;
-            _passEndDate = null;
-          });
-        }
-      }
     } catch (e) {
       print('떠리 패스 정보 로드 중 오류: $e');
       setState(() {
@@ -939,7 +893,7 @@ class _ProfileViewState extends State<ProfileView>
           ),
           actions: [
             Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
               child: Row(
                 children: [
                   Expanded(
@@ -1635,6 +1589,499 @@ class _ProfileViewState extends State<ProfileView>
         );
       },
     );
+  }
+
+  // 쿠폰 등록 다이얼로그
+  Future<void> _showCouponRegistrationDialog(BuildContext context) async {
+    final theme = context.read<ThemeService>().theme;
+    final TextEditingController couponController = TextEditingController();
+    final formKey = GlobalKey<FormState>();
+    bool isLoading = false;
+
+    await showDialog(
+      context: context,
+      builder: (BuildContext dialogContext) {
+        return StatefulBuilder(
+          builder: (context, setDialogState) {
+            return AlertDialog(
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(16),
+              ),
+              contentPadding: const EdgeInsets.fromLTRB(24, 20, 24, 16),
+              title: Row(
+                children: [
+                  Icon(
+                    Icons.confirmation_number,
+                    color: theme.color.primary,
+                    size: 28,
+                  ),
+                  const SizedBox(width: 12),
+                  Text(
+                    '쿠폰 등록하기',
+                    style: theme.typo.headline3,
+                  ),
+                ],
+              ),
+              content: Form(
+                key: formKey,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      '8자리 쿠폰 코드를 입력해주세요\n대소문자 구분은 없어요',
+                      style: theme.typo.body2.copyWith(
+                        color: theme.color.subtext,
+                      ),
+                    ),
+                    const SizedBox(height: 20),
+                    TextFormField(
+                      controller: couponController,
+                      decoration: InputDecoration(
+                        hintText: '예: TQOEAY1X',
+                        hintStyle: theme.typo.body2.copyWith(
+                          color: theme.color.subtext,
+                        ),
+                        filled: false,
+                        enabledBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(16),
+                          borderSide: BorderSide(
+                            color: theme.color.hint.withOpacity(0.3),
+                            width: 1.5,
+                          ),
+                        ),
+                        focusedBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(16),
+                          borderSide: BorderSide(
+                            color: theme.color.primary,
+                            width: 2.0,
+                          ),
+                        ),
+                        errorBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(16),
+                          borderSide: BorderSide(
+                            color: theme.color.tertiary,
+                            width: 1.5,
+                          ),
+                        ),
+                        focusedErrorBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(16),
+                          borderSide: BorderSide(
+                            color: theme.color.tertiary,
+                            width: 2.0,
+                          ),
+                        ),
+                        contentPadding: const EdgeInsets.symmetric(
+                          horizontal: 20,
+                          vertical: 16,
+                        ),
+                        errorStyle: TextStyle(color: theme.color.tertiary),
+                        prefixIcon: Container(
+                          margin: const EdgeInsets.only(left: 12, right: 8),
+                          child: Icon(
+                            Icons.confirmation_number,
+                            color: theme.color.primary,
+                            size: 22,
+                          ),
+                        ),
+                        prefixIconConstraints: const BoxConstraints(
+                          minWidth: 48,
+                          minHeight: 48,
+                        ),
+                      ),
+                      style: theme.typo.body1.copyWith(
+                        fontSize: 18,
+                        fontWeight: FontWeight.w600,
+                        letterSpacing: 2.0, // 글자 간격 넓히기
+                      ),
+                      textAlign: TextAlign.center,
+                      autofocus: true,
+                      maxLength: 8,
+                      textCapitalization: TextCapitalization.none,
+                      validator: (value) {
+                        if (value == null || value.trim().isEmpty) {
+                          return '쿠폰 코드를 입력해주세요';
+                        }
+                        if (value.length != 8) {
+                          return '8자리 쿠폰 코드를 입력해주세요';
+                        }
+                        // 영문과 숫자만 허용
+                        if (!RegExp(r'^[A-Za-z0-9]+$').hasMatch(value)) {
+                          return '영문과 숫자만 입력 가능합니다';
+                        }
+                        return null;
+                      },
+                    ),
+                  ],
+                ),
+              ),
+              actions: [
+                Padding(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: TextButton(
+                          onPressed: isLoading
+                              ? null
+                              : () => Navigator.pop(dialogContext),
+                          style: TextButton.styleFrom(
+                            foregroundColor: theme.color.subtext,
+                            padding: const EdgeInsets.symmetric(vertical: 14),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                          ),
+                          child: Text('취소', style: theme.typo.body1),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: TextButton(
+                          onPressed: isLoading
+                              ? null
+                              : () async {
+                                  if (formKey.currentState?.validate() ??
+                                      false) {
+                                    setDialogState(() => isLoading = true);
+
+                                    final success = await _registerCoupon(
+                                      couponController.text.trim(),
+                                    );
+
+                                    setDialogState(() => isLoading = false);
+                                    Navigator.pop(dialogContext);
+
+                                    if (success) {
+                                      // 패스권 정보 새로고침
+                                      _loadCurrentPass();
+                                    }
+                                  }
+                                },
+                          style: TextButton.styleFrom(
+                            foregroundColor: theme.color.onPrimary,
+                            backgroundColor: isLoading
+                                ? theme.color.hint
+                                : theme.color.primary,
+                            padding: const EdgeInsets.symmetric(vertical: 14),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                          ),
+                          child: isLoading
+                              ? SizedBox(
+                                  width: 16,
+                                  height: 16,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                    valueColor: AlwaysStoppedAnimation<Color>(
+                                      theme.color.onPrimary,
+                                    ),
+                                  ),
+                                )
+                              : Text(
+                                  '등록하기',
+                                  style: theme.typo.body1.copyWith(
+                                    color: theme.color.onPrimary,
+                                  ),
+                                ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            );
+          },
+        );
+      },
+    );
+  }
+
+  // 쿠폰 등록 로직
+  Future<bool> _registerCoupon(String couponCode) async {
+    try {
+      final user = FirebaseAuth.instance.currentUser;
+      if (user == null) {
+        _showErrorToast('로그인이 필요합니다.');
+        return false;
+      }
+
+      final firestore = FirebaseFirestore.instance;
+
+      // Firestore에서 쿠폰 조회 (마지막 8자리로 검색)
+      String? actualCouponKey;
+      Map<String, dynamic>? couponData;
+
+      try {
+        // thurry-pass 컬렉션의 모든 문서 조회
+        final querySnapshot = await firestore.collection('thurry-pass').get();
+
+        print('🔍 Firestore 문서 개수: ${querySnapshot.docs.length}');
+
+        for (final doc in querySnapshot.docs) {
+          final docId = doc.id;
+          final docData = doc.data();
+
+          print('🔍 문서 ID: $docId');
+          print('🔍 문서 데이터 키들: ${docData.keys.toList()}');
+
+          // 문서 ID의 마지막 8자리로 비교
+          final last8Digits =
+              docId.length >= 8 ? docId.substring(docId.length - 8) : docId;
+
+          if (last8Digits.toUpperCase() == couponCode.toUpperCase()) {
+            actualCouponKey = docId;
+            // 문서 데이터에서 쿠폰 정보 추출
+            if (docData.containsKey('chatType')) {
+              // 이 문서는 채팅 관련 문서인 것 같으니 쿠폰 데이터로 변환
+              couponData = {
+                'discount coupon': false, // 기본값으로 패스권으로 설정
+                'used': false,
+                'createdAt': docData['createdAt'],
+                'startDate': docData['startDate'],
+                'endDate': docData['endDate'],
+                'isActive': docData['isActive'] ?? true,
+                'passType': 'weekly', // 기본값
+              };
+            } else {
+              couponData = Map<String, dynamic>.from(docData);
+            }
+            print('✅ 쿠폰 매칭 성공: 입력값($couponCode) -> 문서ID($docId)');
+            break;
+          }
+
+          // 문서 내의 필드들도 확인 (쿠폰 코드가 필드명일 수 있음)
+          for (final key in docData.keys) {
+            final fieldKey = key.toString();
+            final fieldLast8 = fieldKey.length >= 8
+                ? fieldKey.substring(fieldKey.length - 8)
+                : fieldKey;
+
+            if (fieldLast8.toUpperCase() == couponCode.toUpperCase()) {
+              actualCouponKey = fieldKey;
+              final fieldData = docData[key];
+              if (fieldData is Map) {
+                couponData = Map<String, dynamic>.from(fieldData);
+                print('✅ 쿠폰 매칭 성공 (필드): 입력값($couponCode) -> 필드키($fieldKey)');
+                break;
+              }
+            }
+          }
+
+          if (actualCouponKey != null) break;
+        }
+
+        if (actualCouponKey == null || couponData == null) {
+          _showErrorToast('존재하지 않는 쿠폰 코드입니다.');
+          return false;
+        }
+      } catch (e) {
+        print('❌ Firestore 조회 오류: $e');
+        _showErrorToast('쿠폰 조회에 실패했습니다.');
+        return false;
+      }
+
+      // 이미 사용된 쿠폰인지 확인
+      if (couponData['used'] == true) {
+        _showErrorToast('이미 사용된 쿠폰입니다.');
+        return false;
+      }
+
+      // 현재 사용자가 이미 등록한 쿠폰인지 확인
+      if (couponData['registeredUsers'] != null) {
+        final registeredUsers =
+            couponData['registeredUsers'] as Map<String, dynamic>;
+        if (registeredUsers.containsKey(user.uid)) {
+          _showErrorToast('이미 등록된 쿠폰입니다.');
+          return false;
+        }
+      }
+
+      // 날짜 겹침 검사 (할인쿠폰과 패스권 모두)
+      final duplicateCheckResult =
+          await _checkDuplicateCouponByDate(user.uid, couponData);
+      if (duplicateCheckResult != null) {
+        _showErrorToast(duplicateCheckResult);
+        return false;
+      }
+
+      // discount coupon 여부 확인
+      final bool isDiscountCoupon = couponData['discount coupon'] == true;
+
+      if (isDiscountCoupon) {
+        // 50% 할인원 등록
+        await _registerDiscountCoupon(user.uid, actualCouponKey, couponData);
+        _showSuccessToast('50% 할인쿠폰이 등록되었습니다!\n베이커리 상품 50% 할인!');
+      } else {
+        // 떠리 패스권 등록
+        await _registerThurryPass(user.uid, actualCouponKey, couponData);
+        _showSuccessToast('떠리 패스권이 등록되었습니다!');
+      }
+
+      // Firestore에 쿠폰 등록 정보 업데이트
+      try {
+        await firestore.collection('thurry-pass').doc(actualCouponKey).update({
+          'registeredUsers.${user.uid}': {
+            'registeredAt': FieldValue.serverTimestamp(),
+            'type': isDiscountCoupon ? 'discount' : 'pass',
+            'userName': _userName ?? '사용자',
+          },
+          'used': true,
+          'usedBy': user.uid,
+          'usedAt': FieldValue.serverTimestamp(),
+        });
+        print('✅ Firestore 쿠폰 등록 정보 업데이트 완료');
+      } catch (e) {
+        print('❌ Firestore 업데이트 실패: $e');
+        // 실패해도 사용자에게는 성공으로 표시 (이미 로컬에 등록됨)
+      }
+
+      return true;
+    } catch (e) {
+      print('쿠폰 등록 중 오류: $e');
+      _showErrorToast('쿠폰 등록에 실패했습니다. 다시 시도해주세요.');
+      return false;
+    }
+  }
+
+  // 할인 쿠폰 등록
+  Future<void> _registerDiscountCoupon(
+      String userId, String couponCode, Map<String, dynamic> couponData) async {
+    final database = FirebaseDatabase.instance;
+    final userCouponsRef = database.ref('users/$userId/coupons');
+
+    final now = DateTime.now();
+    final discountCouponId = now.millisecondsSinceEpoch.toString();
+    await userCouponsRef.child(discountCouponId).set({
+      'type': 'discount',
+      'title': '베이커리 상품 50% 할인',
+      'discountPercent': 50,
+      'couponCode': couponCode,
+      'createdAt': now.toIso8601String(),
+      'expiresAt':
+          now.add(const Duration(days: 30)).toIso8601String(), // 30일 유효
+      'used': false,
+      'registeredFrom': 'coupon_registration', // 등록 경로 추가
+      'originalCouponData': {
+        'couponId': couponCode,
+        'registeredAt': now.toIso8601String(),
+      },
+    });
+  }
+
+  // 떠리 패스권 등록
+  Future<void> _registerThurryPass(
+      String userId, String couponCode, Map<String, dynamic> couponData) async {
+    // ThurryPassService를 사용하여 패스권 등록
+    // 기본적으로 일주일권으로 등록 (couponData에서 타입을 지정할 수도 있음)
+    final passType = couponData['passType'] ?? 'weekly';
+    final startDate = DateTime.now();
+    final endDate = passType == 'monthly'
+        ? startDate.add(const Duration(days: 30))
+        : startDate.add(const Duration(days: 7));
+
+    final database = FirebaseDatabase.instance;
+    final userPassRef = database.ref('users/$userId/thurryPass');
+
+    await userPassRef.set({
+      'type': passType,
+      'startDate': startDate.toIso8601String(),
+      'endDate': endDate.toIso8601String(),
+      'couponCode': couponCode,
+      'createdAt': startDate.toIso8601String(),
+      'active': true,
+      'registeredFrom': 'coupon_registration', // 등록 경로 추가
+      'originalCouponData': {
+        'couponId': couponCode,
+        'registeredAt': startDate.toIso8601String(),
+      },
+    });
+  }
+
+  // 성공 토스트 메시지
+  void _showSuccessToast(String message) {
+    if (mounted) {
+      showCustomToast(
+        context: context,
+        message: message,
+        theme: context.read<ThemeService>().theme,
+        isSuccess: true,
+      );
+    }
+  }
+
+  // 에러 토스트 메시지
+  void _showErrorToast(String message) {
+    if (mounted) {
+      showCustomToast(
+        context: context,
+        message: message,
+        theme: context.read<ThemeService>().theme,
+        isSuccess: false,
+      );
+    }
+  }
+
+  // 날짜 겹침 검사 함수
+  Future<String?> _checkDuplicateCouponByDate(
+      String userId, Map<String, dynamic> couponData) async {
+    try {
+      final database = FirebaseDatabase.instance;
+      final bool isDiscountCoupon = couponData['discount coupon'] == true;
+
+      if (isDiscountCoupon) {
+        // 할인쿠폰의 경우 - 사용자의 기존 할인쿠폰과 겹치는지 확인
+        final userCouponsSnapshot =
+            await database.ref('users/$userId/coupons').get();
+
+        if (userCouponsSnapshot.exists) {
+          final userCoupons =
+              userCouponsSnapshot.value as Map<dynamic, dynamic>;
+          final now = DateTime.now();
+
+          for (final coupon in userCoupons.values) {
+            if (coupon is Map &&
+                coupon['type'] == 'discount' &&
+                coupon['used'] != true) {
+              final expiryDateStr = coupon['expiresAt'] as String?;
+              if (expiryDateStr != null) {
+                final expiryDate = DateTime.parse(expiryDateStr);
+                // 기존 쿠폰이 아직 유효하면 중복 등록 불가
+                if (expiryDate.isAfter(now)) {
+                  return '이미 사용 가능한 할인쿠폰이 있습니다.\n만료일: ${_formatDate(expiryDate)}';
+                }
+              }
+            }
+          }
+        }
+      } else {
+        // 패스권의 경우 - 사용자의 기존 패스권과 겹치는지 확인
+        final userPassSnapshot =
+            await database.ref('users/$userId/thurryPass').get();
+
+        if (userPassSnapshot.exists) {
+          final userPass = userPassSnapshot.value as Map<dynamic, dynamic>;
+          if (userPass['active'] == true) {
+            final endDateStr = userPass['endDate'] as String?;
+            if (endDateStr != null) {
+              final endDate = DateTime.parse(endDateStr);
+              final now = DateTime.now();
+              // 기존 패스권이 아직 유효하면 중복 등록 불가
+              if (endDate.isAfter(now)) {
+                return '이미 사용 중인 떠리 패스권이 있습니다.\n만료일: ${_formatDate(endDate)}';
+              }
+            }
+          }
+        }
+      }
+
+      return null; // 중복 없음
+    } catch (e) {
+      print('날짜 겹침 검사 중 오류: $e');
+      return '쿠폰 중복 검사에 실패했습니다.';
+    }
   }
 
   // 게스트 모드 화면

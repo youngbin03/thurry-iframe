@@ -98,9 +98,11 @@ class Store {
             // null 체크 추가
             if (entry.value != null && entry.value is Map) {
               final menuData = Map<String, dynamic>.from(entry.value as Map);
+              // Firebase key를 id로 설정
+              menuData['id'] = entry.key;
               final product = Product.fromJson(menuData);
               products.add(product);
-              print('🟢 [Store] 메뉴 파싱 성공: ${product.name}');
+              print('🟢 [Store] 메뉴 파싱 성공: ${product.name} (ID: ${product.id})');
 
               if (product.imageUrl.isNotEmpty) {
                 menuImages.add(product.imageUrl);

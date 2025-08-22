@@ -212,6 +212,40 @@ class _ThurryPassPreorderViewState extends State<ThurryPassPreorderView> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          // 이벤트 알림 (패스권 보유자용)
+          Container(
+            width: double.infinity,
+            padding: EdgeInsets.all(16),
+            margin: EdgeInsets.only(bottom: 20),
+            decoration: BoxDecoration(
+              color: theme.color.primary.withOpacity(0.05),
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(
+                color: theme.color.primary.withOpacity(0.15),
+                width: 1,
+              ),
+            ),
+            child: Row(
+              children: [
+                Icon(
+                  Icons.celebration,
+                  color: theme.color.primary,
+                  size: 20,
+                ),
+                SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    '9월 1일부터 떠리패스권 혜택이 시작됩니다! 🎉',
+                    style: theme.typo.body2.copyWith(
+                      color: theme.color.primary,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+
           // 현재 패스권 정보
           Container(
             width: double.infinity,
@@ -312,6 +346,89 @@ class _ThurryPassPreorderViewState extends State<ThurryPassPreorderView> {
               'assets/onboardings/page03.png',
               width: double.infinity,
               fit: BoxFit.cover,
+            ),
+          ),
+
+          SizedBox(height: 24),
+
+          // 9월 1일 이벤트 시작 안내
+          Container(
+            width: double.infinity,
+            padding: EdgeInsets.all(20),
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                colors: [
+                  theme.color.primary.withOpacity(0.1),
+                  theme.color.primary.withOpacity(0.05),
+                ],
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+              ),
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(
+                color: theme.color.primary.withOpacity(0.2),
+                width: 1,
+              ),
+            ),
+            child: Column(
+              children: [
+                Row(
+                  children: [
+                    Container(
+                      padding: EdgeInsets.all(8),
+                      decoration: BoxDecoration(
+                        color: theme.color.primary.withOpacity(0.1),
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: Icon(
+                        Icons.celebration,
+                        color: theme.color.primary,
+                        size: 24,
+                      ),
+                    ),
+                    SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            '🎉 이벤트 시작 예정',
+                            style: theme.typo.headline4.copyWith(
+                              fontWeight: FontWeight.bold,
+                              color: theme.color.primary,
+                            ),
+                          ),
+                          SizedBox(height: 4),
+                          Text(
+                            '2024년 9월 1일부터',
+                            style: theme.typo.body1.copyWith(
+                              color: theme.color.text,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+                SizedBox(height: 16),
+                Container(
+                  width: double.infinity,
+                  padding: EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: Colors.white.withOpacity(0.8),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Text(
+                    '떠리 패스권 서비스가 곧 시작됩니다!\n성동구 베이커리 할인 혜택을 놓치지 마세요.',
+                    style: theme.typo.body2.copyWith(
+                      color: theme.color.text,
+                      height: 1.4,
+                    ),
+                    textAlign: TextAlign.center,
+                  ),
+                ),
+              ],
             ),
           ),
 

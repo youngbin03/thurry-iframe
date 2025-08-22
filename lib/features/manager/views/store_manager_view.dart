@@ -64,8 +64,6 @@ class _StoreManagerViewState extends State<StoreManagerView> {
   bool _isInitialized = false; // 초기화 상태 추가
 
   // 마감시간과 할인율을 드롭다운으로 구현하기 위한 변수들
-  String? _selectedOpeningTime;
-  String? _selectedClosingTime;
   String? _selectedDiscountRate;
 
   // 00:00부터 24:00까지 30분 간격으로 49개 옵션 생성
@@ -102,8 +100,6 @@ class _StoreManagerViewState extends State<StoreManagerView> {
       _loadStoreData().then((_) {
         // 초기값 설정
         setState(() {
-          _selectedOpeningTime = _openingTimeController.text;
-          _selectedClosingTime = _closingTimeController.text;
           _selectedDiscountRate = _discountRateController.text;
         });
       });
@@ -988,15 +984,15 @@ class _StoreManagerViewState extends State<StoreManagerView> {
         imageUrl = await ref.getDownloadURL();
       }
 
-      // 매장의 할인율을 소수점으로 변환 (25 -> 0.25)
+      // 매장의 할인율을 소수점으로 변환 (50 -> 0.5)
       final storeDiscountRate = (_store?.discountRate ?? 0.0) / 100;
 
-      // menus에 새 메뉴 추가
-      final newMenuRef = await FirebaseDatabase.instance.ref('menus').push();
+      // stores/{storeId}/menus에만 메뉴 추가 (중복 저장 방지)
+      final newMenuRef =
+          FirebaseDatabase.instance.ref('stores/$_storeId/menus').push();
 
       // 생성된 메뉴 ID로 저장
       await newMenuRef.set({
-        'id': newMenuRef.key,
         'name': _menuNameController.text,
         'price': int.parse(_menuPriceController.text),
         'description': _menuDescriptionController.text,
@@ -1004,21 +1000,10 @@ class _StoreManagerViewState extends State<StoreManagerView> {
         'stock': 0,
         'storeId': _storeId,
         'discountRate': storeDiscountRate,
+        'createdAt': ServerValue.timestamp,
       });
 
-      // stores/{storeId}/menus/{menuId}에도 동일한 데이터 저장
-      await FirebaseDatabase.instance
-          .ref('stores/$_storeId/menus/${newMenuRef.key}')
-          .set({
-        'id': newMenuRef.key,
-        'name': _menuNameController.text,
-        'price': int.parse(_menuPriceController.text),
-        'description': _menuDescriptionController.text,
-        'imageUrl': imageUrl ?? '',
-        'stock': 0,
-        'storeId': _storeId,
-        'discountRate': storeDiscountRate,
-      });
+      print('✅ 새 메뉴 추가 성공: ${newMenuRef.key}');
 
       // 4. 성공 메시지 표시
       if (!mounted) return;
@@ -1723,9 +1708,13 @@ class _StoreManagerViewState extends State<StoreManagerView> {
         imageUrl = await ref.getDownloadURL();
       }
 
+      // 메뉴 ID 확인 - Firebase key를 사용
+      final String menuId = product.id.isNotEmpty
+          ? product.id
+          : FirebaseDatabase.instance.ref('stores/$_storeId/menus').push().key!;
+
       // 메뉴 정보 업데이트
       final updates = {
-        'id': product.id, // ✅ id 유지
         'name': _menuNameController.text,
         'price': int.parse(_menuPriceController.text),
         'description': _menuDescriptionController.text,
@@ -1738,8 +1727,10 @@ class _StoreManagerViewState extends State<StoreManagerView> {
 
       // stores/{storeId}/menus/{menuId} 업데이트
       await FirebaseDatabase.instance
-          .ref('stores/$_storeId/menus/${product.id}')
+          .ref('stores/$_storeId/menus/$menuId')
           .update(updates);
+
+      print('✅ 메뉴 수정 성공: $menuId');
 
       if (!mounted) return;
       showCustomToast(
@@ -1755,11 +1746,11 @@ class _StoreManagerViewState extends State<StoreManagerView> {
       // 다이얼로그 닫기
       Navigator.pop(context);
     } catch (e) {
-      print('메뉴 수정 실패: $e');
+      print('❌ 메뉴 수정 실패: $e');
       if (!mounted) return;
       showCustomToast(
         context: context,
-        message: '메뉴 수정에 실패했습니다',
+        message: '메뉴 수정에 실패했습니다: ${e.toString()}',
         theme: context.read<ThemeService>().theme,
         isSuccess: false,
       );
@@ -1788,11 +1779,11 @@ class _StoreManagerViewState extends State<StoreManagerView> {
         }
 
         // 2. Realtime Database에서 메뉴 데이터 삭제
-        final updates = {
-          'stores/$_storeId/menus/${product.id}': null, // 특정 메뉴만 null로 설정
-        };
+        await FirebaseDatabase.instance
+            .ref('stores/$_storeId/menus/${product.id}')
+            .remove();
 
-        await FirebaseDatabase.instance.ref().update(updates);
+        print('✅ 메뉴 삭제 성공: ${product.id}');
 
         // 3. 성공 메시지 표시
         if (!mounted) return;
