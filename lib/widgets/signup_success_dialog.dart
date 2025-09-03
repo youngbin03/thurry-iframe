@@ -168,7 +168,7 @@ class _SignupSuccessDialogState extends State<SignupSuccessDialog>
                             ),
                             const SizedBox(width: 8),
                             Text(
-                              '우리동네 마감할인 알아보기',
+                              '우리동네 마감할인 보기',
                               style: typo.body1.copyWith(
                                 color: Colors.white,
                                 fontWeight: FontWeight.w600,

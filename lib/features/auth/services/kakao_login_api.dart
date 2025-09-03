@@ -5,12 +5,41 @@ class KakaoLoginApi {
 
   Future<User?> signWithKakao() async {
     try {
+      // 1. 카카오 로그인 시도
       if (await isKakaoTalkInstalled()) {
-        await _userApi.loginWithKakaoTalk();
+        try {
+          await _userApi.loginWithKakaoTalk();
+        } catch (e) {
+          // 카카오톡 로그인 실패 시 계정 선택 화면으로 전환
+          await _userApi.loginWithKakaoAccount(prompts: [Prompt.selectAccount]);
+        }
       } else {
-        await _userApi.loginWithKakaoAccount();
+        // 카카오톡 미설치 시 항상 계정 선택 화면 표시
+        await _userApi.loginWithKakaoAccount(prompts: [Prompt.selectAccount]);
       }
-      return await _userApi.me(); // 사용자 정보 가져오기
+
+      // 2. 사용자 정보 가져오기
+      final user = await _userApi.me();
+
+      // 3. 필요한 추가 동의 항목 확인
+      final scopes = <String>[];
+      if (user.kakaoAccount?.profileNeedsAgreement == true) {
+        scopes.add('profile_nickname');
+      }
+      if (user.kakaoAccount?.phoneNumberNeedsAgreement == true) {
+        scopes.add('phone_number');
+      }
+
+      // 4. 추가 동의가 필요한 경우
+      if (scopes.isNotEmpty) {
+        await _userApi.loginWithKakaoAccount(
+          prompts: [Prompt.selectAccount],
+        );
+        // 추가 동의 후 다시 사용자 정보 가져오기
+        return await _userApi.me();
+      }
+
+      return user;
     } catch (e) {
       print('카카오 로그인 실패: $e');
       return null;

@@ -166,10 +166,6 @@ class _CustomerReciptViewState extends State<CustomerReciptView> {
               width: 100,
               height: 100,
               margin: const EdgeInsets.only(bottom: 24),
-              decoration: BoxDecoration(
-                color: theme.color.primary.withOpacity(0.1),
-                borderRadius: BorderRadius.circular(25),
-              ),
               child: ClipRRect(
                 borderRadius: BorderRadius.circular(25),
                 child: Image.asset(

@@ -313,70 +313,70 @@ class _LoginViewState extends State<LoginView> {
                   const SizedBox(height: 16),
 
                   //로그인 없이 계속하기 버튼
-                  // Padding(
-                  //   padding: const EdgeInsets.symmetric(horizontal: 16),
-                  //   child: SizedBox(
-                  //     width: double.infinity,
-                  //     child: OutlinedButton(
-                  //       onPressed: () => _handleLogin('guest'),
-                  //       style: OutlinedButton.styleFrom(
-                  //         padding: const EdgeInsets.symmetric(vertical: 14),
-                  //         side: const BorderSide(
-                  //             color: Color(0xFFDDDDDD), width: 1),
-                  //         shape: RoundedRectangleBorder(
-                  //           borderRadius: BorderRadius.circular(14),
-                  //         ),
-                  //       ),
-                  //       child: const Text(
-                  //         '로그인 없이 계속하기',
-                  //         style: TextStyle(
-                  //           color: Color(0xFF666666),
-                  //           fontSize: 16,
-                  //           fontFamily: 'Pretendard',
-                  //           fontWeight: FontWeight.w600,
-                  //         ),
-                  //       ),
-                  //     ),
-                  //   ),
-                  // ),
                   Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 16),
                     child: SizedBox(
                       width: double.infinity,
-                      height: 54,
-                      child: ElevatedButton(
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: Colors.black,
+                      child: OutlinedButton(
+                        onPressed: () => _handleLogin('guest'),
+                        style: OutlinedButton.styleFrom(
+                          padding: const EdgeInsets.symmetric(vertical: 14),
+                          side: const BorderSide(
+                              color: Color(0xFFDDDDDD), width: 1),
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(14),
                           ),
-                          elevation: 0,
                         ),
-                        onPressed: () => _handleLogin('apple'),
-                        child: Row(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            SvgPicture.asset(
-                              'assets/icons/apple_logo.svg',
-                              width: 24,
-                              height: 24,
-                              color: Colors.white,
-                            ),
-                            const SizedBox(width: 8),
-                            const Text(
-                              'Apple로 로그인',
-                              style: TextStyle(
-                                fontFamily: 'Pretendard',
-                                color: Colors.white,
-                                fontSize: 17,
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                          ],
+                        child: const Text(
+                          '로그인 없이 계속하기',
+                          style: TextStyle(
+                            color: Color(0xFF666666),
+                            fontSize: 16,
+                            fontFamily: 'Pretendard',
+                            fontWeight: FontWeight.w600,
+                          ),
                         ),
                       ),
                     ),
                   ),
+                  // Padding(
+                  //   padding: const EdgeInsets.symmetric(horizontal: 16),
+                  //   child: SizedBox(
+                  //     width: double.infinity,
+                  //     height: 54,
+                  //     child: ElevatedButton(
+                  //       style: ElevatedButton.styleFrom(
+                  //         backgroundColor: Colors.black,
+                  //         shape: RoundedRectangleBorder(
+                  //           borderRadius: BorderRadius.circular(14),
+                  //         ),
+                  //         elevation: 0,
+                  //       ),
+                  //       onPressed: () => _handleLogin('apple'),
+                  //       child: Row(
+                  //         mainAxisAlignment: MainAxisAlignment.center,
+                  //         children: [
+                  //           SvgPicture.asset(
+                  //             'assets/icons/apple_logo.svg',
+                  //             width: 24,
+                  //             height: 24,
+                  //             color: Colors.white,
+                  //           ),
+                  //           const SizedBox(width: 8),
+                  //           const Text(
+                  //             'Apple로 로그인',
+                  //             style: TextStyle(
+                  //               fontFamily: 'Pretendard',
+                  //               color: Colors.white,
+                  //               fontSize: 17,
+                  //               fontWeight: FontWeight.w600,
+                  //             ),
+                  //           ),
+                  //         ],
+                  //       ),
+                  //     ),
+                  //   ),
+                  // ),
                   SizedBox(height: screenHeight * 0.05),
 
                   // 개인정보 처리방침 버튼

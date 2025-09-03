@@ -754,7 +754,7 @@ class _CustomerRegisterViewState extends State<CustomerRegisterView>
                           flex: 7,
                           child: CustomTextField(
                             controller: _phoneController,
-                            hintText: '010-0000-0000',
+                            hintText: '휴대폰 번호',
                             keyboardType: TextInputType.number,
                             inputFormatters: [
                               FilteringTextInputFormatter.digitsOnly,

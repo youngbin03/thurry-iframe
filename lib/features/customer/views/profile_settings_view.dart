@@ -456,14 +456,14 @@ class _ProfileSettingsViewState extends State<ProfileSettingsView>
               fontWeight: FontWeight.bold,
             ),
           ),
-          backgroundColor: theme.color.surface,
+          backgroundColor: Colors.white,
           elevation: 0,
           leading: IconButton(
             icon: Icon(Icons.arrow_back, color: theme.color.text),
             onPressed: () => Navigator.of(context).pop(),
           ),
         ),
-        backgroundColor: theme.color.surface,
+        backgroundColor: Colors.white,
         body: const Center(
           child: CircularProgressIndicator(),
         ),
@@ -479,14 +479,14 @@ class _ProfileSettingsViewState extends State<ProfileSettingsView>
             fontWeight: FontWeight.bold,
           ),
         ),
-        backgroundColor: theme.color.surface,
+        backgroundColor: Colors.white,
         elevation: 0,
         leading: IconButton(
           icon: Icon(Icons.arrow_back, color: theme.color.text),
           onPressed: () => Navigator.of(context).pop(),
         ),
       ),
-      backgroundColor: theme.color.surface,
+      backgroundColor: Colors.white,
       body: SettingsList(
         contentPadding: const EdgeInsets.symmetric(horizontal: 16),
         sections: [

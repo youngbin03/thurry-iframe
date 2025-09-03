@@ -103,15 +103,26 @@ class _CheckRoleViewState extends State<CheckRoleView> {
         );
       } else {
         print('🟢 고객 등록 화면으로 이동');
-        Navigator.pushReplacement(
-          context,
-          MaterialPageRoute(
-            builder: (context) => CustomerRegisterView(
-              loginType: widget.loginType,
-              user: user,
+        if (widget.loginType == 'kakao') {
+          // 카카오 로그인 사용자는 바로 메인 화면으로
+          Navigator.pushReplacement(
+            context,
+            MaterialPageRoute(
+              builder: (context) => const CustomerMainView(),
             ),
-          ),
-        );
+          );
+        } else {
+          // 애플 로그인 사용자는 등록 화면으로
+          Navigator.pushReplacement(
+            context,
+            MaterialPageRoute(
+              builder: (context) => CustomerRegisterView(
+                loginType: widget.loginType,
+                user: user,
+              ),
+            ),
+          );
+        }
       }
     } catch (e) {
       print('🔴 역할 제출 중 오류: $e');

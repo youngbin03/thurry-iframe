@@ -280,10 +280,6 @@ class _StoreHomeViewState extends State<StoreHomeView> {
                 width: 80,
                 height: 80,
                 margin: const EdgeInsets.only(bottom: 20),
-                decoration: BoxDecoration(
-                  color: theme.color.primary.withOpacity(0.1),
-                  borderRadius: BorderRadius.circular(20),
-                ),
                 child: ClipRRect(
                   borderRadius: BorderRadius.circular(20),
                   child: Image.asset(

@@ -1,14 +1,12 @@
-import 'package:Thurry/features/auth/views/check_role_view.dart';
-import 'package:Thurry/features/auth/views/customer_register_view.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
-import 'package:firebase_auth/firebase_auth.dart' as firebase_auth;
 import 'package:kakao_flutter_sdk_user/kakao_flutter_sdk_user.dart'
     as kakao_sdk;
 import 'package:firebase_database/firebase_database.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
+import '../../widgets/signup_success_dialog.dart';
+import '../../main.dart';
 
 class FirebaseAuthService extends ChangeNotifier {
   final FirebaseAuth _firebaseAuth = FirebaseAuth.instance;
@@ -91,19 +89,45 @@ class FirebaseAuthService extends ChangeNotifier {
           token = await kakao_sdk.UserApi.instance.loginWithKakaoTalk();
         } catch (error) {
           print('🔴 카카오톡 로그인 실패, 카카오 계정으로 시도: $error');
-          token = await kakao_sdk.UserApi.instance.loginWithKakaoAccount();
+          // 카카오톡 로그인 실패 시 계정 선택 화면으로 전환
+          token = await kakao_sdk.UserApi.instance.loginWithKakaoAccount(
+            prompts: [kakao_sdk.Prompt.selectAccount],
+          );
         }
       } else {
         print('🔵 카카오톡 미설치, 카카오 계정으로 로그인');
-        token = await kakao_sdk.UserApi.instance.loginWithKakaoAccount();
+        // 카카오톡 미설치 시 항상 계정 선택 화면 표시
+        token = await kakao_sdk.UserApi.instance.loginWithKakaoAccount(
+          prompts: [kakao_sdk.Prompt.selectAccount],
+        );
       }
 
       print('🔵 카카오 토큰 획득 성공');
 
       // 카카오 사용자 정보 가져오기
       final kakaoUser = await kakao_sdk.UserApi.instance.me();
-      final kakaoNickname = kakaoUser.properties?['nickname'] ?? '카카오 사용자';
-      print('🔵 카카오 사용자 정보: $kakaoNickname (ID: ${kakaoUser.id})');
+      final kakaoNickname =
+          kakaoUser.kakaoAccount?.profile?.nickname ?? '카카오 사용자';
+
+      // 전화번호 형식 변환 (+82 10-1234-5678 -> 01012345678)
+      String? kakaoPhoneNumber = kakaoUser.kakaoAccount?.phoneNumber;
+      if (kakaoPhoneNumber != null) {
+        // 모든 공백 제거
+        kakaoPhoneNumber = kakaoPhoneNumber.replaceAll(' ', '');
+        // +82 제거하고 0 추가
+        if (kakaoPhoneNumber.startsWith('+82')) {
+          kakaoPhoneNumber = '0${kakaoPhoneNumber.substring(3)}';
+        }
+        // 하이픈 제거
+        kakaoPhoneNumber = kakaoPhoneNumber.replaceAll('-', '');
+        print(
+            '🔵 전화번호 변환: ${kakaoUser.kakaoAccount?.phoneNumber} -> $kakaoPhoneNumber');
+      }
+
+      print(
+          '🔵 카카오 사용자 정보: $kakaoNickname (ID: ${kakaoUser.id}, Phone: $kakaoPhoneNumber)');
+
+      // 카카오 로그인은 전화번호 검증 건너뛰기
 
       // Firebase 인증 처리
       var provider = OAuthProvider("oidc.kakao");
@@ -116,39 +140,42 @@ class FirebaseAuthService extends ChangeNotifier {
       UserCredential userCredential =
           await FirebaseAuth.instance.signInWithCredential(credential);
 
+      // 카카오 로그인의 경우 전화번호 인증 관련 코드 실행하지 않음
       if (userCredential.user != null) {
         final user = userCredential.user!;
         print('🔵 Firebase 인증 성공: ${user.uid}');
 
+        // 기본 사용자 정보 설정
+        await user.updateDisplayName(kakaoNickname);
+
         final userRef = _database.ref('users/${user.uid}');
         final snapshot = await userRef.get();
 
-        if (!snapshot.exists) {
-          print('🔵 신규 사용자 - 기본 데이터 생성');
-          // 신규 사용자: 카카오 정보를 포함한 기본 값으로 생성
-          final userData = {
-            'isRegistrationComplete': false,
+        bool isNewUser = !snapshot.exists;
+        if (isNewUser) {
+          // 신규 사용자: 카카오 정보로 기본 데이터 생성
+          await userRef.set({
+            'isRegistrationComplete': true, // 카카오는 바로 완료 처리
             'loginType': 'kakao',
             'createdAt': ServerValue.timestamp,
             'displayName': kakaoNickname,
+            'phoneNumber': kakaoPhoneNumber, // 전화번호 저장
             'kakaoId': kakaoUser.id.toString(),
             'kakaoNickname': kakaoNickname,
-          };
+          });
 
-          await userRef.set(userData);
-          print('🔵 신규 사용자 데이터 저장 완료: $userData');
+          // 신규 사용자인 경우 회원가입 축하 다이얼로그 표시
+          if (navigatorKey.currentContext != null) {
+            await showSignupSuccessDialog(navigatorKey.currentContext!);
+          }
         } else {
-          print('🔵 기존 사용자 - 업데이트');
-          final existingData = snapshot.value as Map<dynamic, dynamic>;
-          print('🔵 기존 사용자 데이터: $existingData');
-
-          // 기존 사용자인 경우 카카오 정보 업데이트
+          // 기존 사용자: 카카오 정보 업데이트
           await userRef.update({
             'updatedAt': ServerValue.timestamp,
             'displayName': kakaoNickname,
+            'phoneNumber': kakaoPhoneNumber, // 전화번호 업데이트
             'kakaoNickname': kakaoNickname,
           });
-          print('🔵 기존 사용자 데이터 업데이트 완료');
         }
 
         await user.reload();

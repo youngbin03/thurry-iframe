@@ -66,18 +66,28 @@ class _StoreManagerViewState extends State<StoreManagerView> {
   // 마감시간과 할인율을 드롭다운으로 구현하기 위한 변수들
   String? _selectedDiscountRate;
 
-  // 00:00부터 24:00까지 30분 간격으로 49개 옵션 생성
-  final List<String> _openingTimes = List<String>.generate(49, (index) {
-    int hour = index ~/ 2;
-    int minute = (index % 2) * 30;
-    return '${hour.toString().padLeft(2, '0')}:${minute.toString().padLeft(2, '0')}';
-  });
+  // 00:00부터 24:00까지 30분 간격으로 시간 옵션 생성
+  final List<String> _openingTimes = [
+    ...List<String>.generate(48, (index) {
+      int hour = index ~/ 2;
+      int minute = (index % 2) * 30;
+      return '${hour.toString().padLeft(2, '0')}:${minute.toString().padLeft(2, '0')}';
+    }),
+    '24:00',
+  ];
 
-  final List<String> _closingTimes = List<String>.generate(49, (index) {
-    int hour = index ~/ 2;
-    int minute = (index % 2) * 30;
-    return '${hour.toString().padLeft(2, '0')}:${minute.toString().padLeft(2, '0')}';
-  });
+  // 마감 시간은 새벽 시간대(00:00~04:00)도 포함
+  final List<String> _closingTimes = [
+    ...List<String>.generate(56, (index) {
+      int hour = index ~/ 2;
+      int minute = (index % 2) * 30;
+      if (hour >= 24) {
+        hour = hour - 24; // 24시 이후는 0시부터 시작
+      }
+      return '${hour.toString().padLeft(2, '0')}:${minute.toString().padLeft(2, '0')}';
+    }),
+    '24:00',
+  ];
 
   // 할인율 옵션: 0%부터 90%까지 10% 단위로 생성 (총 10개 옵션)
   final List<String> _discountRateOptions =
@@ -1309,20 +1319,27 @@ class _StoreManagerViewState extends State<StoreManagerView> {
     );
   }
 
-  // 시간 비교 헬퍼 메서드
+  // 시간 비교 헬퍼 메서드 (새벽 시간대 지원)
   int _compareTime(String time1, String time2) {
     final t1 = time1.split(':');
     final t2 = time2.split(':');
 
-    final hour1 = int.parse(t1[0]);
-    final hour2 = int.parse(t2[0]);
+    // 시간을 24시간 형식으로 변환
+    var hour1 = int.parse(t1[0]);
+    var hour2 = int.parse(t2[0]);
+    final minute1 = int.parse(t1[1]);
+    final minute2 = int.parse(t2[1]);
 
+    // 새벽 시간대(0~4시)는 24시간 이후로 처리
+    if (hour1 < 5) hour1 += 24;
+    if (hour2 < 5) hour2 += 24;
+
+    // 시간 비교
     if (hour1 != hour2) {
       return hour1.compareTo(hour2);
     }
 
-    final minute1 = int.parse(t1[1]);
-    final minute2 = int.parse(t2[1]);
+    // 분 비교
     return minute1.compareTo(minute2);
   }
 

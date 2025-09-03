@@ -83,6 +83,10 @@
         <meta-data
             android:name="com.naver.maps.map.ENABLE_LITE_MODE"
             android:value="false"/>
+        <!-- 네이버 지도 SDK 내부 로그 활성화 -->
+        <meta-data
+            android:name="com.naver.maps.map.LogEnabled"
+            android:value="true"/>
 
         <!-- Google Play 정책: 광고 ID 사용 여부 선언 (Android 13+) -->
         <meta-data

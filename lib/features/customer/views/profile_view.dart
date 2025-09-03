@@ -586,20 +586,21 @@ class _ProfileViewState extends State<ProfileView>
         backgroundColor: Colors.white,
         elevation: 0,
         actions: [
-          Padding(
-            padding: const EdgeInsets.only(right: 16),
-            child: IconButton(
-              icon: Icon(Icons.settings, color: theme.color.text),
-              onPressed: () {
-                Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                    builder: (context) => const ProfileSettingsView(),
-                  ),
-                );
-              },
+          if (!_isGuestMode) // 게스트 모드가 아닐 때만 설정 버튼 표시
+            Padding(
+              padding: const EdgeInsets.only(right: 16),
+              child: IconButton(
+                icon: Icon(Icons.settings, color: theme.color.text),
+                onPressed: () {
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (context) => const ProfileSettingsView(),
+                    ),
+                  );
+                },
+              ),
             ),
-          ),
         ],
       ),
       body: _isGuestMode
@@ -2097,10 +2098,6 @@ class _ProfileViewState extends State<ProfileView>
               width: 100,
               height: 100,
               margin: const EdgeInsets.only(bottom: 24),
-              decoration: BoxDecoration(
-                color: theme.color.primary.withOpacity(0.1),
-                borderRadius: BorderRadius.circular(25),
-              ),
               child: ClipRRect(
                 borderRadius: BorderRadius.circular(25),
                 child: Image.asset(
