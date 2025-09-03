@@ -6,6 +6,7 @@ import 'package:Thurry/theme/foundation/app_theme.dart';
 import 'package:Thurry/widgets/custom_toast.dart';
 import 'package:Thurry/widgets/payment_progress_dialog.dart';
 import 'package:flutter/material.dart';
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:provider/provider.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:intl/intl.dart';
@@ -818,12 +819,27 @@ class _CartItemTile extends StatelessWidget {
                     ),
                     ClipRRect(
                       borderRadius: BorderRadius.circular(8),
-                      child: Image.network(
-                        item.product.imageUrl,
+                      child: CachedNetworkImage(
+                        imageUrl: item.product.imageUrl,
                         width: 80,
                         height: 80,
                         fit: BoxFit.cover,
-                        errorBuilder: (context, error, stackTrace) {
+                        placeholder: (context, url) => Container(
+                          width: 80,
+                          height: 80,
+                          color: theme.color.hintContainer,
+                          child: Center(
+                            child: SizedBox(
+                              width: 20,
+                              height: 20,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                color: theme.color.primary,
+                              ),
+                            ),
+                          ),
+                        ),
+                        errorWidget: (context, url, error) {
                           return Container(
                             width: 80,
                             height: 80,

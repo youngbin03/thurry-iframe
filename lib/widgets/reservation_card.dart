@@ -1,6 +1,7 @@
 import 'package:Thurry/features/customer/models/reservation.dart';
 import 'package:Thurry/features/customer/services/payment_service.dart';
 import 'package:flutter/material.dart';
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:intl/intl.dart';
 import '../../../theme/foundation/app_theme.dart';
 import '../../../services/manager_reservation_service.dart';
@@ -177,11 +178,36 @@ class ReservationCard extends StatelessWidget {
         children: [
           ClipRRect(
             borderRadius: BorderRadius.circular(10),
-            child: Image.network(
-              item.imageUrl,
+            child: CachedNetworkImage(
+              imageUrl: item.imageUrl,
               width: 70,
               height: 70,
               fit: BoxFit.cover,
+              placeholder: (context, url) => Container(
+                width: 70,
+                height: 70,
+                color: theme.color.hintContainer,
+                child: Center(
+                  child: SizedBox(
+                    width: 20,
+                    height: 20,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      color: theme.color.primary,
+                    ),
+                  ),
+                ),
+              ),
+              errorWidget: (context, url, error) => Container(
+                width: 70,
+                height: 70,
+                color: theme.color.surface,
+                child: Icon(
+                  Icons.fastfood,
+                  color: theme.color.hint,
+                  size: 30,
+                ),
+              ),
             ),
           ),
           const SizedBox(width: 16),

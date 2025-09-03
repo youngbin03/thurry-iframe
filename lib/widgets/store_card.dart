@@ -1,6 +1,7 @@
 import 'package:Thurry/features/customer/models/product.dart';
 import 'package:Thurry/features/customer/services/store_service.dart';
 import 'package:flutter/material.dart';
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:Thurry/theme/foundation/app_theme.dart';
 import 'package:provider/provider.dart';
 import '../../../features/customer/views/store_home_view.dart';
@@ -209,11 +210,20 @@ class _StoreCardState extends State<StoreCard> {
                                   children: [
                                     ClipRRect(
                                       borderRadius: BorderRadius.circular(12),
-                                      child: Image.network(
-                                        product.imageUrl,
+                                      child: CachedNetworkImage(
+                                        imageUrl: product.imageUrl,
                                         fit: BoxFit.cover,
-                                        errorBuilder:
-                                            (context, error, stackTrace) {
+                                        placeholder: (context, url) =>
+                                            Container(
+                                          color:
+                                              widget.theme.color.hintContainer,
+                                          child: Center(
+                                            child: CircularProgressIndicator(
+                                              color: widget.theme.color.primary,
+                                            ),
+                                          ),
+                                        ),
+                                        errorWidget: (context, url, error) {
                                           return Container(
                                             color:
                                                 widget.theme.color.background,

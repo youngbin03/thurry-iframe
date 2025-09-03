@@ -7,6 +7,7 @@ import 'package:Thurry/features/customer/models/store.dart';
 import 'package:Thurry/theme/component/counter_badge.dart';
 import 'package:Thurry/widgets/counter_button.dart';
 import 'package:flutter/material.dart';
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:provider/provider.dart';
 import 'package:pull_to_refresh/pull_to_refresh.dart';
 import '../../../theme/foundation/app_theme.dart';
@@ -550,10 +551,18 @@ class _StoreHomeViewState extends State<StoreHomeView> {
                               },
                               itemCount: store.imageUrls.length,
                               itemBuilder: (context, index) {
-                                return Image.network(
-                                  store.imageUrls[index],
+                                return CachedNetworkImage(
+                                  imageUrl: store.imageUrls[index],
                                   fit: BoxFit.cover,
-                                  errorBuilder: (context, error, stackTrace) {
+                                  placeholder: (context, url) => Container(
+                                    color: theme.color.hintContainer,
+                                    child: Center(
+                                      child: CircularProgressIndicator(
+                                        color: theme.color.primary,
+                                      ),
+                                    ),
+                                  ),
+                                  errorWidget: (context, url, error) {
                                     print('이미지 로딩 에러: $error');
                                     return Container(
                                       color: theme.color.hintContainer,
@@ -1198,30 +1207,24 @@ class _StoreHomeViewState extends State<StoreHomeView> {
                         const BorderRadius.vertical(top: Radius.circular(12)),
                     child: AspectRatio(
                       aspectRatio: 4 / 3,
-                      child: Image.network(
-                        product.imageUrl,
+                      child: CachedNetworkImage(
+                        imageUrl: product.imageUrl,
                         width: double.infinity,
                         fit: BoxFit.cover,
-                        loadingBuilder: (context, child, loadingProgress) {
-                          if (loadingProgress == null) return child;
+                        placeholder: (context, url) => Container(
+                          height: 120,
+                          color: theme.color.hintContainer,
+                          child: Center(
+                            child: CircularProgressIndicator(
+                              color: theme.color.primary,
+                            ),
+                          ),
+                        ),
+                        errorWidget: (context, url, error) {
+                          //print('메뉴 이미지 로딩 에러: $error');
                           return Container(
                             height: 120,
                             color: theme.color.hintContainer,
-                            child: Center(
-                              child: CircularProgressIndicator(
-                                value: loadingProgress.expectedTotalBytes !=
-                                        null
-                                    ? loadingProgress.cumulativeBytesLoaded /
-                                        loadingProgress.expectedTotalBytes!
-                                    : null,
-                              ),
-                            ),
-                          );
-                        },
-                        errorBuilder: (context, error, stackTrace) {
-                          //print('메뉴 이미지 로딩 에러: $error');
-                          return Container(
-                            color: theme.color.background,
                             child: Center(
                               child: SizedBox(
                                 width: MediaQuery.of(context).size.width * 0.2,

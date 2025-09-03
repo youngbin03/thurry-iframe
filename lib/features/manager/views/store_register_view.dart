@@ -5,6 +5,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_database/firebase_database.dart';
 import 'package:firebase_storage/firebase_storage.dart';
 import 'package:flutter/material.dart';
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
@@ -627,7 +628,30 @@ class _StoreRegisterViewState extends State<StoreRegisterView> {
               final menu = menuItems[index];
               return ListTile(
                 leading: menu.imageUrl.startsWith('http')
-                    ? Image.network(menu.imageUrl, width: 48, height: 48)
+                    ? CachedNetworkImage(
+                        imageUrl: menu.imageUrl,
+                        width: 48,
+                        height: 48,
+                        fit: BoxFit.cover,
+                        placeholder: (context, url) => Container(
+                          width: 48,
+                          height: 48,
+                          color: Colors.grey[200],
+                          child: Center(
+                            child: SizedBox(
+                              width: 16,
+                              height: 16,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            ),
+                          ),
+                        ),
+                        errorWidget: (context, url, error) => Container(
+                          width: 48,
+                          height: 48,
+                          color: Colors.grey[200],
+                          child: Icon(Icons.error, size: 20),
+                        ),
+                      )
                     : Image.file(File(menu.imageUrl), width: 48, height: 48),
                 title: Text(menu.name),
                 subtitle: Text('${menu.price}원'),

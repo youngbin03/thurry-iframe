@@ -9,6 +9,7 @@ import 'package:Thurry/features/customer/services/store_service.dart';
 import 'package:Thurry/services/theme_service.dart';
 import 'package:Thurry/widgets/custom_toast.dart';
 import 'package:flutter/material.dart';
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:provider/provider.dart';
 import 'package:intl/intl.dart';
 import 'package:Thurry/theme/foundation/app_theme.dart';
@@ -527,11 +528,28 @@ class _CustomerReciptViewState extends State<CustomerReciptView> {
                                     child: ClipRRect(
                                       borderRadius: BorderRadius.circular(8),
                                       child: product?.imageUrl != null
-                                          ? Image.network(
-                                              product!.imageUrl,
+                                          ? CachedNetworkImage(
+                                              imageUrl: product!.imageUrl,
                                               fit: BoxFit.cover,
-                                              errorBuilder:
-                                                  (context, error, stackTrace) {
+                                              placeholder: (context, url) =>
+                                                  Container(
+                                                color:
+                                                    theme.color.hintContainer,
+                                                child: Center(
+                                                  child: SizedBox(
+                                                    width: 20,
+                                                    height: 20,
+                                                    child:
+                                                        CircularProgressIndicator(
+                                                      strokeWidth: 2,
+                                                      color:
+                                                          theme.color.primary,
+                                                    ),
+                                                  ),
+                                                ),
+                                              ),
+                                              errorWidget:
+                                                  (context, url, error) {
                                                 return Icon(Icons.fastfood,
                                                     color: theme.color.subtext);
                                               },

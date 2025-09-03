@@ -71,22 +71,10 @@
             android:name="com.google.android.geo.API_KEY"
             android:value="AIzaSyC6aTDiOqmKXzT7wI62uq1LnQ5A7TXmm3c"/>
             
-        <!-- 네이버 지도 SDK 클라이언트 ID -->
+        <!-- 네이버 지도 SDK 설정 -->
         <meta-data
-            android:name="com.naver.maps.map.NCP_KEY_ID"
+            android:name="com.naver.maps.map.CLIENT_ID"
             android:value="5c2hkb6kjs"/>
-            
-        <!-- 네이버 지도 SDK 추가 설정 (안드로이드 최적화) -->
-        <meta-data
-            android:name="com.naver.maps.map.ENABLE_HARDWARE_ACCELERATION"
-            android:value="true"/>
-        <meta-data
-            android:name="com.naver.maps.map.ENABLE_LITE_MODE"
-            android:value="false"/>
-        <!-- 네이버 지도 SDK 내부 로그 활성화 -->
-        <meta-data
-            android:name="com.naver.maps.map.LogEnabled"
-            android:value="true"/>
 
         <!-- Google Play 정책: 광고 ID 사용 여부 선언 (Android 13+) -->
         <meta-data

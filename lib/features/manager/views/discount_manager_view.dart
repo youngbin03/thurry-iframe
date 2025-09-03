@@ -1,6 +1,7 @@
 import 'package:Thurry/widgets/bottom_button.dart';
 import 'package:Thurry/widgets/custom_toast.dart';
 import 'package:flutter/material.dart';
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:provider/provider.dart';
 import 'package:intl/intl.dart';
 import 'package:firebase_database/firebase_database.dart';
@@ -414,14 +415,32 @@ class DiscountManagerViewState extends State<DiscountManagerView>
                 // 메뉴 이미지
                 ClipRRect(
                   borderRadius: BorderRadius.circular(8),
-                  child: Image.network(
-                    product.imageUrl,
+                  child: CachedNetworkImage(
+                    imageUrl: product.imageUrl,
                     width: 62,
                     height: 62,
                     fit: BoxFit.cover,
-                    errorBuilder: (context, error, stackTrace) => Container(
-                      width: 70,
-                      height: 70,
+                    placeholder: (context, url) => Container(
+                      width: 62,
+                      height: 62,
+                      decoration: BoxDecoration(
+                        color: theme.color.hintContainer,
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: Center(
+                        child: SizedBox(
+                          width: 16,
+                          height: 16,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: theme.color.primary,
+                          ),
+                        ),
+                      ),
+                    ),
+                    errorWidget: (context, url, error) => Container(
+                      width: 62,
+                      height: 62,
                       decoration: BoxDecoration(
                         color: theme.color.surface,
                         borderRadius: BorderRadius.circular(8),

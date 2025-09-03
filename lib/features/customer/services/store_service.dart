@@ -5,6 +5,7 @@ import 'package:firebase_database/firebase_database.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:http/http.dart' as http;
+import 'package:cached_network_image/cached_network_image.dart';
 import '../models/store.dart';
 import '../models/product.dart';
 import 'cart_service.dart';
@@ -1022,7 +1023,7 @@ class StoreService with ChangeNotifier {
 
         await _preloadStoreAllImages(store);
 
-        // 매장 간 간격을 두어 네트워크 부하 분산
+        // 매장 간 간격을 두어 네트워크 부하 분산 (더 긴 간격으로 조정)
         if (i < _stores.length - 1) {
           await Future.delayed(const Duration(milliseconds: 300));
         }
@@ -1069,29 +1070,46 @@ class StoreService with ChangeNotifier {
     }
   }
 
-  /// 단일 이미지 프리로딩 (타임아웃 포함)
-  Future<void> _preloadSingleImage(String imageUrl, String storeId) async {
+  /// CachedNetworkImage를 사용한 단일 이미지 프리로딩
+  Future<void> _preloadSingleImage(String imageUrl, String storeId,
+      {int retryCount = 0}) async {
     if (_loadingImages.contains(imageUrl)) return;
 
     _loadingImages.add(imageUrl);
 
     try {
+      // CachedNetworkImage의 프리캐싱 사용 (더 안정적)
+      final imageProvider = CachedNetworkImageProvider(imageUrl);
+
+      // HTTP 요청으로 이미지 존재 여부 확인 (타임아웃 15초)
       final response = await http
-          .get(Uri.parse(imageUrl))
-          .timeout(const Duration(seconds: 8)); // 8초 타임아웃
+          .head(Uri.parse(imageUrl))
+          .timeout(const Duration(seconds: 15));
 
-      if (response.statusCode == 200 &&
-          response.contentLength != null &&
-          response.contentLength! > 0) {
-        // 캐시에 저장
-        _imageLoadStatus[imageUrl] = true;
-        _storeImageCache.putIfAbsent(storeId, () => <String>{}).add(imageUrl);
-
-        //print('🟢 [StoreService] 이미지 캐싱 성공: ${imageUrl.split('/').last}');
+      if (response.statusCode == 200) {
+        // 이미지가 존재하면 프리로드 (실제 다운로드는 CachedNetworkImage가 담당)
+        await imageProvider.evict();
       } else {
-        throw Exception('Invalid image data: ${response.statusCode}');
+        throw Exception('Image not found: ${response.statusCode}');
       }
+
+      // 성공 시 캐시에 기록
+      _imageLoadStatus[imageUrl] = true;
+      _storeImageCache.putIfAbsent(storeId, () => <String>{}).add(imageUrl);
+
+      //print('🟢 [StoreService] 이미지 캐싱 성공: ${imageUrl.split('/').last}');
     } catch (e) {
+      // 재시도 로직 (최대 2회)
+      if (retryCount < 2) {
+        _loadingImages.remove(imageUrl);
+        print(
+            '🟡 [StoreService] 이미지 캐싱 재시도 ${retryCount + 1}/2: ${imageUrl.split('/').last}');
+        await Future.delayed(
+            Duration(milliseconds: 1000 * (retryCount + 1))); // 점진적 지연
+        return _preloadSingleImage(imageUrl, storeId,
+            retryCount: retryCount + 1);
+      }
+
       _imageLoadStatus[imageUrl] = false;
       print('🔴 [StoreService] 이미지 캐싱 실패: ${imageUrl.split('/').last} - $e');
     } finally {

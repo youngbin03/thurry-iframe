@@ -5,6 +5,7 @@ import 'package:Thurry/theme/foundation/app_theme.dart';
 import 'package:Thurry/widgets/custom_toast.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:provider/provider.dart';
 import '../../../services/theme_service.dart';
 import '../../../widgets/custom_text_field.dart';
@@ -483,12 +484,23 @@ class _StoreManagerViewState extends State<StoreManagerView> {
                                 child: ClipRRect(
                                   borderRadius: BorderRadius.circular(12),
                                   child: imageUrl.startsWith('http')
-                                      ? Image.network(
-                                          imageUrl,
+                                      ? CachedNetworkImage(
+                                          imageUrl: imageUrl,
                                           width: 180,
                                           height: 140,
                                           fit: BoxFit.cover,
-                                          errorBuilder: (_, __, ___) =>
+                                          placeholder: (context, url) =>
+                                              Container(
+                                            width: 180,
+                                            height: 140,
+                                            color: theme.color.hintContainer,
+                                            child: Center(
+                                              child: CircularProgressIndicator(
+                                                color: theme.color.primary,
+                                              ),
+                                            ),
+                                          ),
+                                          errorWidget: (context, url, error) =>
                                               _buildImageErrorWidget(theme),
                                         )
                                       : Image.file(
@@ -684,12 +696,27 @@ class _StoreManagerViewState extends State<StoreManagerView> {
         ClipRRect(
           borderRadius: BorderRadius.circular(8),
           child: product.imageUrl.startsWith('http')
-              ? Image.network(
-                  product.imageUrl,
+              ? CachedNetworkImage(
+                  imageUrl: product.imageUrl,
                   width: 60,
                   height: 60,
                   fit: BoxFit.cover,
-                  errorBuilder: (context, error, stackTrace) {
+                  placeholder: (context, url) => Container(
+                    width: 60,
+                    height: 60,
+                    color: theme.color.hintContainer,
+                    child: Center(
+                      child: SizedBox(
+                        width: 20,
+                        height: 20,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: theme.color.primary,
+                        ),
+                      ),
+                    ),
+                  ),
+                  errorWidget: (context, url, error) {
                     return Container(
                       width: 60,
                       height: 60,
@@ -824,12 +851,25 @@ class _StoreManagerViewState extends State<StoreManagerView> {
                                               BorderRadius.circular(18),
                                           child: _menuImageUrl!
                                                   .startsWith('http')
-                                              ? Image.network(
-                                                  _menuImageUrl!,
+                                              ? CachedNetworkImage(
+                                                  imageUrl: _menuImageUrl!,
                                                   fit: BoxFit.cover,
-                                                  errorBuilder: (_, __, ___) =>
-                                                      _buildMenuImageError(
-                                                          theme),
+                                                  placeholder: (context, url) =>
+                                                      Container(
+                                                    color: theme
+                                                        .color.hintContainer,
+                                                    child: Center(
+                                                      child:
+                                                          CircularProgressIndicator(
+                                                        color:
+                                                            theme.color.primary,
+                                                      ),
+                                                    ),
+                                                  ),
+                                                  errorWidget:
+                                                      (context, url, error) =>
+                                                          _buildMenuImageError(
+                                                              theme),
                                                 )
                                               : Image.file(
                                                   File(_menuImageUrl!),
@@ -1538,12 +1578,25 @@ class _StoreManagerViewState extends State<StoreManagerView> {
                                               BorderRadius.circular(18),
                                           child: _menuImageUrl!
                                                   .startsWith('http')
-                                              ? Image.network(
-                                                  _menuImageUrl!,
+                                              ? CachedNetworkImage(
+                                                  imageUrl: _menuImageUrl!,
                                                   fit: BoxFit.cover,
-                                                  errorBuilder: (_, __, ___) =>
-                                                      _buildMenuImageError(
-                                                          theme),
+                                                  placeholder: (context, url) =>
+                                                      Container(
+                                                    color: theme
+                                                        .color.hintContainer,
+                                                    child: Center(
+                                                      child:
+                                                          CircularProgressIndicator(
+                                                        color:
+                                                            theme.color.primary,
+                                                      ),
+                                                    ),
+                                                  ),
+                                                  errorWidget:
+                                                      (context, url, error) =>
+                                                          _buildMenuImageError(
+                                                              theme),
                                                 )
                                               : Image.file(
                                                   File(_menuImageUrl!),
