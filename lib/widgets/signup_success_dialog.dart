@@ -126,7 +126,7 @@ class _SignupSuccessDialogState extends State<SignupSuccessDialog>
                     const SizedBox(height: 12),
 
                     Text(
-                      '떠리와 함께\n우리동네 마감할인을 알아보세요!',
+                      '떠리와 함께\n우리동네 마감할인을 알아봐요!',
                       style: typo.body1.copyWith(
                         color: color.subtext,
                         height: 1.4,
